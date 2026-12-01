@@ -1389,7 +1389,7 @@
     {
       const pre = idx > 1 || R.__multi ? `Tratado ${idx}. ` : '';
       R.uses('rea58', 'comono');
-      R.ans(pre + 'Estructura.', `La siniestralidad se reparte en y = y<sub>r</sub> + y<sub>c</sub>. El riesgo cedido es ${lab} y el retenido y<sub>r</sub> = ${T.treatyToString(yr)}. Sus pendientes son ${slopes.map(x => `${f(x.slope)} (cedido) y ${f(1 - x.slope)} (retenido) ${isFinite(x.to) ? 'si y < ' + f(x.to) : (x.from > 0 ? 'si y > ' + f(x.from) : '')}`).join('; ')}. ${como ? 'Como todas están entre cero y uno, riesgo retenido, riesgo cedido y riesgo global son comonótonos.' : 'Alguna pendiente no está entre 0 y 1: no se cumple la comonotonía.'}`);
+      R.ans(pre + 'Estructura.', `La siniestralidad se reparte en y = y<sub>r</sub> + y<sub>c</sub>. ${tipo === 'r' ? `El enunciado da el riesgo retenido, y<sub>r</sub> = ${T.treatyToString(tr0)}, así que el cedido es lo que falta hasta y:` + eq(`y<sub>c</sub> = y − y<sub>r</sub> = y − (${T.treatyToString(tr0)}) = ${T.treatyToString(yc)}`) : ''}El riesgo cedido es ${lab} y el retenido y<sub>r</sub> = ${T.treatyToString(yr)}. Sus pendientes son ${slopes.map(x => `${f(x.slope)} (cedido) y ${f(1 - x.slope)} (retenido) ${isFinite(x.to) ? 'si y < ' + f(x.to) : (x.from > 0 ? 'si y > ' + f(x.from) : '')}`).join('; ')}. ${como ? 'Como todas están entre cero y uno, riesgo retenido, riesgo cedido y riesgo global son comonótonos.' : 'Alguna pendiente no está entre 0 y 1: no se cumple la comonotonía.'}`);
       let t = `Su esperanza, por la linealidad de la esperanza, es` + e;
       if (add) {
         const parts = yc.layers.map(l => ({ l, v: T.layerRisk(D, sp, l.U) }));

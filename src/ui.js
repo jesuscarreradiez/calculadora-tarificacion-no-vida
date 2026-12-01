@@ -475,7 +475,9 @@ const UI = (function () {
       top.append(sel);
     }
     root.append(top);
-    const onChange = (f, typing) => { save(t); delete state.lastEx[t.id]; if (!typing) refreshVisibility(root, t, vals); markDefaults(root, t, vals); };
+    const onChange = (f, typing) => { save(t); delete state.lastEx[t.id]; if (!typing) refreshVisibility(root, t, vals); markDefaults(root, t, vals); markStale(); };
+    // Si se cambian datos después de resolver, el resultado mostrado ya no corresponde al formulario
+    const markStale = () => { if (!resBox || !state.lastRes[t.id] || resBox.querySelector('.stale-warn')) return; resBox.classList.add('stale'); resBox.prepend(h('div', { class: 'warn stale-warn' }, '⚠ Has cambiado datos del formulario: este resultado corresponde a los datos anteriores. ', h('button', { class: 'btn2', type: 'button', onclick: solveCurrent }, 'Volver a resolver'))); };
     t.groups.forEach((g, gi) => {
       const grid = h('div', { class: 'fg' }, g.fields.map(f => renderField(t, f, vals, onChange)));
       let box;
@@ -519,7 +521,7 @@ const UI = (function () {
       state.lastRes[t.id] = r; window.__TNV_LAST = r;   // para las pruebas automáticas
       resBox.innerHTML = '';
       resBox.append(renderResult(t, r, exOk));
-      resBox.classList.remove('busy');
+      resBox.classList.remove('busy', 'stale');
       if (window.innerWidth <= 1000) resBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 20);
   }

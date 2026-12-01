@@ -316,3 +316,6 @@ button.ex-row:hover{background:var(--accent-ll)}
 .gl-t td:first-child{color:var(--text);width:48%}
 .gl-t td:last-child{color:var(--muted)}
 .gl-t code{font-size:12.5px}
+
+.res.stale .caja-examen, .res.stale .tiles { opacity: .45; }
+.stale-warn { position: sticky; top: 0; z-index: 2; margin-bottom: 10px; }

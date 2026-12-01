@@ -330,6 +330,9 @@ button.ex-row:hover{background:var(--accent-ll)}
 .gl-t td:last-child{color:var(--muted)}
 .gl-t code{font-size:12.5px}
 
+.res.stale .caja-examen, .res.stale .tiles { opacity: .45; }
+.stale-warn { position: sticky; top: 0; z-index: 2; margin-bottom: 10px; }
+
 </style>
 </head>
 <body>
@@ -1748,7 +1751,9 @@ const UI = (function () {
       top.append(sel);
     }
     root.append(top);
-    const onChange = (f, typing) => { save(t); delete state.lastEx[t.id]; if (!typing) refreshVisibility(root, t, vals); markDefaults(root, t, vals); };
+    const onChange = (f, typing) => { save(t); delete state.lastEx[t.id]; if (!typing) refreshVisibility(root, t, vals); markDefaults(root, t, vals); markStale(); };
+    // Si se cambian datos después de resolver, el resultado mostrado ya no corresponde al formulario
+    const markStale = () => { if (!resBox || !state.lastRes[t.id] || resBox.querySelector('.stale-warn')) return; resBox.classList.add('stale'); resBox.prepend(h('div', { class: 'warn stale-warn' }, '⚠ Has cambiado datos del formulario: este resultado corresponde a los datos anteriores. ', h('button', { class: 'btn2', type: 'button', onclick: solveCurrent }, 'Volver a resolver'))); };
     t.groups.forEach((g, gi) => {
       const grid = h('div', { class: 'fg' }, g.fields.map(f => renderField(t, f, vals, onChange)));
       let box;
@@ -1792,7 +1797,7 @@ const UI = (function () {
       state.lastRes[t.id] = r; window.__TNV_LAST = r;   // para las pruebas automáticas
       resBox.innerHTML = '';
       resBox.append(renderResult(t, r, exOk));
-      resBox.classList.remove('busy');
+      resBox.classList.remove('busy', 'stale');
       if (window.innerWidth <= 1000) resBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 20);
   }
@@ -3560,7 +3565,7 @@ const P = (function () {
     {
       const pre = idx > 1 || R.__multi ? `Tratado ${idx}. ` : '';
       R.uses('rea58', 'comono');
-      R.ans(pre + 'Estructura.', `La siniestralidad se reparte en y = y<sub>r</sub> + y<sub>c</sub>. El riesgo cedido es ${lab} y el retenido y<sub>r</sub> = ${T.treatyToString(yr)}. Sus pendientes son ${slopes.map(x => `${f(x.slope)} (cedido) y ${f(1 - x.slope)} (retenido) ${isFinite(x.to) ? 'si y < ' + f(x.to) : (x.from > 0 ? 'si y > ' + f(x.from) : '')}`).join('; ')}. ${como ? 'Como todas están entre cero y uno, riesgo retenido, riesgo cedido y riesgo global son comonótonos.' : 'Alguna pendiente no está entre 0 y 1: no se cumple la comonotonía.'}`);
+      R.ans(pre + 'Estructura.', `La siniestralidad se reparte en y = y<sub>r</sub> + y<sub>c</sub>. ${tipo === 'r' ? `El enunciado da el riesgo retenido, y<sub>r</sub> = ${T.treatyToString(tr0)}, así que el cedido es lo que falta hasta y:` + eq(`y<sub>c</sub> = y − y<sub>r</sub> = y − (${T.treatyToString(tr0)}) = ${T.treatyToString(yc)}`) : ''}El riesgo cedido es ${lab} y el retenido y<sub>r</sub> = ${T.treatyToString(yr)}. Sus pendientes son ${slopes.map(x => `${f(x.slope)} (cedido) y ${f(1 - x.slope)} (retenido) ${isFinite(x.to) ? 'si y < ' + f(x.to) : (x.from > 0 ? 'si y > ' + f(x.from) : '')}`).join('; ')}. ${como ? 'Como todas están entre cero y uno, riesgo retenido, riesgo cedido y riesgo global son comonótonos.' : 'Alguna pendiente no está entre 0 y 1: no se cumple la comonotonía.'}`);
       let t = `Su esperanza, por la linealidad de la esperanza, es` + e;
       if (add) {
         const parts = yc.layers.map(l => ({ l, v: T.layerRisk(D, sp, l.U) }));
@@ -3976,7 +3981,7 @@ const P = (function () {
         const rhocTxt = addv ? `Como y<sub>c</sub> es una función creciente de y (comonótona con y) y ${Rn} es comonótona aditiva, el riesgo del cedido es la suma de los riesgos de sus partes:` + eq(`${rn(sp, '−y<sub>c</sub>')} = ${[yc.a0 ? `${f(yc.a0)}${Rn}` : '', ...lay.map(l => `${f(l.a)}${rn(sp, '−(y − ' + f(l.U) + ')<sup>+</sup>')}`)].filter(Boolean).join(' + ')} = ${[yc.a0 ? `${f(yc.a0)} × ${f(rho)}` : '', ...lay.map(l => `${f(l.a)} × ${f(T.layerRisk(D, sp, l.U))}`)].filter(Boolean).join(' + ')} = ${vv(rhoc)}`) + lay.map(l => eq(P.layerFormula(src, sp, l.U, T.layerRisk(D, sp, l.U)))).join('')
           : sp.type === 'Expectil' ? (() => { const cc = (1 - 2 * sp.mu) / sp.mu, sl = C.SL(rhoc); return `${Rn} no es comonótona aditiva, así que el riesgo cedido no es la suma de los riesgos de sus partes y se calcula directamente sobre la distribución de y<sub>c</sub>: el expectil es el valor z que cumple` + eq(`z = 𝔼(y<sub>c</sub>) + ((1 − 2μ)/μ)·𝔼((y<sub>c</sub> − z)<sup>+</sup>) = ${f(Eyc)} + ${f(cc)}·𝔼((y<sub>c</sub> − z)<sup>+</sup>)`) + `Resolviendo numéricamente, ${rn(sp, '−y<sub>c</sub>')} = z = ${vv(rhoc)} (comprobación: ${f(Eyc)} + ${f(cc)} × ${f(sl)} = ${f(Eyc + cc * sl)}).`; })()
           : `${Rn} no es comonótona aditiva, así que se calcula directamente sobre la distribución de y<sub>c</sub>:` + eq(P.genExplain(sp, C, rhoc, 'otra').replace(/\(−y\)/g, '(−y<sub>c</sub>)').replace(/ \(ec\. [\d, ]+\)/g, ''));
-        R.ans('Reaseguro: riesgo cedido.', `Con el reaseguro la siniestralidad se reparte en y = y<sub>r</sub> + y<sub>c</sub>${V.s('reT') === 'r' ? ' (el enunciado da el retenido, así que el cedido es y<sub>c</sub> = y − y<sub>r</sub>)' : ''}, con riesgo cedido y<sub>c</sub> = ${ycs} y retenido y<sub>r</sub> = ${T.treatyToString(yr)}. Su esperanza es` + eq(EycTxt) +
+        R.ans('Reaseguro: riesgo cedido.', `Con el reaseguro la siniestralidad se reparte en y = y<sub>r</sub> + y<sub>c</sub>. ${V.s('reT') === 'r' ? `El enunciado da el riesgo retenido, y<sub>r</sub> = ${T.treatyToString(tr)}, así que el cedido es lo que falta hasta y:` + eq(`y<sub>c</sub> = y − y<sub>r</sub> = y − (${T.treatyToString(tr)}) = ${ycs}`) : `El riesgo cedido es y<sub>c</sub> = ${ycs} y el retenido y<sub>r</sub> = y − y<sub>c</sub> = ${T.treatyToString(yr)}. `}Todo lo que sigue se calcula con este y<sub>c</sub>. Su esperanza es` + eq(EycTxt) +
           (lay.length ? `donde, para y normal,` + lay.map(l => eq(P.slFormula(src, l.U))).join('') : '') + rhocTxt);
         R.ans('Precio del reaseguro.', `${otraR ? `La reaseguradora mide el riesgo con ${rn(spR, '−y<sub>c</sub>')} = ${vv(rhocR)}. ` : ''}Con sus recargos k₁ʳ = ${f(k1r)} y k₂ʳ = ${f(k2r)}:` + eq(`Π<sub>R</sub> = (1 + k₁ʳ)𝔼(y<sub>c</sub>) + k₂ʳ${rn(spR, '−y<sub>c</sub>')} = ${f(1 + k1r)} × ${f(Eyc)} + ${f(k2r)} × ${f(rhocR)} = ${vv(PR)}`) +
           `${conv ? `Como Π<sub>R</sub> < ${rn(sp, '−y<sub>c</sub>')} (${f(PR)} < ${f(rhoc)}), el reaseguro conviene a la cedente: le cuesta menos que el riesgo del que se libra.` : `Como Π<sub>R</sub> ≥ ${rn(sp, '−y<sub>c</sub>')} (${f(PR)} ≥ ${f(rhoc)}), el reaseguro no conviene: cuesta más que el riesgo que cede.`}`);
