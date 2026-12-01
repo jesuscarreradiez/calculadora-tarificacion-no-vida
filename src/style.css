@@ -319,3 +319,5 @@ button.ex-row:hover{background:var(--accent-ll)}
 
 .res.stale .caja-examen, .res.stale .tiles { opacity: .45; }
 .stale-warn { position: sticky; top: 0; z-index: 2; margin-bottom: 10px; }
+
+.seg-f{opacity:.7;font-weight:400}

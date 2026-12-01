@@ -366,7 +366,7 @@ const UI = (function () {
   const closeDrawer = () => document.body.classList.remove('drawer');
   function navItem(label, opts) {
     return h('button', Object.assign({ type: 'button', class: 'nv' + (opts.on ? ' on' : '') + (opts.cls ? ' ' + opts.cls : ''), onclick: () => { closeDrawer(); opts.go(); } }, opts.style ? { style: opts.style } : {}),
-      opts.ico ? h('span', { class: 'nv-ico', html: opts.ico }) : null, h('span', { class: 'nv-t', html: label }), opts.badge ? h('span', { class: 'nv-b' }, opts.badge) : null);
+      opts.ico ? h('span', { class: 'nv-ico', html: opts.ico }) : null, h('span', { class: 'nv-t', html: label }), opts.badge ? h('span', { class: 'nv-b', title: opts.title || '' }, opts.badge) : null);
   }
   function renderNav() {
     NAV.innerHTML = '';
@@ -391,7 +391,7 @@ const UI = (function () {
       const grp = h('div', { class: 'nv-grp' + (open ? ' open' : ''), style: { '--tc': color } },
         h('button', { type: 'button', class: 'nv-gh', onclick: () => { closeDrawer(); go(key); } }, h('span', { class: 'nv-num' }, num), h('span', { class: 'nv-gt', html: title })));
       const list = h('div', { class: 'nv-tools' });
-      for (const t of tools) list.append(navItem(t.title, { on: open && state.toolByTema[key] === t.id, go: () => go(key, t.id) }));
+      for (const t of tools) list.append(navItem(t.title, { on: open && state.toolByTema[key] === t.id, go: () => go(key, t.id), badge: t.freq ? `${t.freq}/${t.nEx}` : null, title: t.freq ? `Sale en ${t.freq} de ${t.nEx} exámenes` : null }));
       grp.append(list);
       return grp;
     };
@@ -449,7 +449,7 @@ const UI = (function () {
     } else wrap.append(h('div', { class: 'page-h' },
       h('div', { class: 'page-k' }, h('span', { class: 'chip-n' }, 'Tema ' + n), tm.title),
       h('h2', { html: cur.title }), h('p', { html: cur.short })));
-    if (tools.length > 1) wrap.append(h('div', { class: 'seg' }, tools.map(t => h('button', { type: 'button', class: 'seg-b' + (t === cur ? ' on' : ''), onclick: () => go(n, t.id), html: (P_ ? `<span class="seg-t">T${t.tema}</span> ` : '') + t.title }))));
+    if (tools.length > 1) wrap.append(h('div', { class: 'seg' }, tools.map(t => h('button', { type: 'button', class: 'seg-b' + (t === cur ? ' on' : ''), onclick: () => go(n, t.id), html: (P_ ? `<span class="seg-t">T${t.tema}</span> ` : '') + t.title + (P_ && t.freq ? ` <small class="seg-f">· ${t.freq}/${t.nEx}</small>` : ''), title: t.freq ? `Sale en ${t.freq} de ${t.nEx} exámenes` : '' }))));
     if (tm.formulas && tm.formulas.length) {
       wrap.append(h('details', { class: 'formulas' }, h('summary', null, `Fórmulas clave del tema ${tm.n}`),
         h('div', { class: 'fgrid' }, tm.formulas.map(f => h('div', { class: 'fitem' }, h('b', null, f[0]), h('div', { class: 'fx', html: f[1] }))))));

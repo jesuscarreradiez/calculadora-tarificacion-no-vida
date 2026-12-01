@@ -247,6 +247,11 @@ const VIEWS = (function () {
     }
   ];
   const guideOpen = {};
+  // Frecuencia de cada herramienta: nº de convocatorias en que sale; dentro de cada caso, de más a menos frecuente
+  const NEX = new Set(EXAMS.map(r => r[0])).size, FREQ = {};
+  EXAMS.forEach(r => { if (r[4]) (FREQ[r[4]] = FREQ[r[4]] || new Set()).add(r[0]); });
+  Object.keys(FREQ).forEach(id => { const t = UI.toolById(id); if (t) { t.freq = FREQ[id].size; t.nEx = NEX; } });
+  for (const P of PRAC) { const ord = P.tools.slice(); P.tools.sort((a, b) => ((FREQ[b] || new Set()).size - (FREQ[a] || new Set()).size) || (ord.indexOf(a) - ord.indexOf(b))); }
   for (const P of PRAC) {
     P.top = (h, goTool, curId, pick) => {
       const box = h('div', { class: 'pr-top' });
