@@ -2045,17 +2045,17 @@ const P = (function () {
   function std01Explain(sp) {
     const r = T.rhoStd(sp), L = sp.mu !== undefined ? T.fmtPctLevel(1 - sp.mu) : '';
     switch (sp.type) {
-      case 'VaR': return `VaR<sub>${L}</sub>(−ỹ) es el percentil ${L} de la N(0,1): Φ<sup>−1</sup>(1 − μ) = Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${vv(r)}`;
-      case 'CVaR': { const z = T.PhiInv(sp.mu); return `CVaR<sub>${L}</sub>(−ỹ) es la media de la N(0,1) en el ${T.fmtPctLevel(sp.mu)} de peores casos: CVaR<sub>1−μ</sub>(−ỹ) = φ(Φ<sup>−1</sup>(μ))/μ = φ(${f(z)})/${f(sp.mu)} = ${f(T.phi(z))}/${f(sp.mu)} = ${vv(r)}`; }
-      case 'Wang': return `W<sub>${f(sp.a)}</sub>(−ỹ): la distorsión de Wang g(t) = Φ(Φ<sup>−1</sup>(t) + a) convierte la N(0,1) en una N(a; 1), así que W<sub>a</sub>(−ỹ) = a = ${vv(r)}`;
-      case 'SW': return `SW<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·g′<sub>a</sub>(t) dt, con pesos g′<sub>a</sub>(t) = exp(−aΦ<sup>−1</sup>(t) − a²/2), que dan más importancia a los peores casos. Integrando numéricamente con a = ${f(sp.a)}: SW<sub>${f(sp.a)}</sub>(−ỹ) = ${vv(r)}`;
-      case 'SDPT': return `SDPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt. Integrando numéricamente con a = ${f(sp.a)}: SDPT<sub>${f(sp.a)}</sub>(−ỹ) = ${vv(r)}`;
-      case 'DPT': return `DPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ VaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt. Integrando numéricamente con a = ${f(sp.a)}: DPT<sub>${f(sp.a)}</sub>(−ỹ) = ${vv(r)}`;
-      case 'SPow': return `ρ(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a t<sup>a−1</sup> dt${Math.abs(sp.a - 2) < 1e-12 ? ' = 2∫₀¹ μ·CVaR<sub>1−μ</sub>(−ỹ) dμ' : ` con a = ${f(sp.a)}`}. Integrando numéricamente: ρ(−ỹ) = ${vv(r)}${Math.abs(sp.a - 2) < 1e-12 ? ' (= 1/√π)' : ''}`;
-      case 'Expectil': { const z = r, sl = T.phi(z) - z * (1 - T.Phi(z)), c = (1 - 2 * sp.mu) / sp.mu; return `𝔈<sub>${f(sp.mu)}</sub>(−ỹ) es el valor z que cumple z = ((1 − 2μ)/μ)·𝔼((ỹ − z)<sup>+</sup>), donde para la N(0,1) 𝔼((ỹ − z)<sup>+</sup>) = φ(z) − z(1 − Φ(z)). Con μ = ${f(sp.mu)} la ecuación es z = ${f(c)}·(φ(z) − z(1 − Φ(z))), y resolviéndola numéricamente z = ${vv(z)} (comprobación: ${f(c)} × (φ(${f(z, 6)}) − ${f(z, 6)} × ${f(1 - T.Phi(z), 6)}) = ${f(c)} × ${f(sl)} = ${f(c * sl)})`; }
-      case 'Entropica': return `ℰ<sub>μ</sub>(−ỹ) = (1/μ)·log 𝔼(e<sup>μỹ</sup>) = (1/μ)(μ²/2) = μ/2 = ${vv(r)}`;
-      case 'SigmaE': return `ρ<sub>σ</sub>(−ỹ) = 𝔼(ỹ) + σ(ỹ) = 0 + 1 = 1`;
-      case 'WCVaR': return `WCVaR(−ỹ) = Σ kᵢ·CVaR<sub>1−μᵢ</sub>(−ỹ) = Σ kᵢ·φ(Φ<sup>−1</sup>(μᵢ))/μᵢ = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(T.rhoStd({ type: 'CVaR', mu: m }))}`).join(' + ')} = ${vv(r)}`;
+      case 'VaR': return `VaR<sub>${L}</sub>(−ỹ) = Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${vv(r)}`;
+      case 'CVaR': { const z = T.PhiInv(sp.mu); return `CVaR<sub>${L}</sub>(−ỹ) = φ(Φ<sup>−1</sup>(μ))/μ = φ(${f(z)})/${f(sp.mu)} = ${f(T.phi(z))}/${f(sp.mu)} = ${vv(r)}`; }
+      case 'Wang': return `W<sub>${f(sp.a)}</sub>(−ỹ) = a = ${vv(r)}, porque la distorsión de Wang convierte la N(0,1) en una N(a; 1)`;
+      case 'SW': return `SW<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·exp(−aΦ<sup>−1</sup>(t) − a²/2) dt = ${vv(r)} (integral numérica)`;
+      case 'SDPT': return `SDPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} (integral numérica)`;
+      case 'DPT': return `DPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ VaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} (integral numérica)`;
+      case 'SPow': return `ρ(−ỹ) = ${Math.abs(sp.a - 2) < 1e-12 ? '2∫₀¹ μ·CVaR<sub>1−μ</sub>(−ỹ) dμ' : `∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a t<sup>a−1</sup> dt`} = ${vv(r)}${Math.abs(sp.a - 2) < 1e-12 ? ' = 1/√π' : ' (integral numérica)'}`;
+      case 'Expectil': { const z = r, c = (1 - 2 * sp.mu) / sp.mu; return `𝔈<sub>${f(sp.mu)}</sub>(−ỹ) es la solución de z = ((1 − 2μ)/μ)·(φ(z) − z(1 − Φ(z))) = ${f(c)}·(φ(z) − z(1 − Φ(z))), que da z = ${vv(z)}`; }
+      case 'Entropica': return `ℰ<sub>μ</sub>(−ỹ) = (1/μ)·log 𝔼(e<sup>μỹ</sup>) = μ/2 = ${vv(r)}`;
+      case 'SigmaE': return `ρ<sub>σ</sub>(−ỹ) = 𝔼(ỹ) + σ(ỹ) = 1`;
+      case 'WCVaR': return `WCVaR(−ỹ) = Σ kᵢ·φ(Φ<sup>−1</sup>(μᵢ))/μᵢ = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(T.rhoStd({ type: 'CVaR', mu: m }))}`).join(' + ')} = ${vv(r)}`;
     }
     return '';
   }
@@ -3342,41 +3342,105 @@ const P = (function () {
     ...P.measFields(`e${k}_`, { type: d.t, lvl: d.lvl, mu: d.mu }),
     ...(d.P !== undefined ? [{ id: `e${k}P`, type: 'num', label: 'Valor de la prima Π', def: d.P }] : [])
   ];
+  // Familias para «hallar los parámetros a partir de dos primas»
+  //  ls: posición–escala, y = m + s·Z (sistema lineal); sc: escala × forma, y = c·Z_θ (cociente de primas → θ); 1p: un parámetro de escala
+  const FIT = {
+    normal: { k: 'ls', nm: 'una normal', lab: 'Normal N(m; s)', Z: () => T.normal(0, 1), zTxt: 'ỹ ∼ N(0,1)', mk: (m, s) => T.normal(m, s), par: (m, s) => `m = ${f(m)}, s = ${f(s)}`, res: (m, s) => `y ∼ N(${f(m)}; ${f(s)})` },
+    uniforme: { k: 'ls', nm: 'una uniforme', lab: 'Uniforme U(a; b)', Z: () => T.uniform(0, 1), zTxt: 'Z ∼ U(0, 1), con a = m y b = m + s', mk: (m, s) => T.uniform(m, m + s), par: (m, s) => `a = m = ${f(m)}, b = m + s = ${f(m + s)}`, res: (m, s) => `y ∼ U(${f(m)}; ${f(m + s)})` },
+    gumbel: { k: 'ls', nm: 'una Gumbel', lab: 'Gumbel (μ; β)', Z: () => T.gumbel(0, 1), zTxt: 'Z ∼ Gumbel(0; 1), con μ = m y β = s', mk: (m, s) => T.gumbel(m, s), par: (m, s) => `μ = ${f(m)}, β = ${f(s)}`, res: (m, s) => `y ∼ Gumbel(${f(m)}; ${f(s)})` },
+    student: { k: 'ls', nm: 'una t de Student', lab: 't de Student (desplazamiento m, escala s)', nu: true, Z: V => T.student(V.n('nu', { pos: 1 }), 0, 1), zTxt: 'Z ∼ t de Student estándar', mk: (m, s, V) => T.student(V.n('nu', { pos: 1 }), m, s), par: (m, s) => `m = ${f(m)}, s = ${f(s)}`, res: (m, s, V) => `y = ${f(m)} + ${f(s)}·t(${f(V.n('nu'))})` },
+    lognormal: { k: 'sc', nm: 'una log-normal', hint: ' (para la log-normal, 𝔼(Z) = e<sup>s²/2</sup>, VaR<sub>1−μ</sub>(−Z) = e<sup>sΦ<sup>−1</sup>(1−μ)</sup> y CVaR<sub>1−μ</sub>(−Z) = e<sup>s²/2</sup>Φ(s − Φ<sup>−1</sup>(1−μ))/μ)', lab: 'Log-normal (m; s del logaritmo)', th: 's', lo: 0.005, hi: 4, mkZ: th => T.lognormal(0, th), mk: (c, th) => T.lognormal(Math.log(c), th), cTxt: 'e<sup>m</sup>', zTxt: th => `y = e<sup>m</sup>·Z con Z = e<sup>sε</sup>, ε ∼ N(0,1)`, par: (c, th) => `s = ${f(th)}, m = log(${f(c)}) = ${f(Math.log(c))}`, res: (c, th, D) => `y = e<sup>z</sup> con z ∼ N(${f(Math.log(c))}; ${f(th)}): 𝔼(y) = ${f(D.mean)}, σ(y) = ${f(D.sd)}` },
+    gamma: { k: 'sc', nm: 'una gamma', hint: ' (𝔼(Z) = α; los percentiles de la Gamma(α; 1) se obtienen numéricamente)', lab: 'Gamma (α; β)', th: 'α', lo: 0.03, hi: 400, log: true, mkZ: th => T.gammaD(th, 1), mk: (c, th) => T.gammaD(th, c), cTxt: 'β', zTxt: () => 'y = β·Z con Z ∼ Gamma(α; 1)', par: (c, th) => `α = ${f(th)}, β = ${f(c)}`, res: (c, th, D) => `y ∼ Gamma(${f(th)}; ${f(c)}): 𝔼(y) = αβ = ${f(D.mean)}, σ(y) = ${f(D.sd)}` },
+    pareto: { k: 'sc', nm: 'una Pareto', lab: 'Pareto (α; β)', th: 'α', lo: 1.02, hi: 200, log: true, mkZ: th => T.pareto(th, 1), mk: (c, th) => T.pareto(th, c), cTxt: 'β', zTxt: () => 'y = β·Z con Z ∼ Pareto(α; 1)', par: (c, th) => `α = ${f(th)}, β = ${f(c)}`, res: (c, th, D) => `y ∼ Pareto(${f(th)}; ${f(c)}): 𝔼(y) = β/(α − 1) = ${f(D.mean)}` },
+    weibull: { k: 'sc', nm: 'una Weibull', lab: 'Weibull (forma α; escala β)', th: 'α', lo: 0.15, hi: 30, log: true, mkZ: th => T.weibull(0, th, 1), mk: (c, th) => T.weibull(0, th, c), cTxt: 'β', zTxt: () => 'y = β·Z con Z ∼ Weibull(α; 1)', par: (c, th) => `α = ${f(th)}, β = ${f(c)}`, res: (c, th, D) => `y ∼ Weibull(α = ${f(th)}; β = ${f(c)}): 𝔼(y) = ${f(D.mean)}, σ(y) = ${f(D.sd)}` },
+    exponencial: { k: '1p', nm: 'una exponencial', lab: 'Exponencial (media β)', mkZ: () => T.gammaD(1, 1), mk: c => T.gammaD(1, c), cTxt: 'β', zTxt: () => 'Z ∼ Exp(1), de modo que y = β·Z', par: c => `β = ${f(c)}`, res: (c, th, D) => `y ∼ Exp(media ${f(c)})` }
+  };
   UI.tool({
-    id: 't4-normal', tema: 4, title: 'Normal: hallar m y s a partir de dos primas',
-    short: 'Sistema lineal con dos principios de prima conocidos; después, cualquier otra prima.',
-    cuando: '«Bajo Π(y) = … se obtiene una prima de … y bajo Π̃(y) = … la prima es …. Determine m y s».',
-    que: 'Si y ∼ N(m; s), toda medida invariante por traslaciones y homogénea cumple ρ(−y) = m + ρ<sub>(0,1)</sub>·s. Cada prima conocida es entonces una ecuación lineal en m y s; con dos primas se resuelve el sistema y, ya conocida la normal, se calcula cualquier otra prima.',
+    id: 't4-normal', tema: 4, title: 'Hallar la distribución a partir de dos primas',
+    short: 'Normal (m, s) u otra distribución (log-normal, gamma, Pareto, Weibull, uniforme, Gumbel, t, exponencial): sus parámetros salen de dos principios de prima conocidos; después, cualquier otra prima.',
+    cuando: '«La indemnización sigue una normal (o log-normal, gamma…). Bajo Π(y) = … se obtiene una prima de … y bajo Π̃(y) = … la prima es …. Determine sus parámetros».',
+    que: 'Si la familia es de posición–escala (y = m + sZ: normal, uniforme, Gumbel, t), toda medida invariante por traslaciones y homogénea cumple ρ(−y) = m + s·ρ(−Z) y cada prima es una ecuación lineal en (m, s). Si es de escala × forma (y = c·Z<sub>θ</sub>: log-normal, gamma, Pareto, Weibull), cada prima es c por una función de θ, así que el cociente de las dos primas sólo depende de θ: se despeja θ numéricamente y después c. La exponencial sólo tiene un parámetro: basta una prima.',
     groups: [
+      { title: 'Distribución de y', fields: [
+        { id: 'fam', type: 'sel', label: 'Familia', def: 'normal', opts: Object.entries(FIT).map(([k, v]) => [k, v.lab]), wide: true },
+        { id: 'nu', type: 'num', label: 'Grados de libertad de la t', def: '5', show: v => v.fam === 'student' }
+      ] },
       { title: 'Primera prima: Π₁ = a·𝔼(y) + b·ρ₁(−y)', fields: eqFields(1, { A: '1,05', B: '0,1', t: 'VaR', lvl: '90', P: '11,88' }) },
       { title: 'Segunda prima: Π₂ = a·𝔼(y) + b·ρ₂(−y)', fields: eqFields(2, { A: '1,05', B: '0,1', t: 'VaR', lvl: '95', P: '11,99' }) },
-      { title: 'Prima a calcular después (opcional)', optional: true, open: true, fields: [{ id: 'e3on', type: 'check', label: 'Calcular otra prima con la normal obtenida', def: true }, ...P.withShow(eqFields(3, { A: '1,05', B: '0,1', t: 'Expectil', mu: '0,15' }), v => v.e3on)] }
+      { title: 'Prima a calcular después (opcional)', optional: true, open: true, fields: [{ id: 'e3on', type: 'check', label: 'Calcular otra prima con la distribución obtenida', def: true }, ...P.withShow(eqFields(3, { A: '1,05', B: '0,1', t: 'Expectil', mu: '0,15' }), v => v.e3on)] }
     ],
     solve(V, { result }) {
       const R = result();
-      const eqs = [1, 2].map(k => { const sp = P.buildMeas(V, `e${k}_`); if (sp.type === 'Entropica') throw new Error('La medida entrópica no es homogénea: no se puede usar aquí.'); return { A: V.n(`e${k}A`), B: V.n(`e${k}B`), sp, P: V.n(`e${k}P`), r: T.rhoStd(sp) }; });
-      eqs.forEach((e, i) => R.step(`Riesgo de la N(0,1) para ρ${i + 1}`, eq(P.std01Explain(e.sp))));
-      R.step('Planteamiento', `Por (44), ρ(−y) = m + ρ<sub>(0,1)</sub>·s, luego cada prima es lineal en (m, s):` + eq(eqs.map((e, i) => `Π${i + 1} = ${f(e.A)}m + ${f(e.B)}(m + ${f(e.r)}s) = ${f(e.A + e.B)}m + ${f(e.B * e.r)}s = ${f(e.P)}`).join('<br>')));
-      const [a, b] = eqs, det = (a.A + a.B) * (b.B * b.r) - (b.A + b.B) * (a.B * a.r);
-      if (Math.abs(det) < 1e-14) throw new Error('El sistema no tiene solución única (las dos primas no son independientes).');
-      const m = (a.P * (b.B * b.r) - b.P * (a.B * a.r)) / det, s = ((a.A + a.B) * b.P - (b.A + b.B) * a.P) / det;
-      R.tile('m', m, { main: true }).tile('s', s, { main: true }); R.key('m', m).key('s', s);
-      R.uses('prima66', 'norm44', 'norm45', ...eqs.map(e => MK(e.sp.type)));
-      R.ans('Planteamiento.', `Si y ∼ N(m; s), toda medida invariante por traslaciones y homogénea cumple ρ(−y) = m + s·ρ(−ỹ), con ỹ ∼ N(0,1). Los riesgos de la normal estándar que intervienen son:<br>${eqs.map(e => '• ' + P.std01Explain(e.sp)).join('.<br>')}.<br>Sustituyendo en cada principio de prima Π = a·𝔼(y) + b·ρ(−y) = a·m + b(m + ρ(−ỹ)s) = (a + b)m + b·ρ(−ỹ)·s:` +
-        eq(eqs.map((e, i) => `Π${i + 1} = ${f(e.A)}m + ${f(e.B)}(m + ${f(e.r)}s) = ${f(e.A + e.B)}m + ${f(e.B * e.r)}s = ${f(e.P)}`).join('<br>')));
-      R.ans('Resolución del sistema.', `Resolviendo el sistema por la regla de Cramer:` +
-        eq(`s = (${f(a.A + a.B)} × ${f(b.P)} − ${f(b.A + b.B)} × ${f(a.P)})/(${f(a.A + a.B)} × ${f(b.B * b.r)} − ${f(b.A + b.B)} × ${f(a.B * a.r)}) = ${vv(s)}`) +
-        eq(`m = (${f(a.P)} − ${f(a.B * a.r)} × ${f(s)})/${f(a.A + a.B)} = ${vv(m)}`) + `Por tanto y ∼ N(${f(m)}; ${f(s)}).${s <= 0 ? ' Como s ≤ 0, los datos no son coherentes.' : ''}`);
-      R.step('Solución del sistema', eq(`m = ${vv(m)}, &nbsp; s = ${vv(s)}`) + (s <= 0 ? '<div class="warn">s ≤ 0: revisa los datos.</div>' : ''));
+      const fam = V.s('fam') || 'normal', F = FIT[fam];
+      const eqs = [1, 2].map(k => { const sp = P.buildMeas(V, `e${k}_`); if (sp.type === 'Entropica') throw new Error('La medida entrópica no es homogénea: no se puede usar aquí.'); return { k, A: V.n(`e${k}A`), B: V.n(`e${k}B`), sp, P: V.n(`e${k}P`) }; });
+      
+      let D, m, s, c, th;
+      if (F.k === 'ls') {
+        const Z = F.Z(V), EZ = Z.mean;
+        eqs.forEach(e => { e.r = T.risk(Z, e.sp); e.cm = e.A + e.B; e.cs = e.A * EZ + e.B * e.r; });
+        const [a, b] = eqs, det = a.cm * b.cs - b.cm * a.cs;
+        if (Math.abs(det) < 1e-14) throw new Error('El sistema no tiene solución única (las dos primas no son independientes).');
+        s = (a.cm * b.P - b.cm * a.P) / det; m = (a.P - a.cs * s) / a.cm;
+        if (!(s > 0)) throw new Error(`Sale s = ${f(s)} ≤ 0: con estos datos no hay una ${F.lab.toLowerCase()} compatible.`);
+        D = F.mk(m, s, V);
+        R.tile('m', m, { main: true }).tile('s', s, { main: true }); R.key('m', m).key('s', s);
+        const Lz = fam === 'normal' ? 'ỹ' : 'Z';
+        const zr = e => fam === 'normal' ? P.std01Explain(e.sp) : `${rn(e.sp).replace('(−y)', '(−Z)')} = ${vv(e.r)}`;
+        const chk = eqs.map(e => e.A * D.mean + e.B * T.risk(D, e.sp));
+        R.ans('Planteamiento.', `Sea y ${fam === 'normal' ? '∼ N(m; s)' : 'de ' + F.nm.replace('una ', '') + ' familia'}. Podemos escribir y = m + s${Lz} con ${F.zTxt}; como la esperanza es lineal y las medidas son invariantes por traslaciones y homogéneas, 𝔼(y) = m${EZ ? ` + ${f(EZ)}s` : ''} y ρ(−y) = m + s·ρ(−${Lz}).<br>Los riesgos de ${fam === 'normal' ? 'la normal estándar' : 'Z'} que necesitamos son ${eqs.map(zr).join(' y ')}.<br>Sustituyendo en las dos primas queda un sistema lineal en m y s:` +
+          eq(eqs.map(e => `${EZ ? `${f(e.A)}(m + ${f(EZ)}s)` : `${f(e.A)}m`} + ${f(e.B)}(m + ${f(e.r)}s) = ${f(e.P)} ⇒ ${f(e.cm)}m + ${f(e.cs)}s = ${f(e.P)}`).join('<br>')));
+        const same = Math.abs(a.cm - b.cm) < 1e-12;
+        R.ans('Resolución.', (same ? `Restando la primera ecuación de la segunda:` + eq(`(${f(b.cs)} − ${f(a.cs)})s = ${f(b.P)} − ${f(a.P)} ⇒ s = ${f(b.P - a.P)}/${f(b.cs - a.cs)} = ${vv(s)}`)
+            : `Por la regla de Cramer:` + eq(`s = (${f(a.cm)} × ${f(b.P)} − ${f(b.cm)} × ${f(a.P)})/(${f(a.cm)} × ${f(b.cs)} − ${f(b.cm)} × ${f(a.cs)}) = ${vv(s)}`)) +
+          `y despejando m de la primera:` + eq(`m = (${f(a.P)} − ${f(a.cs)} × ${f(s)})/${f(a.cm)} = ${vv(m)}`) +
+          `Por tanto ${F.res(m, s, V)}${fam !== 'normal' ? ` (${F.par(m, s)})` : ''}. Comprobación: sustituyendo ${fam === 'normal' ? 'm y s' : 'estos valores'} en Π₁ y Π₂ se recuperan ${f(chk[0])} y ${f(chk[1])}.`);
+      } else {
+        const g = (e, Z) => e.A * Z.mean + e.B * T.risk(Z, e.sp);
+        if (F.k === '1p') {
+          const Z = F.mkZ(), [a, b] = eqs; a.g = g(a, Z); b.g = g(b, Z); c = a.P / a.g; D = F.mk(c); const ok = Math.abs(b.g * c - b.P) < 1e-6 * Math.max(1, b.P);
+          R.tile(F.cTxt, c, { main: true }); R.key('c', c);
+          R.ans('Planteamiento.', `La exponencial sólo tiene un parámetro, su media β: y = βZ con Z ∼ Exp(1). Como la esperanza y la medida son homogéneas, Π = β(a𝔼(Z) + bρ(−Z)), con 𝔼(Z) = 1 y ${rn(a.sp).replace('(−y)', '(−Z)')} = ${f(T.risk(Z, a.sp))}. Por tanto` +
+            eq(`Π₁ = β(${f(a.A)} × 1 + ${f(a.B)} × ${f(T.risk(Z, a.sp))}) = ${f(a.g)}β = ${f(a.P)} ⇒ β = ${f(a.P)}/${f(a.g)} = ${vv(c)}`) +
+            `Con un solo parámetro basta la primera prima. Comprobación: con β = ${f(c)} la segunda prima sería ${f(b.g)} × ${f(c)} = ${f(b.g * c)}, ${ok ? 'que coincide con Π₂.' : `y no ${f(b.P)}: las dos primas no son compatibles con una exponencial.`}`);
+        } else {
+          const r0 = eqs[0].P / eqs[1].P, ratio = t => { const Z = F.mkZ(t); return g(eqs[0], Z) / g(eqs[1], Z); };
+          const N = 240, grid = Array.from({ length: N + 1 }, (_, i) => F.log ? F.lo * Math.pow(F.hi / F.lo, i / N) : F.lo + (F.hi - F.lo) * i / N);
+          const vals = grid.map(t => { try { return ratio(t) - r0; } catch (e) { return NaN; } });
+          const roots = [];
+          for (let i = 1; i <= N; i++) if (isFinite(vals[i - 1]) && isFinite(vals[i]) && vals[i - 1] * vals[i] <= 0) {
+            let lo = grid[i - 1], hi = grid[i], flo = vals[i - 1];
+            for (let it = 0; it < 100; it++) { const md = (lo + hi) / 2, fm = ratio(md) - r0; if (fm * flo <= 0) hi = md; else { lo = md; flo = fm; } }
+            roots.push((lo + hi) / 2);
+          }
+          if (!roots.length) throw new Error(`No hay ningún ${F.th} que reproduzca el cociente Π₁/Π₂ = ${f(r0)} con una ${F.lab.toLowerCase()}: revisa los datos o prueba otra familia.`);
+          th = roots[0]; const Z = F.mkZ(th); eqs.forEach(e => { e.EZ = Z.mean; e.rZ = T.risk(Z, e.sp); e.g = e.A * e.EZ + e.B * e.rZ; });
+          c = eqs[0].P / eqs[0].g; D = F.mk(c, th);
+          R.tile(F.th, th, { main: true }).tile(F.cTxt, c, { main: true }); R.key('th', th).key('c', c);
+          const chk = eqs.map(e => e.A * D.mean + e.B * T.risk(D, e.sp));
+          R.ans('Planteamiento.', `Sea y ${F.nm.replace('una ', 'una ')} . `.replace(' . ', '. ').replace(/^Sea y /, 'Sea y ') + `Podemos escribir ${F.zTxt(th)}: ${F.cTxt} es un parámetro de escala y ${F.th} de forma. Como la esperanza y las medidas son homogéneas, 𝔼(y) = ${F.cTxt}·𝔼(Z) y ρ(−y) = ${F.cTxt}·ρ(−Z), así que cada prima es` +
+            eq(`Π = ${F.cTxt}·(a𝔼(Z) + bρ(−Z)) = ${F.cTxt}·g(${F.th})`) +
+            `Dividiendo las dos primas la escala se va y queda una ecuación sólo en ${F.th}:` + eq(`g₁(${F.th})/g₂(${F.th}) = Π₁/Π₂ = ${f(eqs[0].P)}/${f(eqs[1].P)} = ${f(r0)}`));
+          R.ans('Resolución.', `Esta ecuación no se puede despejar a mano; resolviéndola numéricamente, ${F.th} = ${vv(th)}${roots.length > 1 ? ` (hay más soluciones: ${roots.slice(1).map(r => f(r)).join(', ')}; tomo la primera)` : ''}. Para ese valor${F.hint || ''}, 𝔼(Z) = ${f(eqs[0].EZ)}, ${eqs.map(e => `${rn(e.sp).replace('(−y)', '(−Z)')} = ${f(e.rZ)}`).join(' y ')}, luego` +
+            eq(eqs.map(e => `g${e.k === 1 ? '₁' : '₂'} = ${f(e.A)} × ${f(e.EZ)} + ${f(e.B)} × ${f(e.rZ)} = ${f(e.g)}`).join('<br>')) +
+            `y la escala sale de la primera prima:` + eq(`${F.cTxt} = Π₁/g₁ = ${f(eqs[0].P)}/${f(eqs[0].g)} = ${vv(c)}`) +
+            `Por tanto ${F.par(c, th)}, es decir, ${F.res(c, th, D)}. Comprobación: sustituyendo estos valores en Π₁ y Π₂ se recuperan ${f(chk[0])} y ${f(chk[1])}.`);
+        }
+      }
+      R.tile('𝔼(y)', D.mean).tile('σ(y)', D.sd);
       if (V.b('e3on')) {
-        const sp = P.buildMeas(V, 'e3_'), A = V.n('e3A'), B = V.n('e3B'), D = T.normal(m, s), rho = T.risk(D, sp), Pi = A * m + B * rho;
-        R.tile(rn(sp), rho).tile('Nueva prima', Pi, { main: true }); R.key('rho3', rho).key('P3', Pi); R.uses(MK(sp.type));
-        R.ans('Nueva prima.', `Para la normal obtenida, ${P.std01Explain(sp)}, así que` + eq(`${rn(sp)} = m + s·ρ(−ỹ) = ${f(m)} + ${f(s)} × ${f(T.rhoStd(sp))} = ${vv(rho)}`) + `y la nueva prima es` + eq(`Π(y) = ${f(A)}·𝔼(y) + ${f(B)}·${rn(sp)} = ${f(A)} × ${f(m)} + ${f(B)} × ${f(rho)} = ${vv(Pi)}`));
-        R.step('Nueva prima', eq(P.std01Explain(sp)) + eq(`${rn(sp)} = ${f(m)} + ${f(T.rhoStd(sp))} × ${f(s)} = ${f(rho)}`) + eq(`Π = ${f(A)} × ${f(m)} + ${f(B)} × ${f(rho)} = ${vv(Pi)}`));
+        const sp = P.buildMeas(V, 'e3_'), A = V.n('e3A'), B = V.n('e3B'), rho = T.risk(D, sp), Pi = A * D.mean + B * rho;
+        R.tile(rn(sp), rho).tile('Nueva prima', Pi, { main: true }); R.key('rho3', rho).key('P3', Pi);
+        const how = fam === 'normal' ? `para la normal estándar ${P.std01Explain(sp)}, así que` + eq(`${rn(sp)} = m + s·ρ(−ỹ) = ${f(m)} + ${f(s)} × ${f(T.rhoStd(sp))} = ${vv(rho)}`)
+          : F.k === 'ls' ? `Para Z, ${rn(sp).replace('(−y)', '(−Z)')} = ${f(T.risk(F.Z(V), sp))}, así que` + eq(`${rn(sp)} = m + s·ρ(−Z) = ${f(m)} + ${f(s)} × ${f(T.risk(F.Z(V), sp))} = ${vv(rho)}`)
+          : `por la homogeneidad` + eq(`${rn(sp)} = ${F.cTxt}·ρ(−Z) = ${f(c)} × ${f(T.risk(F.k === '1p' ? F.mkZ() : F.mkZ(th), sp))} = ${vv(rho)}`);
+        R.ans('Nueva prima.', `Con la distribución obtenida, 𝔼(y) = ${f(D.mean)} y ${how}Por tanto` + eq(`Π(y) = ${f(A)}·𝔼(y) + ${f(B)}·${rn(sp)} = ${f(A)} × ${f(D.mean)} + ${f(B)} × ${f(rho)} = ${vv(Pi)}`));
       }
       return R;
     },
-    examples: [{ id: 'j25-1', label: 'Junio 2025 · Ej. 1 · VaR 90 % y VaR 95 % ⇒ m, s; después 𝔈₀,₁₅', values: {}, expect: [{ k: 'm', l: 'm', v: 11.55693385, src: 'solución oficial' }, { k: 's', l: 's', v: 3.027783536 }, { k: 'rho3', l: '𝔈<sub>0,15</sub>(−y)', v: 13.62906221, src: 'macro, con la m oficial' }, { k: 'P3', l: 'Π̂(y)', v: 13.49768676 }], note: '<b>Ojo, posible errata en la solución oficial.</b> El sistema que plantea (1,15m + 0,1281551566s = 11,88; 1,15m + 0,1644853627s = 11,99) da s = 3,027783536, igual que la oficial, pero m = 9,993020806. La m oficial (11,55693385) no cumple la primera ecuación: 1,15 × 11,5569 + 0,1282 × 3,0278 = 13,68 ≠ 11,88. Si quieres reproducir el apartado b) oficial, usa la herramienta «Calculadora de medidas de riesgo» con m = 11,55693385.' }]
+    examples: [{ id: 'j25-1', label: 'Junio 2025 · Ej. 1 · normal: VaR 90 % y VaR 95 % ⇒ m, s; después 𝔈₀,₁₅', values: { fam: 'normal' }, expect: [{ k: 'm', l: 'm', v: 9.993020806, src: 'resolviendo el sistema del enunciado' }, { k: 's', l: 's', v: 3.027783536 }] },
+      { id: 'fit-ln', label: 'Variante · log-normal con las mismas dos primas (VaR 90 % y VaR 95 %)', values: { fam: 'lognormal' } },
+      { id: 'fit-ga', label: 'Variante · gamma con Π₁ = 1,05𝔼 + 0,1CVaR₉₀ = 1.200 y Π₂ = 1,05𝔼 + 0,1CVaR₉₉ = 1.300', values: { fam: 'gamma', e1_rho: 'CVaR', e1_lvl: '90', e1P: '1.200', e2_rho: 'CVaR', e2_lvl: '99', e2P: '1.300' } },
+      { id: 'fit-ex', label: 'Variante · exponencial: una prima basta (la segunda comprueba)', values: { fam: 'exponencial', e1P: '120', e2P: '125' } }]
   });
 
   /* ═════════ T4 · Parámetro para un riesgo objetivo ═════════ */
@@ -3880,17 +3944,17 @@ const P = (function () {
       R.step('Relación entre recargos (ec. 73)', eq(`k₂ = 1 − R₀/${rn(sp)} − (𝔼(y)/${rn(sp)})(1 + k₁) ⇒ ${relTxt(0)}`) +
         eq(`k₂ = 0 ⇒ k₁ = Π/𝔼(y) − 1 = ${vv(e0.k1)} &nbsp;&nbsp; k₁ = 0 ⇒ k₂ = (Π − 𝔼(y))/${rn(sp)} = ${vv(e0.k2)} &nbsp;&nbsp; (k₁ = −1 ⇒ k₂ = ${f(e0.k2m1)})`) +
         `Los recargos válidos son los pares (k₁, k₂) de esa recta con k₁ entre 0 y ${f(e0.k1)} y k₂ entre 0 y ${f(e0.k2)}. La ratio de sustitución es ${f(ratio)}: cada punto de k₁ equivale a ${f(ratio)} puntos de k₂.`);
-      const Rn = rn(sp), r01txt = r01o !== null ? `${Rn.replace('(−y)', '(N(0,1))')} = ${vv(r01)} (valor dado en el enunciado)` : P.std01Explain(sp).replace(/\(ec\. \d+\)/, '').replace('(−ỹ)', '(N(0,1))');
-      if (rows) R.ans('Distribución de la cartera.', `La cartera está formada por ${f(rows.reduce((a, r) => a + r.n, 0))} pólizas independientes de ${rows.length} tipos. Por la teoría del riesgo individual, la siniestralidad total y = Σ yⱼ tiene como media la suma de las medias y como varianza la suma de las varianzas (por la independencia):` +
+      const Rn = rn(sp), r01txt = r01o !== null ? `${Rn.replace('(−y)', '(−ỹ)')} = ${vv(r01)} (valor dado en el enunciado)` : P.std01Explain(sp);
+      if (rows) R.ans('Distribución de la cartera.', `La cartera tiene ${f(rows.reduce((a, r) => a + r.n, 0))} pólizas independientes. Por la teoría del riesgo individual, la siniestralidad total y = Σ yⱼ tiene como media la suma de las medias y, por la independencia, como varianza la suma de las varianzas:` +
         eq(`𝔼(y) = Σ nᵢ𝔼(yᵢ) = ${rows.map(r => `${f(r.n)} × ${f(r.E)}`).join(' + ')} = ${vv(m)}`) +
         eq(`σ²(y) = Σ nᵢσ²(yᵢ) = ${rows.map(r => `${f(r.n)} × ${f(r.s)}²`).join(' + ')} = ${f(s * s)} ⇒ σ(y) = √${f(s * s)} = ${vv(s)}`) +
-        `Al ser una suma de muchas pólizas independientes, por el teorema central del límite y es aproximadamente normal: y ∼ N(${f(m)}; ${f(s)}).`);
+        `Al ser la suma de muchas pólizas independientes, por el teorema central del límite y ≈ N(${f(m)}; ${f(s)}).`);
       else R.ans('Distribución de la cartera.', `La siniestralidad de la cartera es normal, y ∼ N(m; s) con m = ${f(m)} y s = ${f(s)}.`);
-      R.ans('Riesgo de la cartera.', `Para la normal estándar ỹ ∼ N(0,1), ${r01txt}. Como la medida es invariante por traslaciones y homogénea, para y = m + sỹ se cumple ρ(−y) = m + s·ρ(N(0,1)):` + eq(`${Rn} = ${f(m)} + ${f(r01)} × ${f(s)} = ${vv(rho)}`));
-      R.ans('Prima de la cartera.', `La prima es la mínima que anula el riesgo de la compañía, ρ(−y + Π + R₀) = 0, es decir,` + eq(`Π = ${Rn} − R₀ = ${f(rho)} − ${f(R0)} = ${vv(P0)}`) + `${R0 ? '' : 'Sin reservas iniciales, la prima coincide con el riesgo de la cartera.'}`);
+      R.ans('Riesgo de la cartera.', `Como y = m + sỹ con ỹ ∼ N(0,1) y la medida es invariante por traslaciones y homogénea, ρ(−y) = m + s·ρ(−ỹ), con ${r01txt}. Por tanto` + eq(`${Rn} = ${f(m)} + ${f(r01)} × ${f(s)} = ${vv(rho)}`));
+      R.ans('Prima de la cartera.', `La prima es la mínima que anula el riesgo de la compañía, ρ(Π + R₀ − y) = 0, es decir,` + eq(`Π = ${Rn} − R₀ = ${f(rho)} − ${f(R0)} = ${vv(P0)}`));
       R.ans('Recargos máximos y mínimos de la cartera.', `Escribiendo la prima como Π = (1 + k₁)𝔼(y) + k₂${Rn} y despejando k₂:` +
         eq(`k₂ = 1 − R₀/${Rn} − (𝔼(y)/${Rn})(1 + k₁) = ${R0 ? `1 − ${f(R0)}/${f(rho)}` : '1'} − (${f(m)}/${f(rho)})(1 + k₁) ⇒ ${relTxt(0)}`) +
-        `Los recargos son no negativos, así que se mueven sobre esa recta entre sus dos extremos:<br>• Recargo de seguridad máximo (k₂ = 0, sólo se carga la esperanza): k₁ = Π/𝔼(y) − 1 = ${f(P0)}/${f(m)} − 1 = ${vv(e0.k1)}; el recargo de seguridad mínimo es 0.<br>• Recargo por riesgo máximo (k₁ = 0): k₂ = (Π − 𝔼(y))/${Rn} = (${f(P0)} − ${f(m)})/${f(rho)} = ${vv(e0.k2)}; el recargo por riesgo mínimo es 0.<br>Comprobación: ${f(m)} × (1 + ${f(e0.k1)}) = ${f(m)} + ${f(e0.k2)} × ${f(rho)} = ${f(P0)}. La ratio de sustitución 𝔼(y)/${Rn} = ${f(ratio)} indica cuántos puntos de k₂ se pierden por cada punto de k₁.`);
+        `De ahí salen los recargos extremos (los mínimos son 0):<br>• Recargo de seguridad máximo (k₂ = 0): k₁ = Π/𝔼(y) − 1 = ${f(P0)}/${f(m)} − 1 = ${vv(e0.k1)}.<br>• Recargo por riesgo máximo (k₁ = 0): k₂ = (Π − 𝔼(y))/${Rn} = (${f(P0)} − ${f(m)})/${f(rho)} = ${vv(e0.k2)}.<br>Comprobación: los dos dan la misma prima, ${f(m)} × (1 + ${f(e0.k1)}) = ${f(m)} + ${f(e0.k2)} × ${f(rho)} = ${f(P0)}.`);
       let k1g = V.nOpt('k1');
       const k2in = V.nOpt('k2'), k2fr = V.nOpt('k2f');
       if (k1g === null && (k2in !== null || k2fr !== null)) {   // k₂ dado (o fracción de su máximo) ⇒ k₁ de la relación lineal
@@ -3944,9 +4008,9 @@ const P = (function () {
         R.step('Recargos de cada póliza (ec. 88)', `El recargo de seguridad es el mismo para todas las pólizas; el recargo por riesgo se multiplica por la ratio de riesgo no eliminada por la diversificación:` +
           eq(`ρ(−y)/Σ nᵢρ(−yᵢ) = ${f(rho)}/${rows ? rows.map(r => `${f(r.n)}·${f(r.r)}`).join(' + ') : f(sumR)} = ${f(rho)}/${f(sumR)} = ${vv(c)}`) +
           eq(`Pólizas: (k₁; k₂) = (${vv(e0.k1)}; 0) y (0; ${f(e0.k2)} × ${f(c)}) = (0; ${vv(k2p)}); ratio de sustitución por póliza ${f(ratio)} × ${f(c)} = ${f(ratio * c)}`));
-        R.ans('Recargos de cada póliza.', `El recargo de seguridad se aplica igual a todas las pólizas: k₁,máx = ${vv(e0.k1)} también para cada póliza. El recargo por riesgo, en cambio, debe reducirse, porque al agrupar las pólizas el riesgo se diversifica (ρ(−y) es menor que la suma de los riesgos individuales). Se multiplica por el coeficiente reductor` +
+        R.ans('Recargos de cada póliza.', `El recargo de seguridad máximo de cada póliza es el mismo, k₁ = ${vv(e0.k1)}. El de riesgo hay que reducirlo, porque al juntar las pólizas el riesgo se diversifica; se multiplica por el coeficiente reductor` +
           eq(`ρ(−y)/Σ nᵢρ(−yᵢ) = ${f(rho)}/(${rows ? rows.map(r => `${f(r.n)} × ${f(r.r)}`).join(' + ') : f(sumR)}) = ${f(rho)}/${f(sumR)} = ${vv(c)}`) +
-          `de modo que el recargo por riesgo máximo de cada póliza es k₂ = ${f(e0.k2)} × ${f(c)} = ${vv(k2p)} (los mínimos siguen siendo 0).${rows ? ` Las primas de cada tipo son Πᵢ = (1 + k₁)𝔼(yᵢ) con k₂ = 0, o Πᵢ = 𝔼(yᵢ) + k₂ρ(−yᵢ) con k₁ = 0:` + eq(rows.map((r, i) => `Tipo ${i + 1}: Π = ${f(1 + e0.k1)} × ${f(r.E)} = ${vv((1 + e0.k1) * r.E)} &nbsp; o &nbsp; Π = ${f(r.E)} + ${f(k2p)} × ${f(r.r)} = ${vv(r.E + k2p * r.r)}`).join('<br>')) + `En ambos casos Σ nᵢΠᵢ = ${f(P0)}, la prima de la cartera.` : ''}`);
+          `así que el recargo por riesgo máximo de cada póliza es k₂ = ${f(e0.k2)} × ${f(c)} = ${vv(k2p)}.${rows ? ` Las primas de cada tipo son Πᵢ = (1 + k₁)𝔼(yᵢ) con k₂ = 0, o Πᵢ = 𝔼(yᵢ) + k₂ρ(−yᵢ) con k₁ = 0:` + eq(rows.map((r, i) => `Tipo ${i + 1}: Π = ${f(1 + e0.k1)} × ${f(r.E)} = ${vv((1 + e0.k1) * r.E)} &nbsp; o &nbsp; Π = ${f(r.E)} + ${f(k2p)} × ${f(r.r)} = ${vv(r.E + k2p * r.r)}`).join('<br>')) + `Comprobación: en los dos casos Σ nᵢΠᵢ = ${f(P0)}, la prima de la cartera.` : ''}`);
         if (rows) rows.forEach((r, i) => R.key('pk1_' + (i + 1), (1 + e0.k1) * r.E).key('pk2_' + (i + 1), r.E + k2p * r.r));
       } else R.note('Para repartir los recargos entre las pólizas hace falta el riesgo ρ(−yᵢ) de cada una (columna «Riesgo»).');
       polTable('Sin reaseguro', P0, '');
@@ -3981,7 +4045,7 @@ const P = (function () {
         const rhocTxt = addv ? `Como y<sub>c</sub> es una función creciente de y (comonótona con y) y ${Rn} es comonótona aditiva, el riesgo del cedido es la suma de los riesgos de sus partes:` + eq(`${rn(sp, '−y<sub>c</sub>')} = ${[yc.a0 ? `${f(yc.a0)}${Rn}` : '', ...lay.map(l => `${f(l.a)}${rn(sp, '−(y − ' + f(l.U) + ')<sup>+</sup>')}`)].filter(Boolean).join(' + ')} = ${[yc.a0 ? `${f(yc.a0)} × ${f(rho)}` : '', ...lay.map(l => `${f(l.a)} × ${f(T.layerRisk(D, sp, l.U))}`)].filter(Boolean).join(' + ')} = ${vv(rhoc)}`) + lay.map(l => eq(P.layerFormula(src, sp, l.U, T.layerRisk(D, sp, l.U)))).join('')
           : sp.type === 'Expectil' ? (() => { const cc = (1 - 2 * sp.mu) / sp.mu, sl = C.SL(rhoc); return `${Rn} no es comonótona aditiva, así que el riesgo cedido no es la suma de los riesgos de sus partes y se calcula directamente sobre la distribución de y<sub>c</sub>: el expectil es el valor z que cumple` + eq(`z = 𝔼(y<sub>c</sub>) + ((1 − 2μ)/μ)·𝔼((y<sub>c</sub> − z)<sup>+</sup>) = ${f(Eyc)} + ${f(cc)}·𝔼((y<sub>c</sub> − z)<sup>+</sup>)`) + `Resolviendo numéricamente, ${rn(sp, '−y<sub>c</sub>')} = z = ${vv(rhoc)} (comprobación: ${f(Eyc)} + ${f(cc)} × ${f(sl)} = ${f(Eyc + cc * sl)}).`; })()
           : `${Rn} no es comonótona aditiva, así que se calcula directamente sobre la distribución de y<sub>c</sub>:` + eq(P.genExplain(sp, C, rhoc, 'otra').replace(/\(−y\)/g, '(−y<sub>c</sub>)').replace(/ \(ec\. [\d, ]+\)/g, ''));
-        R.ans('Reaseguro: riesgo cedido.', `Con el reaseguro la siniestralidad se reparte en y = y<sub>r</sub> + y<sub>c</sub>. ${V.s('reT') === 'r' ? `El enunciado da el riesgo retenido, y<sub>r</sub> = ${T.treatyToString(tr)}, así que el cedido es lo que falta hasta y:` + eq(`y<sub>c</sub> = y − y<sub>r</sub> = y − (${T.treatyToString(tr)}) = ${ycs}`) : `El riesgo cedido es y<sub>c</sub> = ${ycs} y el retenido y<sub>r</sub> = y − y<sub>c</sub> = ${T.treatyToString(yr)}. `}Todo lo que sigue se calcula con este y<sub>c</sub>. Su esperanza es` + eq(EycTxt) +
+        R.ans('Reaseguro: riesgo cedido.', `Con el reaseguro la siniestralidad se reparte en y = y<sub>r</sub> + y<sub>c</sub>. ${V.s('reT') === 'r' ? `El enunciado da el riesgo retenido, y<sub>r</sub> = ${T.treatyToString(tr)}, así que el cedido es lo que falta hasta y:` + eq(`y<sub>c</sub> = y − y<sub>r</sub> = y − (${T.treatyToString(tr)}) = ${ycs}`) : `El riesgo cedido es y<sub>c</sub> = ${ycs} y el retenido y<sub>r</sub> = y − y<sub>c</sub> = ${T.treatyToString(yr)}. `}Su esperanza es` + eq(EycTxt) +
           (lay.length ? `donde, para y normal,` + lay.map(l => eq(P.slFormula(src, l.U))).join('') : '') + rhocTxt);
         R.ans('Precio del reaseguro.', `${otraR ? `La reaseguradora mide el riesgo con ${rn(spR, '−y<sub>c</sub>')} = ${vv(rhocR)}. ` : ''}Con sus recargos k₁ʳ = ${f(k1r)} y k₂ʳ = ${f(k2r)}:` + eq(`Π<sub>R</sub> = (1 + k₁ʳ)𝔼(y<sub>c</sub>) + k₂ʳ${rn(spR, '−y<sub>c</sub>')} = ${f(1 + k1r)} × ${f(Eyc)} + ${f(k2r)} × ${f(rhocR)} = ${vv(PR)}`) +
           `${conv ? `Como Π<sub>R</sub> < ${rn(sp, '−y<sub>c</sub>')} (${f(PR)} < ${f(rhoc)}), el reaseguro conviene a la cedente: le cuesta menos que el riesgo del que se libra.` : `Como Π<sub>R</sub> ≥ ${rn(sp, '−y<sub>c</sub>')} (${f(PR)} ≥ ${f(rhoc)}), el reaseguro no conviene: cuesta más que el riesgo que cede.`}`);
@@ -4779,7 +4843,7 @@ const VIEWS = (function () {
     { q: 'VaR, CVaR, Wang, SW, expectil… de una cartera', a: 'ρ(0,1) de la normal estándar o ρ(−y) de la cartera', tema: 4, tool: 't4-medidas' },
     { q: 'Bonus-malus: Gamma–Poisson, beta para IP(N = 0), Bühlmann', a: '% de reducción/recargo tras observar al asegurado; años sin siniestros; prima a priori y a posteriori', tema: 10, tool: 't10-cred' },
     { q: 'Grupos de asegurados con su cuadro de probabilidades', a: 'Asegurado genérico, cuadro por grupo, Bayes tras observar años sin siniestros', tema: 3, tool: 't3-tipos' },
-    { q: 'Dos primas dadas: hallar m y s', a: 'Π = 1,05𝔼 + 0,1VaR90 = 11,88 y …', tema: 4, tool: 't4-normal' },
+    { q: 'Dos primas dadas: hallar m y s (normal u otra distribución)', a: 'Π = 1,05𝔼 + 0,1VaR90 = 11,88 y …', tema: 4, tool: 't4-normal' },
     { q: 'Hallar μ o a para un riesgo o recargo dado', a: '«Determine μ para que el recargo máximo sea del 10 %»', tema: 4, tool: 't4-param' },
     { q: 'Prioridad óptima de un stop-loss', a: 'Barrido de U: la que minimiza la prima de la cartera', tema: 5, tool: 't5-optimo' },
     { q: 'Mixtura e índice de mixtura', a: 'y|λ … y λ ∼ …: 𝔼(y), σ²(y), I', tema: 3, tool: 't3-mixtura' },
@@ -4947,7 +5011,7 @@ const VIEWS = (function () {
   const pracOfRow = r => P1T.includes(r[4]) ? 'p1' : (P3T.includes(r[4]) || r[3] === 10) ? 'p3' : (r[3] === 11 || r[3] === 12) ? 'p4' : 'p2';
   const PRAC = [
     {
-      id: 'p1', glos: [['Tabla «nº de pólizas · coste esperado · desviación · riesgo»', 'Recargos › Cartera: una fila por tipo de póliza. «Riesgo» = ρ(−yᵢ) de cada póliza (sirve para repartir k₂).'], ['«ρ = CVaR al 95 %» · «SW₁» · «SDPT₁» · «𝔈₀,₃» · «Wang W₀,₅»', 'Medida: CVaR con nivel 95 · SW con a = 1 · SDPT con a = 1 · Expectil con μ = 0,3 · Wang con a = 0,5.'], ['«ρ(0,1) = 1,6036 (simulado)» o la solución usa un valor simulado', 'Campo «ρ(0,1) a usar». Si no lo dan, déjalo vacío (valor exacto).'], ['«Reservas iniciales de 50.000»', 'R₀ = 50.000 (si no se dicen, 0).'], ['«Recargo de seguridad máximo / mínimo» · «recargo por riesgo máximo / mínimo»', 'Salen siempre: seguridad máx. = k₁ con k₂ = 0; riesgo máx. = k₂ con k₁ = 0; los mínimos son 0.'], ['«Si k₁ = 5 %, ¿cuánto vale k₂?»', 'Campo «k₁ fijado» = 5 %.'], ['«Reparta la prima: 75 % según coste esperado y 25 % según riesgo»', 'Campo «Reparto mixto» = 0,75.'], ['«Cuota-parte con retención del 80 %» · «se cede el 30 %»', 'Reaseguro: <code>0,2y</code> · <code>0,3y</code> (expresión del riesgo cedido).'], ['«Stop-loss con prioridad (deducible) 1.600.000»', '<code>(y − 1.600.000)+</code>'], ['«y<sub>r</sub> = 0,9y − 0,5(y − 1.700.000)⁺» (dan el retenido)', 'Escríbelo tal cual y en «La expresión es» elige «el riesgo retenido».'], ['«Capa entre 950.000 y 1.150.000»', '<code>(y − 950.000)+ − (y − 1.150.000)+</code>'], ['«Cede el 20 % hasta 425.000 y el 60 % por encima»', '<code>tramos: 0:0,2; 425.000:0,6</code>'], ['«La reaseguradora aplica el PPVE con recargo del 10 %»', 'k₁ʳ = 0,1 y k₂ʳ = 0.'], ['«Π<sub>R</sub> = 1,01𝔼(y<sub>c</sub>) + 0,04·SW₁(−y<sub>c</sub>)»', 'k₁ʳ = 0,01 y k₂ʳ = 0,04.'], ['«La reaseguradora aplica 1,01𝔼(Y) + 0,01VaR₉₅(−Y)» (otra medida que la cedente)', 'k₁ʳ = 0,01, k₂ʳ = 0,01 y marca «La reaseguradora usa otra medida» → VaR 95.'], ['«Lo recaudado se invierte en un activo sin riesgo al 0,5 % y dos activos (4 %, 10 %), (5 %, 12 %) con correlación 0,5»', 'Inversión: r₀ = 0,5 %, una fila por activo (rentabilidad, desviación), correlaciones <code>1-2: 0,5</code>.'], ['«Bajo Π = 1,05𝔼 + 0,1VaR₉₀ la prima es 11,88 y bajo …»', 'Herramienta «Normal: hallar m y s».'], ['«Determine μ para que el recargo de seguridad máximo sea del 10 %»', 'Herramienta «Parámetro de la medida» con objetivo «recargo de seguridad máximo» = 0,1.']], whenShort: 'Suele ser la 1ª práctica · 15 de 16 exámenes', n: 1, parte: 1, color: 'var(--t8)', nav: 'Caso 1 · Cartera con reaseguro', short: 'Cartera con reaseguro',
+      id: 'p1', glos: [['Tabla «nº de pólizas · coste esperado · desviación · riesgo»', 'Recargos › Cartera: una fila por tipo de póliza. «Riesgo» = ρ(−yᵢ) de cada póliza (sirve para repartir k₂).'], ['«ρ = CVaR al 95 %» · «SW₁» · «SDPT₁» · «𝔈₀,₃» · «Wang W₀,₅»', 'Medida: CVaR con nivel 95 · SW con a = 1 · SDPT con a = 1 · Expectil con μ = 0,3 · Wang con a = 0,5.'], ['«ρ(0,1) = 1,6036 (simulado)» o la solución usa un valor simulado', 'Campo «ρ(0,1) a usar». Si no lo dan, déjalo vacío (valor exacto).'], ['«Reservas iniciales de 50.000»', 'R₀ = 50.000 (si no se dicen, 0).'], ['«Recargo de seguridad máximo / mínimo» · «recargo por riesgo máximo / mínimo»', 'Salen siempre: seguridad máx. = k₁ con k₂ = 0; riesgo máx. = k₂ con k₁ = 0; los mínimos son 0.'], ['«Si k₁ = 5 %, ¿cuánto vale k₂?»', 'Campo «k₁ fijado» = 5 %.'], ['«Reparta la prima: 75 % según coste esperado y 25 % según riesgo»', 'Campo «Reparto mixto» = 0,75.'], ['«Cuota-parte con retención del 80 %» · «se cede el 30 %»', 'Reaseguro: <code>0,2y</code> · <code>0,3y</code> (expresión del riesgo cedido).'], ['«Stop-loss con prioridad (deducible) 1.600.000»', '<code>(y − 1.600.000)+</code>'], ['«y<sub>r</sub> = 0,9y − 0,5(y − 1.700.000)⁺» (dan el retenido)', 'Escríbelo tal cual y en «La expresión es» elige «el riesgo retenido».'], ['«Capa entre 950.000 y 1.150.000»', '<code>(y − 950.000)+ − (y − 1.150.000)+</code>'], ['«Cede el 20 % hasta 425.000 y el 60 % por encima»', '<code>tramos: 0:0,2; 425.000:0,6</code>'], ['«La reaseguradora aplica el PPVE con recargo del 10 %»', 'k₁ʳ = 0,1 y k₂ʳ = 0.'], ['«Π<sub>R</sub> = 1,01𝔼(y<sub>c</sub>) + 0,04·SW₁(−y<sub>c</sub>)»', 'k₁ʳ = 0,01 y k₂ʳ = 0,04.'], ['«La reaseguradora aplica 1,01𝔼(Y) + 0,01VaR₉₅(−Y)» (otra medida que la cedente)', 'k₁ʳ = 0,01, k₂ʳ = 0,01 y marca «La reaseguradora usa otra medida» → VaR 95.'], ['«Lo recaudado se invierte en un activo sin riesgo al 0,5 % y dos activos (4 %, 10 %), (5 %, 12 %) con correlación 0,5»', 'Inversión: r₀ = 0,5 %, una fila por activo (rentabilidad, desviación), correlaciones <code>1-2: 0,5</code>.'], ['«Bajo Π = 1,05𝔼 + 0,1VaR₉₀ la prima es 11,88 y bajo …»', 'Herramienta «Hallar la distribución a partir de dos primas» (normal, log-normal, gamma, Pareto…).'], ['«Determine μ para que el recargo de seguridad máximo sea del 10 %»', 'Herramienta «Parámetro de la medida» con objetivo «recargo de seguridad máximo» = 0,1.']], whenShort: 'Suele ser la 1ª práctica · 15 de 16 exámenes', n: 1, parte: 1, color: 'var(--t8)', nav: 'Caso 1 · Cartera con reaseguro', short: 'Cartera con reaseguro',
       title: 'Cartera de pólizas: recargos, reaseguro e inversión', temas: [4, 5, 6, 8],
       when: 'Sale en 15 de los 16 exámenes (todos menos Junio 2023). En el enunciado suele ser el Ej. 2 (Ej. 1 en 2026; Ej. 3 en Enero 2015; Enero 2014 y 2015 añaden un Ej. 5 de reaseguro por tramos).',
       intro: 'Empieza con una <b>tabla de pólizas</b> (nº, coste esperado, desviación y riesgo). Casi todo se hace en <b>Recargos</b>: metes la tabla una vez y vas abriendo «Reaseguro» e «Inversión» según los apartados.',
@@ -4960,7 +5024,7 @@ const VIEWS = (function () {
         ['ρ(0,1) de la N(0,1) (SW, SDPT, expectil, ∫2μ·CVaR dμ), CVaR(μ) y sensibilidad, PELVE — 2014, 2016, Jun 2024, Ene 2025, 2026', 't4-medidas', 'Siniestralidad, medidas (una por fila) y, si procede, el deducible U.'],
         ['«Establezca un procedimiento para estimar el k óptimo» del stop-loss — 2022, Jun 2025', 't5-optimo', 'Tabla de pólizas, medida, recargos de la reaseguradora.'],
         ['«Determine μ para que el recargo máximo sea del 10 %» — Jun 2026', 't4-param', 'm, s, la medida y el objetivo.'],
-        ['«Bajo Π = … la prima es …: determine m y s» — Jun 2025', 't4-normal', 'Los dos principios de prima y sus valores.'],
+        ['«Bajo Π = … la prima es …: determine m y s» (normal u otra distribución) — Jun 2025', 't4-normal', 'La familia, los dos principios de prima y sus valores.'],
         ['Suelto · λ-cuantil: «determine condiciones de F para que VaR = Q<sub>λ</sub>» — Ene 2025', 't4-lambda', 'Los tramos de λ (desde x y valor) y los niveles del VaR; opcionalmente una F concreta.']
       ]
     },

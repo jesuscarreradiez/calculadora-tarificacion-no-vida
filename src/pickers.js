@@ -215,17 +215,17 @@ const P = (function () {
   function std01Explain(sp) {
     const r = T.rhoStd(sp), L = sp.mu !== undefined ? T.fmtPctLevel(1 - sp.mu) : '';
     switch (sp.type) {
-      case 'VaR': return `VaR<sub>${L}</sub>(−ỹ) es el percentil ${L} de la N(0,1): Φ<sup>−1</sup>(1 − μ) = Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${vv(r)}`;
-      case 'CVaR': { const z = T.PhiInv(sp.mu); return `CVaR<sub>${L}</sub>(−ỹ) es la media de la N(0,1) en el ${T.fmtPctLevel(sp.mu)} de peores casos: CVaR<sub>1−μ</sub>(−ỹ) = φ(Φ<sup>−1</sup>(μ))/μ = φ(${f(z)})/${f(sp.mu)} = ${f(T.phi(z))}/${f(sp.mu)} = ${vv(r)}`; }
-      case 'Wang': return `W<sub>${f(sp.a)}</sub>(−ỹ): la distorsión de Wang g(t) = Φ(Φ<sup>−1</sup>(t) + a) convierte la N(0,1) en una N(a; 1), así que W<sub>a</sub>(−ỹ) = a = ${vv(r)}`;
-      case 'SW': return `SW<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·g′<sub>a</sub>(t) dt, con pesos g′<sub>a</sub>(t) = exp(−aΦ<sup>−1</sup>(t) − a²/2), que dan más importancia a los peores casos. Integrando numéricamente con a = ${f(sp.a)}: SW<sub>${f(sp.a)}</sub>(−ỹ) = ${vv(r)}`;
-      case 'SDPT': return `SDPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt. Integrando numéricamente con a = ${f(sp.a)}: SDPT<sub>${f(sp.a)}</sub>(−ỹ) = ${vv(r)}`;
-      case 'DPT': return `DPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ VaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt. Integrando numéricamente con a = ${f(sp.a)}: DPT<sub>${f(sp.a)}</sub>(−ỹ) = ${vv(r)}`;
-      case 'SPow': return `ρ(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a t<sup>a−1</sup> dt${Math.abs(sp.a - 2) < 1e-12 ? ' = 2∫₀¹ μ·CVaR<sub>1−μ</sub>(−ỹ) dμ' : ` con a = ${f(sp.a)}`}. Integrando numéricamente: ρ(−ỹ) = ${vv(r)}${Math.abs(sp.a - 2) < 1e-12 ? ' (= 1/√π)' : ''}`;
-      case 'Expectil': { const z = r, sl = T.phi(z) - z * (1 - T.Phi(z)), c = (1 - 2 * sp.mu) / sp.mu; return `𝔈<sub>${f(sp.mu)}</sub>(−ỹ) es el valor z que cumple z = ((1 − 2μ)/μ)·𝔼((ỹ − z)<sup>+</sup>), donde para la N(0,1) 𝔼((ỹ − z)<sup>+</sup>) = φ(z) − z(1 − Φ(z)). Con μ = ${f(sp.mu)} la ecuación es z = ${f(c)}·(φ(z) − z(1 − Φ(z))), y resolviéndola numéricamente z = ${vv(z)} (comprobación: ${f(c)} × (φ(${f(z, 6)}) − ${f(z, 6)} × ${f(1 - T.Phi(z), 6)}) = ${f(c)} × ${f(sl)} = ${f(c * sl)})`; }
-      case 'Entropica': return `ℰ<sub>μ</sub>(−ỹ) = (1/μ)·log 𝔼(e<sup>μỹ</sup>) = (1/μ)(μ²/2) = μ/2 = ${vv(r)}`;
-      case 'SigmaE': return `ρ<sub>σ</sub>(−ỹ) = 𝔼(ỹ) + σ(ỹ) = 0 + 1 = 1`;
-      case 'WCVaR': return `WCVaR(−ỹ) = Σ kᵢ·CVaR<sub>1−μᵢ</sub>(−ỹ) = Σ kᵢ·φ(Φ<sup>−1</sup>(μᵢ))/μᵢ = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(T.rhoStd({ type: 'CVaR', mu: m }))}`).join(' + ')} = ${vv(r)}`;
+      case 'VaR': return `VaR<sub>${L}</sub>(−ỹ) = Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${vv(r)}`;
+      case 'CVaR': { const z = T.PhiInv(sp.mu); return `CVaR<sub>${L}</sub>(−ỹ) = φ(Φ<sup>−1</sup>(μ))/μ = φ(${f(z)})/${f(sp.mu)} = ${f(T.phi(z))}/${f(sp.mu)} = ${vv(r)}`; }
+      case 'Wang': return `W<sub>${f(sp.a)}</sub>(−ỹ) = a = ${vv(r)}, porque la distorsión de Wang convierte la N(0,1) en una N(a; 1)`;
+      case 'SW': return `SW<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·exp(−aΦ<sup>−1</sup>(t) − a²/2) dt = ${vv(r)} (integral numérica)`;
+      case 'SDPT': return `SDPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} (integral numérica)`;
+      case 'DPT': return `DPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ VaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} (integral numérica)`;
+      case 'SPow': return `ρ(−ỹ) = ${Math.abs(sp.a - 2) < 1e-12 ? '2∫₀¹ μ·CVaR<sub>1−μ</sub>(−ỹ) dμ' : `∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a t<sup>a−1</sup> dt`} = ${vv(r)}${Math.abs(sp.a - 2) < 1e-12 ? ' = 1/√π' : ' (integral numérica)'}`;
+      case 'Expectil': { const z = r, c = (1 - 2 * sp.mu) / sp.mu; return `𝔈<sub>${f(sp.mu)}</sub>(−ỹ) es la solución de z = ((1 − 2μ)/μ)·(φ(z) − z(1 − Φ(z))) = ${f(c)}·(φ(z) − z(1 − Φ(z))), que da z = ${vv(z)}`; }
+      case 'Entropica': return `ℰ<sub>μ</sub>(−ỹ) = (1/μ)·log 𝔼(e<sup>μỹ</sup>) = μ/2 = ${vv(r)}`;
+      case 'SigmaE': return `ρ<sub>σ</sub>(−ỹ) = 𝔼(ỹ) + σ(ỹ) = 1`;
+      case 'WCVaR': return `WCVaR(−ỹ) = Σ kᵢ·φ(Φ<sup>−1</sup>(μᵢ))/μᵢ = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(T.rhoStd({ type: 'CVaR', mu: m }))}`).join(' + ')} = ${vv(r)}`;
     }
     return '';
   }

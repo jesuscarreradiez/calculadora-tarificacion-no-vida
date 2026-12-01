@@ -1166,41 +1166,105 @@
     ...P.measFields(`e${k}_`, { type: d.t, lvl: d.lvl, mu: d.mu }),
     ...(d.P !== undefined ? [{ id: `e${k}P`, type: 'num', label: 'Valor de la prima Π', def: d.P }] : [])
   ];
+  // Familias para «hallar los parámetros a partir de dos primas»
+  //  ls: posición–escala, y = m + s·Z (sistema lineal); sc: escala × forma, y = c·Z_θ (cociente de primas → θ); 1p: un parámetro de escala
+  const FIT = {
+    normal: { k: 'ls', nm: 'una normal', lab: 'Normal N(m; s)', Z: () => T.normal(0, 1), zTxt: 'ỹ ∼ N(0,1)', mk: (m, s) => T.normal(m, s), par: (m, s) => `m = ${f(m)}, s = ${f(s)}`, res: (m, s) => `y ∼ N(${f(m)}; ${f(s)})` },
+    uniforme: { k: 'ls', nm: 'una uniforme', lab: 'Uniforme U(a; b)', Z: () => T.uniform(0, 1), zTxt: 'Z ∼ U(0, 1), con a = m y b = m + s', mk: (m, s) => T.uniform(m, m + s), par: (m, s) => `a = m = ${f(m)}, b = m + s = ${f(m + s)}`, res: (m, s) => `y ∼ U(${f(m)}; ${f(m + s)})` },
+    gumbel: { k: 'ls', nm: 'una Gumbel', lab: 'Gumbel (μ; β)', Z: () => T.gumbel(0, 1), zTxt: 'Z ∼ Gumbel(0; 1), con μ = m y β = s', mk: (m, s) => T.gumbel(m, s), par: (m, s) => `μ = ${f(m)}, β = ${f(s)}`, res: (m, s) => `y ∼ Gumbel(${f(m)}; ${f(s)})` },
+    student: { k: 'ls', nm: 'una t de Student', lab: 't de Student (desplazamiento m, escala s)', nu: true, Z: V => T.student(V.n('nu', { pos: 1 }), 0, 1), zTxt: 'Z ∼ t de Student estándar', mk: (m, s, V) => T.student(V.n('nu', { pos: 1 }), m, s), par: (m, s) => `m = ${f(m)}, s = ${f(s)}`, res: (m, s, V) => `y = ${f(m)} + ${f(s)}·t(${f(V.n('nu'))})` },
+    lognormal: { k: 'sc', nm: 'una log-normal', hint: ' (para la log-normal, 𝔼(Z) = e<sup>s²/2</sup>, VaR<sub>1−μ</sub>(−Z) = e<sup>sΦ<sup>−1</sup>(1−μ)</sup> y CVaR<sub>1−μ</sub>(−Z) = e<sup>s²/2</sup>Φ(s − Φ<sup>−1</sup>(1−μ))/μ)', lab: 'Log-normal (m; s del logaritmo)', th: 's', lo: 0.005, hi: 4, mkZ: th => T.lognormal(0, th), mk: (c, th) => T.lognormal(Math.log(c), th), cTxt: 'e<sup>m</sup>', zTxt: th => `y = e<sup>m</sup>·Z con Z = e<sup>sε</sup>, ε ∼ N(0,1)`, par: (c, th) => `s = ${f(th)}, m = log(${f(c)}) = ${f(Math.log(c))}`, res: (c, th, D) => `y = e<sup>z</sup> con z ∼ N(${f(Math.log(c))}; ${f(th)}): 𝔼(y) = ${f(D.mean)}, σ(y) = ${f(D.sd)}` },
+    gamma: { k: 'sc', nm: 'una gamma', hint: ' (𝔼(Z) = α; los percentiles de la Gamma(α; 1) se obtienen numéricamente)', lab: 'Gamma (α; β)', th: 'α', lo: 0.03, hi: 400, log: true, mkZ: th => T.gammaD(th, 1), mk: (c, th) => T.gammaD(th, c), cTxt: 'β', zTxt: () => 'y = β·Z con Z ∼ Gamma(α; 1)', par: (c, th) => `α = ${f(th)}, β = ${f(c)}`, res: (c, th, D) => `y ∼ Gamma(${f(th)}; ${f(c)}): 𝔼(y) = αβ = ${f(D.mean)}, σ(y) = ${f(D.sd)}` },
+    pareto: { k: 'sc', nm: 'una Pareto', lab: 'Pareto (α; β)', th: 'α', lo: 1.02, hi: 200, log: true, mkZ: th => T.pareto(th, 1), mk: (c, th) => T.pareto(th, c), cTxt: 'β', zTxt: () => 'y = β·Z con Z ∼ Pareto(α; 1)', par: (c, th) => `α = ${f(th)}, β = ${f(c)}`, res: (c, th, D) => `y ∼ Pareto(${f(th)}; ${f(c)}): 𝔼(y) = β/(α − 1) = ${f(D.mean)}` },
+    weibull: { k: 'sc', nm: 'una Weibull', lab: 'Weibull (forma α; escala β)', th: 'α', lo: 0.15, hi: 30, log: true, mkZ: th => T.weibull(0, th, 1), mk: (c, th) => T.weibull(0, th, c), cTxt: 'β', zTxt: () => 'y = β·Z con Z ∼ Weibull(α; 1)', par: (c, th) => `α = ${f(th)}, β = ${f(c)}`, res: (c, th, D) => `y ∼ Weibull(α = ${f(th)}; β = ${f(c)}): 𝔼(y) = ${f(D.mean)}, σ(y) = ${f(D.sd)}` },
+    exponencial: { k: '1p', nm: 'una exponencial', lab: 'Exponencial (media β)', mkZ: () => T.gammaD(1, 1), mk: c => T.gammaD(1, c), cTxt: 'β', zTxt: () => 'Z ∼ Exp(1), de modo que y = β·Z', par: c => `β = ${f(c)}`, res: (c, th, D) => `y ∼ Exp(media ${f(c)})` }
+  };
   UI.tool({
-    id: 't4-normal', tema: 4, title: 'Normal: hallar m y s a partir de dos primas',
-    short: 'Sistema lineal con dos principios de prima conocidos; después, cualquier otra prima.',
-    cuando: '«Bajo Π(y) = … se obtiene una prima de … y bajo Π̃(y) = … la prima es …. Determine m y s».',
-    que: 'Si y ∼ N(m; s), toda medida invariante por traslaciones y homogénea cumple ρ(−y) = m + ρ<sub>(0,1)</sub>·s. Cada prima conocida es entonces una ecuación lineal en m y s; con dos primas se resuelve el sistema y, ya conocida la normal, se calcula cualquier otra prima.',
+    id: 't4-normal', tema: 4, title: 'Hallar la distribución a partir de dos primas',
+    short: 'Normal (m, s) u otra distribución (log-normal, gamma, Pareto, Weibull, uniforme, Gumbel, t, exponencial): sus parámetros salen de dos principios de prima conocidos; después, cualquier otra prima.',
+    cuando: '«La indemnización sigue una normal (o log-normal, gamma…). Bajo Π(y) = … se obtiene una prima de … y bajo Π̃(y) = … la prima es …. Determine sus parámetros».',
+    que: 'Si la familia es de posición–escala (y = m + sZ: normal, uniforme, Gumbel, t), toda medida invariante por traslaciones y homogénea cumple ρ(−y) = m + s·ρ(−Z) y cada prima es una ecuación lineal en (m, s). Si es de escala × forma (y = c·Z<sub>θ</sub>: log-normal, gamma, Pareto, Weibull), cada prima es c por una función de θ, así que el cociente de las dos primas sólo depende de θ: se despeja θ numéricamente y después c. La exponencial sólo tiene un parámetro: basta una prima.',
     groups: [
+      { title: 'Distribución de y', fields: [
+        { id: 'fam', type: 'sel', label: 'Familia', def: 'normal', opts: Object.entries(FIT).map(([k, v]) => [k, v.lab]), wide: true },
+        { id: 'nu', type: 'num', label: 'Grados de libertad de la t', def: '5', show: v => v.fam === 'student' }
+      ] },
       { title: 'Primera prima: Π₁ = a·𝔼(y) + b·ρ₁(−y)', fields: eqFields(1, { A: '1,05', B: '0,1', t: 'VaR', lvl: '90', P: '11,88' }) },
       { title: 'Segunda prima: Π₂ = a·𝔼(y) + b·ρ₂(−y)', fields: eqFields(2, { A: '1,05', B: '0,1', t: 'VaR', lvl: '95', P: '11,99' }) },
-      { title: 'Prima a calcular después (opcional)', optional: true, open: true, fields: [{ id: 'e3on', type: 'check', label: 'Calcular otra prima con la normal obtenida', def: true }, ...P.withShow(eqFields(3, { A: '1,05', B: '0,1', t: 'Expectil', mu: '0,15' }), v => v.e3on)] }
+      { title: 'Prima a calcular después (opcional)', optional: true, open: true, fields: [{ id: 'e3on', type: 'check', label: 'Calcular otra prima con la distribución obtenida', def: true }, ...P.withShow(eqFields(3, { A: '1,05', B: '0,1', t: 'Expectil', mu: '0,15' }), v => v.e3on)] }
     ],
     solve(V, { result }) {
       const R = result();
-      const eqs = [1, 2].map(k => { const sp = P.buildMeas(V, `e${k}_`); if (sp.type === 'Entropica') throw new Error('La medida entrópica no es homogénea: no se puede usar aquí.'); return { A: V.n(`e${k}A`), B: V.n(`e${k}B`), sp, P: V.n(`e${k}P`), r: T.rhoStd(sp) }; });
-      eqs.forEach((e, i) => R.step(`Riesgo de la N(0,1) para ρ${i + 1}`, eq(P.std01Explain(e.sp))));
-      R.step('Planteamiento', `Por (44), ρ(−y) = m + ρ<sub>(0,1)</sub>·s, luego cada prima es lineal en (m, s):` + eq(eqs.map((e, i) => `Π${i + 1} = ${f(e.A)}m + ${f(e.B)}(m + ${f(e.r)}s) = ${f(e.A + e.B)}m + ${f(e.B * e.r)}s = ${f(e.P)}`).join('<br>')));
-      const [a, b] = eqs, det = (a.A + a.B) * (b.B * b.r) - (b.A + b.B) * (a.B * a.r);
-      if (Math.abs(det) < 1e-14) throw new Error('El sistema no tiene solución única (las dos primas no son independientes).');
-      const m = (a.P * (b.B * b.r) - b.P * (a.B * a.r)) / det, s = ((a.A + a.B) * b.P - (b.A + b.B) * a.P) / det;
-      R.tile('m', m, { main: true }).tile('s', s, { main: true }); R.key('m', m).key('s', s);
-      R.uses('prima66', 'norm44', 'norm45', ...eqs.map(e => MK(e.sp.type)));
-      R.ans('Planteamiento.', `Si y ∼ N(m; s), toda medida invariante por traslaciones y homogénea cumple ρ(−y) = m + s·ρ(−ỹ), con ỹ ∼ N(0,1). Los riesgos de la normal estándar que intervienen son:<br>${eqs.map(e => '• ' + P.std01Explain(e.sp)).join('.<br>')}.<br>Sustituyendo en cada principio de prima Π = a·𝔼(y) + b·ρ(−y) = a·m + b(m + ρ(−ỹ)s) = (a + b)m + b·ρ(−ỹ)·s:` +
-        eq(eqs.map((e, i) => `Π${i + 1} = ${f(e.A)}m + ${f(e.B)}(m + ${f(e.r)}s) = ${f(e.A + e.B)}m + ${f(e.B * e.r)}s = ${f(e.P)}`).join('<br>')));
-      R.ans('Resolución del sistema.', `Resolviendo el sistema por la regla de Cramer:` +
-        eq(`s = (${f(a.A + a.B)} × ${f(b.P)} − ${f(b.A + b.B)} × ${f(a.P)})/(${f(a.A + a.B)} × ${f(b.B * b.r)} − ${f(b.A + b.B)} × ${f(a.B * a.r)}) = ${vv(s)}`) +
-        eq(`m = (${f(a.P)} − ${f(a.B * a.r)} × ${f(s)})/${f(a.A + a.B)} = ${vv(m)}`) + `Por tanto y ∼ N(${f(m)}; ${f(s)}).${s <= 0 ? ' Como s ≤ 0, los datos no son coherentes.' : ''}`);
-      R.step('Solución del sistema', eq(`m = ${vv(m)}, &nbsp; s = ${vv(s)}`) + (s <= 0 ? '<div class="warn">s ≤ 0: revisa los datos.</div>' : ''));
+      const fam = V.s('fam') || 'normal', F = FIT[fam];
+      const eqs = [1, 2].map(k => { const sp = P.buildMeas(V, `e${k}_`); if (sp.type === 'Entropica') throw new Error('La medida entrópica no es homogénea: no se puede usar aquí.'); return { k, A: V.n(`e${k}A`), B: V.n(`e${k}B`), sp, P: V.n(`e${k}P`) }; });
+      
+      let D, m, s, c, th;
+      if (F.k === 'ls') {
+        const Z = F.Z(V), EZ = Z.mean;
+        eqs.forEach(e => { e.r = T.risk(Z, e.sp); e.cm = e.A + e.B; e.cs = e.A * EZ + e.B * e.r; });
+        const [a, b] = eqs, det = a.cm * b.cs - b.cm * a.cs;
+        if (Math.abs(det) < 1e-14) throw new Error('El sistema no tiene solución única (las dos primas no son independientes).');
+        s = (a.cm * b.P - b.cm * a.P) / det; m = (a.P - a.cs * s) / a.cm;
+        if (!(s > 0)) throw new Error(`Sale s = ${f(s)} ≤ 0: con estos datos no hay una ${F.lab.toLowerCase()} compatible.`);
+        D = F.mk(m, s, V);
+        R.tile('m', m, { main: true }).tile('s', s, { main: true }); R.key('m', m).key('s', s);
+        const Lz = fam === 'normal' ? 'ỹ' : 'Z';
+        const zr = e => fam === 'normal' ? P.std01Explain(e.sp) : `${rn(e.sp).replace('(−y)', '(−Z)')} = ${vv(e.r)}`;
+        const chk = eqs.map(e => e.A * D.mean + e.B * T.risk(D, e.sp));
+        R.ans('Planteamiento.', `Sea y ${fam === 'normal' ? '∼ N(m; s)' : 'de ' + F.nm.replace('una ', '') + ' familia'}. Podemos escribir y = m + s${Lz} con ${F.zTxt}; como la esperanza es lineal y las medidas son invariantes por traslaciones y homogéneas, 𝔼(y) = m${EZ ? ` + ${f(EZ)}s` : ''} y ρ(−y) = m + s·ρ(−${Lz}).<br>Los riesgos de ${fam === 'normal' ? 'la normal estándar' : 'Z'} que necesitamos son ${eqs.map(zr).join(' y ')}.<br>Sustituyendo en las dos primas queda un sistema lineal en m y s:` +
+          eq(eqs.map(e => `${EZ ? `${f(e.A)}(m + ${f(EZ)}s)` : `${f(e.A)}m`} + ${f(e.B)}(m + ${f(e.r)}s) = ${f(e.P)} ⇒ ${f(e.cm)}m + ${f(e.cs)}s = ${f(e.P)}`).join('<br>')));
+        const same = Math.abs(a.cm - b.cm) < 1e-12;
+        R.ans('Resolución.', (same ? `Restando la primera ecuación de la segunda:` + eq(`(${f(b.cs)} − ${f(a.cs)})s = ${f(b.P)} − ${f(a.P)} ⇒ s = ${f(b.P - a.P)}/${f(b.cs - a.cs)} = ${vv(s)}`)
+            : `Por la regla de Cramer:` + eq(`s = (${f(a.cm)} × ${f(b.P)} − ${f(b.cm)} × ${f(a.P)})/(${f(a.cm)} × ${f(b.cs)} − ${f(b.cm)} × ${f(a.cs)}) = ${vv(s)}`)) +
+          `y despejando m de la primera:` + eq(`m = (${f(a.P)} − ${f(a.cs)} × ${f(s)})/${f(a.cm)} = ${vv(m)}`) +
+          `Por tanto ${F.res(m, s, V)}${fam !== 'normal' ? ` (${F.par(m, s)})` : ''}. Comprobación: sustituyendo ${fam === 'normal' ? 'm y s' : 'estos valores'} en Π₁ y Π₂ se recuperan ${f(chk[0])} y ${f(chk[1])}.`);
+      } else {
+        const g = (e, Z) => e.A * Z.mean + e.B * T.risk(Z, e.sp);
+        if (F.k === '1p') {
+          const Z = F.mkZ(), [a, b] = eqs; a.g = g(a, Z); b.g = g(b, Z); c = a.P / a.g; D = F.mk(c); const ok = Math.abs(b.g * c - b.P) < 1e-6 * Math.max(1, b.P);
+          R.tile(F.cTxt, c, { main: true }); R.key('c', c);
+          R.ans('Planteamiento.', `La exponencial sólo tiene un parámetro, su media β: y = βZ con Z ∼ Exp(1). Como la esperanza y la medida son homogéneas, Π = β(a𝔼(Z) + bρ(−Z)), con 𝔼(Z) = 1 y ${rn(a.sp).replace('(−y)', '(−Z)')} = ${f(T.risk(Z, a.sp))}. Por tanto` +
+            eq(`Π₁ = β(${f(a.A)} × 1 + ${f(a.B)} × ${f(T.risk(Z, a.sp))}) = ${f(a.g)}β = ${f(a.P)} ⇒ β = ${f(a.P)}/${f(a.g)} = ${vv(c)}`) +
+            `Con un solo parámetro basta la primera prima. Comprobación: con β = ${f(c)} la segunda prima sería ${f(b.g)} × ${f(c)} = ${f(b.g * c)}, ${ok ? 'que coincide con Π₂.' : `y no ${f(b.P)}: las dos primas no son compatibles con una exponencial.`}`);
+        } else {
+          const r0 = eqs[0].P / eqs[1].P, ratio = t => { const Z = F.mkZ(t); return g(eqs[0], Z) / g(eqs[1], Z); };
+          const N = 240, grid = Array.from({ length: N + 1 }, (_, i) => F.log ? F.lo * Math.pow(F.hi / F.lo, i / N) : F.lo + (F.hi - F.lo) * i / N);
+          const vals = grid.map(t => { try { return ratio(t) - r0; } catch (e) { return NaN; } });
+          const roots = [];
+          for (let i = 1; i <= N; i++) if (isFinite(vals[i - 1]) && isFinite(vals[i]) && vals[i - 1] * vals[i] <= 0) {
+            let lo = grid[i - 1], hi = grid[i], flo = vals[i - 1];
+            for (let it = 0; it < 100; it++) { const md = (lo + hi) / 2, fm = ratio(md) - r0; if (fm * flo <= 0) hi = md; else { lo = md; flo = fm; } }
+            roots.push((lo + hi) / 2);
+          }
+          if (!roots.length) throw new Error(`No hay ningún ${F.th} que reproduzca el cociente Π₁/Π₂ = ${f(r0)} con una ${F.lab.toLowerCase()}: revisa los datos o prueba otra familia.`);
+          th = roots[0]; const Z = F.mkZ(th); eqs.forEach(e => { e.EZ = Z.mean; e.rZ = T.risk(Z, e.sp); e.g = e.A * e.EZ + e.B * e.rZ; });
+          c = eqs[0].P / eqs[0].g; D = F.mk(c, th);
+          R.tile(F.th, th, { main: true }).tile(F.cTxt, c, { main: true }); R.key('th', th).key('c', c);
+          const chk = eqs.map(e => e.A * D.mean + e.B * T.risk(D, e.sp));
+          R.ans('Planteamiento.', `Sea y ${F.nm.replace('una ', 'una ')} . `.replace(' . ', '. ').replace(/^Sea y /, 'Sea y ') + `Podemos escribir ${F.zTxt(th)}: ${F.cTxt} es un parámetro de escala y ${F.th} de forma. Como la esperanza y las medidas son homogéneas, 𝔼(y) = ${F.cTxt}·𝔼(Z) y ρ(−y) = ${F.cTxt}·ρ(−Z), así que cada prima es` +
+            eq(`Π = ${F.cTxt}·(a𝔼(Z) + bρ(−Z)) = ${F.cTxt}·g(${F.th})`) +
+            `Dividiendo las dos primas la escala se va y queda una ecuación sólo en ${F.th}:` + eq(`g₁(${F.th})/g₂(${F.th}) = Π₁/Π₂ = ${f(eqs[0].P)}/${f(eqs[1].P)} = ${f(r0)}`));
+          R.ans('Resolución.', `Esta ecuación no se puede despejar a mano; resolviéndola numéricamente, ${F.th} = ${vv(th)}${roots.length > 1 ? ` (hay más soluciones: ${roots.slice(1).map(r => f(r)).join(', ')}; tomo la primera)` : ''}. Para ese valor${F.hint || ''}, 𝔼(Z) = ${f(eqs[0].EZ)}, ${eqs.map(e => `${rn(e.sp).replace('(−y)', '(−Z)')} = ${f(e.rZ)}`).join(' y ')}, luego` +
+            eq(eqs.map(e => `g${e.k === 1 ? '₁' : '₂'} = ${f(e.A)} × ${f(e.EZ)} + ${f(e.B)} × ${f(e.rZ)} = ${f(e.g)}`).join('<br>')) +
+            `y la escala sale de la primera prima:` + eq(`${F.cTxt} = Π₁/g₁ = ${f(eqs[0].P)}/${f(eqs[0].g)} = ${vv(c)}`) +
+            `Por tanto ${F.par(c, th)}, es decir, ${F.res(c, th, D)}. Comprobación: sustituyendo estos valores en Π₁ y Π₂ se recuperan ${f(chk[0])} y ${f(chk[1])}.`);
+        }
+      }
+      R.tile('𝔼(y)', D.mean).tile('σ(y)', D.sd);
       if (V.b('e3on')) {
-        const sp = P.buildMeas(V, 'e3_'), A = V.n('e3A'), B = V.n('e3B'), D = T.normal(m, s), rho = T.risk(D, sp), Pi = A * m + B * rho;
-        R.tile(rn(sp), rho).tile('Nueva prima', Pi, { main: true }); R.key('rho3', rho).key('P3', Pi); R.uses(MK(sp.type));
-        R.ans('Nueva prima.', `Para la normal obtenida, ${P.std01Explain(sp)}, así que` + eq(`${rn(sp)} = m + s·ρ(−ỹ) = ${f(m)} + ${f(s)} × ${f(T.rhoStd(sp))} = ${vv(rho)}`) + `y la nueva prima es` + eq(`Π(y) = ${f(A)}·𝔼(y) + ${f(B)}·${rn(sp)} = ${f(A)} × ${f(m)} + ${f(B)} × ${f(rho)} = ${vv(Pi)}`));
-        R.step('Nueva prima', eq(P.std01Explain(sp)) + eq(`${rn(sp)} = ${f(m)} + ${f(T.rhoStd(sp))} × ${f(s)} = ${f(rho)}`) + eq(`Π = ${f(A)} × ${f(m)} + ${f(B)} × ${f(rho)} = ${vv(Pi)}`));
+        const sp = P.buildMeas(V, 'e3_'), A = V.n('e3A'), B = V.n('e3B'), rho = T.risk(D, sp), Pi = A * D.mean + B * rho;
+        R.tile(rn(sp), rho).tile('Nueva prima', Pi, { main: true }); R.key('rho3', rho).key('P3', Pi);
+        const how = fam === 'normal' ? `para la normal estándar ${P.std01Explain(sp)}, así que` + eq(`${rn(sp)} = m + s·ρ(−ỹ) = ${f(m)} + ${f(s)} × ${f(T.rhoStd(sp))} = ${vv(rho)}`)
+          : F.k === 'ls' ? `Para Z, ${rn(sp).replace('(−y)', '(−Z)')} = ${f(T.risk(F.Z(V), sp))}, así que` + eq(`${rn(sp)} = m + s·ρ(−Z) = ${f(m)} + ${f(s)} × ${f(T.risk(F.Z(V), sp))} = ${vv(rho)}`)
+          : `por la homogeneidad` + eq(`${rn(sp)} = ${F.cTxt}·ρ(−Z) = ${f(c)} × ${f(T.risk(F.k === '1p' ? F.mkZ() : F.mkZ(th), sp))} = ${vv(rho)}`);
+        R.ans('Nueva prima.', `Con la distribución obtenida, 𝔼(y) = ${f(D.mean)} y ${how}Por tanto` + eq(`Π(y) = ${f(A)}·𝔼(y) + ${f(B)}·${rn(sp)} = ${f(A)} × ${f(D.mean)} + ${f(B)} × ${f(rho)} = ${vv(Pi)}`));
       }
       return R;
     },
-    examples: [{ id: 'j25-1', label: 'Junio 2025 · Ej. 1 · VaR 90 % y VaR 95 % ⇒ m, s; después 𝔈₀,₁₅', values: {}, expect: [{ k: 'm', l: 'm', v: 11.55693385, src: 'solución oficial' }, { k: 's', l: 's', v: 3.027783536 }, { k: 'rho3', l: '𝔈<sub>0,15</sub>(−y)', v: 13.62906221, src: 'macro, con la m oficial' }, { k: 'P3', l: 'Π̂(y)', v: 13.49768676 }], note: '<b>Ojo, posible errata en la solución oficial.</b> El sistema que plantea (1,15m + 0,1281551566s = 11,88; 1,15m + 0,1644853627s = 11,99) da s = 3,027783536, igual que la oficial, pero m = 9,993020806. La m oficial (11,55693385) no cumple la primera ecuación: 1,15 × 11,5569 + 0,1282 × 3,0278 = 13,68 ≠ 11,88. Si quieres reproducir el apartado b) oficial, usa la herramienta «Calculadora de medidas de riesgo» con m = 11,55693385.' }]
+    examples: [{ id: 'j25-1', label: 'Junio 2025 · Ej. 1 · normal: VaR 90 % y VaR 95 % ⇒ m, s; después 𝔈₀,₁₅', values: { fam: 'normal' }, expect: [{ k: 'm', l: 'm', v: 9.993020806, src: 'resolviendo el sistema del enunciado' }, { k: 's', l: 's', v: 3.027783536 }] },
+      { id: 'fit-ln', label: 'Variante · log-normal con las mismas dos primas (VaR 90 % y VaR 95 %)', values: { fam: 'lognormal' } },
+      { id: 'fit-ga', label: 'Variante · gamma con Π₁ = 1,05𝔼 + 0,1CVaR₉₀ = 1.200 y Π₂ = 1,05𝔼 + 0,1CVaR₉₉ = 1.300', values: { fam: 'gamma', e1_rho: 'CVaR', e1_lvl: '90', e1P: '1.200', e2_rho: 'CVaR', e2_lvl: '99', e2P: '1.300' } },
+      { id: 'fit-ex', label: 'Variante · exponencial: una prima basta (la segunda comprueba)', values: { fam: 'exponencial', e1P: '120', e2P: '125' } }]
   });
 
   /* ═════════ T4 · Parámetro para un riesgo objetivo ═════════ */
