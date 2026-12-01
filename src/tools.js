@@ -1341,7 +1341,11 @@
     groups: [
       {
         title: 'Función λ escalonada', fields: [
-          { id: 'lam', type: 'rows', label: 'Una fila por tramo: «desde x» (el primero, −∞) y el valor de λ en ese tramo', cols: [{ id: 'desde', label: 'Desde x', type: 'text' }, { id: 'val', label: 'λ(x)' }], def: [{ desde: '−∞', val: '0,01' }, { desde: '−2', val: '0,05' }], wide: true },
+          { id: 'lamHow', type: 'info', html: 'Copia la λ del enunciado <b>tramo a tramo, de izquierda a derecha</b>: en cada fila, el x donde <b>empieza</b> el tramo y el valor de λ en él. El primer tramo empieza en −∞. Ejemplo: «λ(x) = 0,01 si x &lt; 2; 0,05 si 2 ≤ x» → fila 1: <code>−∞</code> y <code>0,01</code>; fila 2: <code>2</code> y <code>0,05</code>. Con tres valores, añade una tercera fila. Fíjate en el signo del umbral (−2 no es lo mismo que 2).', wide: true },
+          { id: 'lam', type: 'rows', label: 'Tramos de λ', cols: [{ id: 'desde', label: 'El tramo empieza en x =', type: 'text' }, { id: 'val', label: 'λ vale' }], def: [{ desde: '−∞', val: '0,01' }, { desde: '2', val: '0,05' }], wide: true },
+          { id: 'lamPrev', type: 'info', wide: true, html: v => { const rs = (v.lam || []).map((r, i) => { const t = String(r.desde || '').trim(); const a = (i === 0 && /^[−-]?\s*(∞|inf)/i.test(t)) || t === '' ? -Infinity : T.parseNum(t); return { a, v: String(r.val || '').trim() }; }).sort((x, y) => x.a - y.a);
+            if (!rs.length) return ''; if (rs.some(r => isNaN(r.a))) return '<b>Así queda λ:</b> revisa los umbrales (escribe números como 2 o −2; el primero, −∞).';
+            return '<b>Así queda λ:</b> ' + rs.map((r, i) => { const b = i + 1 < rs.length ? rs[i + 1].a : Infinity; const lo = isFinite(r.a) ? T.fmt(r.a) + ' ≤ ' : '', hi = isFinite(b) ? ' &lt; ' + T.fmt(b) : ''; return `λ(x) = ${r.v || '?'} si ${lo}x${hi}`; }).join('; ') + '. Compruébalo con el enunciado.'; } },
           { id: 'niv', type: 'text', label: 'Niveles del VaR a estudiar (%)', def: '99; 90', help: 'p. ej. 99; 95; 90', wide: true }
         ]
       },
@@ -1394,7 +1398,7 @@
       return R;
     },
     examples: [
-      { id: 'e25-1', label: 'Enero 2025 · Ej. 1 · λ = 0,01 si x < −2 y 0,05 si x ≥ −2; VaR 99 % y VaR 90 %', values: { lam: [{ desde: '−∞', val: '0,01' }, { desde: '−2', val: '0,05' }], niv: '99; 90' }, note: 'Solución oficial: a) Q<sub>λ</sub>(y) = VaR<sub>99%</sub>(y) si y sólo si F(Q<sub>λ</sub>(y)) = 0,01 (es decir, F(−2) > 0,01); b) imposible, porque λ nunca vale 0,1. Abre «Distribución F» para verlo con un ejemplo numérico.' },
+      { id: 'e25-1', label: 'Enero 2025 · Ej. 1 · λ = 0,01 si x < −2 y 0,05 si −2 ≤ x (umbral −2, negativo); VaR 99 % y VaR 90 %', values: { lam: [{ desde: '−∞', val: '0,01' }, { desde: '−2', val: '0,05' }], niv: '99; 90' }, note: 'Solución oficial: a) Q<sub>λ</sub>(y) = VaR<sub>99%</sub>(y) si y sólo si F(Q<sub>λ</sub>(y)) = 0,01 (es decir, F(−2) > 0,01); b) imposible, porque λ nunca vale 0,1. Abre «Distribución F» para verlo con un ejemplo numérico.' },
       { id: 'e25-1n', label: 'Enero 2025 · Ej. 1 con un ejemplo: y ∼ N(0; 1)', values: { lam: [{ desde: '−∞', val: '0,01' }, { desde: '−2', val: '0,05' }], niv: '99; 95; 90', dOn: true, d_fam: 'normal', d_normal_p_m: '0', d_normal_p_s: '1' }, expect: [{ k: 'Q', l: 'Q<sub>λ</sub> = F<sup>−1</sup>(0,01)', v: -2.326347874, src: 'cálculo' }] }
     ]
   });

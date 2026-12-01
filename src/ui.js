@@ -277,9 +277,12 @@ const UI = (function () {
       const gs = grp.show ? grp.show(vals) : true;
       g.style.display = vis && gs ? '' : 'none';
     });
+    refreshInfos(root, t, vals);
+  }
+  function refreshInfos(root, t, vals) {
     root.querySelectorAll('.info[data-f]').forEach(el => {
       const f = allFields(t).find(x => x.id === el.dataset.f);
-      if (f && typeof f.html === 'function') el.innerHTML = f.html(vals);
+      if (f && typeof f.html === 'function') { try { el.innerHTML = f.html(vals); } catch (e) { el.innerHTML = ''; } }
     });
   }
 
@@ -475,7 +478,7 @@ const UI = (function () {
       top.append(sel);
     }
     root.append(top);
-    const onChange = (f, typing) => { save(t); delete state.lastEx[t.id]; if (!typing) refreshVisibility(root, t, vals); markDefaults(root, t, vals); markStale(); };
+    const onChange = (f, typing) => { save(t); delete state.lastEx[t.id]; if (!typing) refreshVisibility(root, t, vals); else refreshInfos(root, t, vals); markDefaults(root, t, vals); markStale(); };
     // Si se cambian datos después de resolver, el resultado mostrado ya no corresponde al formulario
     const markStale = () => { if (!resBox || !state.lastRes[t.id] || resBox.querySelector('.stale-warn')) return; resBox.classList.add('stale'); resBox.prepend(h('div', { class: 'warn stale-warn' }, '⚠ Has cambiado datos del formulario: este resultado corresponde a los datos anteriores. ', h('button', { class: 'btn2', type: 'button', onclick: solveCurrent }, 'Volver a resolver'))); };
     t.groups.forEach((g, gi) => {
