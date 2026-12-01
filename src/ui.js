@@ -166,6 +166,7 @@ const UI = (function () {
     const r = { tiles: [], blocks: [], steps: [], keys: {}, exam: [], que: [] };
     // respuesta de examen (prosa); lleva delante las fórmulas pendientes de r.uses()
     r.ans = (lab, html) => { r.exam.push({ lab, html, f: r.pend.splice(0) }); return r; };
+    r.sec = title => { r.exam.push({ sec: title }); return r; };   // separador de apartado (bloque copiable por separado)
     r.explain = html => { r.que.push(html); return r; };                // qué se está calculando
     r.usa = []; r.pend = [];   // fórmulas ya mostradas / pendientes para el siguiente párrafo
     r.uses = (...keys) => { for (const k of keys) if (FORMULAS[k] && !r.usa.includes(k)) { r.usa.push(k); r.pend.push(k); } return r; };
@@ -301,10 +302,19 @@ const UI = (function () {
     }
     if (r.exam.length) {
       const cp = () => h('button', { class: 'ce-cp', type: 'button', title: 'Copiar sólo este apartado', onclick: e => copyText(e.target.closest('.ce-p'), e.target) }, '⧉');
-      const body = h('div', { class: 'caja-examen-body' }, r.exam.map(p => p.f && p.f.length
+      const para = p => p.f && p.f.length
         ? h('div', { class: 'ce-p' }, cp(), p.lab ? h('div', { class: 'ce-lab', html: p.lab }) : null,
           h('div', { class: 'ce-f' }, p.f.map(k => h('div', { html: FORMULAS[k] }))), h('div', { html: p.html }))
-        : h('div', { class: 'ce-p' }, cp(), p.lab ? h('span', { class: 'ce-lab', html: p.lab }) : null, p.lab ? ' ' : null, h('span', { html: p.html }))));
+        : h('div', { class: 'ce-p' }, cp(), p.lab ? h('span', { class: 'ce-lab', html: p.lab }) : null, p.lab ? ' ' : null, h('span', { html: p.html }));
+      const body = h('div', { class: 'caja-examen-body' });
+      let cur = body;
+      for (const p of r.exam) {
+        if (p.sec) {
+          cur = h('div', { class: 'ce-sec' });
+          cur.append(h('div', { class: 'ce-sec-h' }, h('span', { html: p.sec }), h('button', { class: 'ce-sec-cp', type: 'button', title: 'Copiar sólo este apartado', onclick: e => copyText(e.target.closest('.ce-sec'), e.target) }, 'Copiar este apartado')));
+          body.append(cur);
+        } else cur.append(para(p));
+      }
       if (r.pend.length) body.append(h('div', { class: 'ce-p ce-left' }, h('div', { class: 'ce-f' }, r.pend.map(k => h('div', { html: FORMULAS[k] })))));
       box.append(h('div', { class: 'caja-examen' },
         h('div', { class: 'caja-examen-header' }, h('span', null, 'Respuesta de examen — copia esto'),
@@ -346,6 +356,7 @@ const UI = (function () {
     cl.querySelectorAll('sup').forEach(e => { const t = e.textContent; e.replaceWith(document.createTextNode(t.length > 1 ? `^(${t})` : '^' + t)); });
     cl.querySelectorAll('.ce-lab').forEach(e => { e.textContent = e.textContent.trim() + ' '; });
     cl.querySelectorAll('.ce-p').forEach(e => e.append(document.createTextNode('\n')));
+    cl.querySelectorAll('.ce-sec-h').forEach(e => { e.append(document.createTextNode('\n')); e.prepend(document.createTextNode('\n')); });
     const tmp = h('div', { style: { position: 'fixed', left: '-9999px', top: '0', whiteSpace: 'pre-wrap' } }); tmp.append(cl); document.body.append(tmp);
     const txt = cl.innerText.replace(/Copiar (procedimiento|respuesta)\s*(Imprimir)?\s*/g, '').replace(/[⧉✓]\s*/g, '').replace(/[ \t]+\n/g, '\n').replace(/ {2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
     tmp.remove();

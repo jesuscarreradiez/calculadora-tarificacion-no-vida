@@ -321,3 +321,8 @@ button.ex-row:hover{background:var(--accent-ll)}
 .stale-warn { position: sticky; top: 0; z-index: 2; margin-bottom: 10px; }
 
 .seg-f{opacity:.7;font-weight:400}
+
+.ce-sec{border-top:1px solid var(--line,#ddd);margin-top:14px;padding-top:10px}
+.ce-sec:first-child{border-top:0;margin-top:0;padding-top:0}
+.ce-sec-h{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:12px;color:var(--tc,inherit);margin-bottom:6px}
+.ce-sec-cp{font-size:11px;padding:3px 8px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;cursor:pointer;text-transform:none;letter-spacing:0;font-weight:600}

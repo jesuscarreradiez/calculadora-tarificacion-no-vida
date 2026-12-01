@@ -302,6 +302,21 @@ const P = (function () {
     throw new Error('Origen de y no reconocido.');
   }
 
+  /* ───────── Reaseguro: prueba de la comonotonía a partir de la expresión del tratado ───────── */
+  // yc, yr: tratados lineales a trozos (y_c cedido, y_r = y − y_c); dada: 'c' o 'r' (lo que da el enunciado)
+  function comonoAns(yc, yr, dada) {
+    const sl = T.plSlopes(yc), ok = sl.every(x => x.slope >= -1e-12 && x.slope <= 1 + 1e-12), c0 = T.plEval(yc, 0);
+    const tr = x => `${isFinite(x.from) && x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`;
+    const kinks = [...new Set(yc.layers.map(l => l.U))].sort((a, b) => a - b);
+    const bad = sl.filter(x => !(x.slope >= -1e-12 && x.slope <= 1 + 1e-12));
+    let h = `Los requerimientos habituales son que riesgo cedido y retenido sean no negativos y que y, y<sub>c</sub> e y<sub>r</sub> sean comonótonos, es decir, que y<sub>c</sub> e y<sub>r</sub> sean funciones no decrecientes de y (si la siniestralidad aumenta, no disminuye lo que paga ninguna de las dos partes). Como y<sub>r</sub> = y − y<sub>c</sub>, basta comprobar que en cada tramo la pendiente de y<sub>c</sub> está entre 0 y 1 (entonces la de y<sub>r</sub>, que es 1 menos la anterior, también).<br>`;
+    h += `${dada === 'r' ? `A partir de y<sub>r</sub> = ${T.treatyToString(yr)}, el cedido es y<sub>c</sub> = y − y<sub>r</sub> = ${T.treatyToString(yc)}.` : `El cedido es y<sub>c</sub> = ${T.treatyToString(yc)} y el retenido y<sub>r</sub> = y − y<sub>c</sub> = ${T.treatyToString(yr)}.`} ${kinks.length ? `Las funciones (y − U)<sup>+</sup> cambian de pendiente en ${kinks.map(u => 'y = ' + f(u)).join(', ')}, así que hay ${sl.length} tramos` : 'No hay ningún (y − U)<sup>+</sup>: una sola pendiente'}. Derivando en cada tramo:`;
+    h += UI.eq(sl.map(x => `${tr(x)}: &nbsp; y<sub>c</sub>′ = ${f(x.slope)}, &nbsp; y<sub>r</sub>′ = 1 − ${f(x.slope)} = ${f(1 - x.slope)} &nbsp; ${x.slope >= -1e-12 && x.slope <= 1 + 1e-12 ? '∈ [0, 1] ✓' : '∉ [0, 1] ✗'}`).join('<br>'));
+    h += ok ? `Todas las pendientes están en [0, 1] y y<sub>c</sub>(0) = ${f(c0)}${Math.abs(c0) < 1e-12 ? '' : ' (revisa la constante)'}, luego 0 ≤ y<sub>c</sub> ≤ y (y también 0 ≤ y<sub>r</sub> ≤ y); además y<sub>c</sub> e y<sub>r</sub> son funciones no decrecientes de y. Por tanto riesgo retenido, riesgo cedido y riesgo global son comonótonos: se cumplen los requerimientos habituales.`
+      : `En ${bad.map(tr).join(' y ')} la pendiente de y<sub>c</sub> sale de [0, 1], así que ${bad.some(x => x.slope < 0) ? 'y<sub>c</sub> decrece' : 'y<sub>r</sub> decrece'} en ese tramo: <b>no son comonótonos</b> y el tratado no cumple los requerimientos habituales (habría riesgo moral).`;
+    return { html: h, ok, sl };
+  }
+
   /* ───────── Reaseguro: explicación de capas ───────── */
   function slFormula(src, U) {
     const D = src.D;
@@ -341,5 +356,5 @@ const P = (function () {
     }
     return { ht, z, Eb, red };
   }
-  return { normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
+  return { comonoAns, normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
 })();

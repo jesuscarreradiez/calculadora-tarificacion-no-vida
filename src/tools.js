@@ -1456,8 +1456,9 @@
       eq(`Recargos máximos de la cartera (avance del tema 8): seguridad (k₂ = 0) = Π/𝔼(y) − 1 = ${vv(prima / EY - 1)}; riesgo (k₁ = 0) = (Π − 𝔼(y))/${rn(sp)} = ${vv((prima - EY) / rhoY)}; riesgo (k₁ = −1) = Π/${rn(sp)} = ${vv(prima / rhoY)}`));
     {
       const pre = idx > 1 || R.__multi ? `Tratado ${idx}. ` : '';
+      R.sec(R.__multi ? `Tratado ${idx}: comonotonía` : 'Comonotonía');
       R.uses('rea58', 'comono');
-      R.ans(pre + 'Estructura.', `La siniestralidad se reparte en y = y<sub>r</sub> + y<sub>c</sub>. ${tipo === 'r' ? `El enunciado da el riesgo retenido, y<sub>r</sub> = ${T.treatyToString(tr0)}, así que el cedido es lo que falta hasta y:` + eq(`y<sub>c</sub> = y − y<sub>r</sub> = y − (${T.treatyToString(tr0)}) = ${T.treatyToString(yc)}`) : ''}El riesgo cedido es ${lab} y el retenido y<sub>r</sub> = ${T.treatyToString(yr)}. Sus pendientes son ${slopes.map(x => `${f(x.slope)} (cedido) y ${f(1 - x.slope)} (retenido) ${isFinite(x.to) ? 'si y < ' + f(x.to) : (x.from > 0 ? 'si y > ' + f(x.from) : '')}`).join('; ')}. ${como ? 'Como todas están entre cero y uno, riesgo retenido, riesgo cedido y riesgo global son comonótonos.' : 'Alguna pendiente no está entre 0 y 1: no se cumple la comonotonía.'}`);
+      R.ans(pre + 'Comonotonía (requerimientos del reaseguro).', P.comonoAns(yc, yr, tipo).html);
       let t = `Su esperanza, por la linealidad de la esperanza, es` + e;
       if (add) {
         const parts = yc.layers.map(l => ({ l, v: T.layerRisk(D, sp, l.U) }));
@@ -1467,6 +1468,7 @@
       } else if (sp.type === 'Expectil') { const cc = (1 - 2 * sp.mu) / sp.mu, sl = C.SL(rhoc);
         t += `${rn(sp)} no es comonótona aditiva, así que el riesgo cedido no es la suma de los riesgos de sus partes y se calcula directamente sobre la distribución de y<sub>c</sub>: el expectil es el valor z que cumple` + eq(`z = 𝔼(y<sub>c</sub>) + ((1 − 2μ)/μ)·𝔼((y<sub>c</sub> − z)<sup>+</sup>) = ${f(Eyc)} + ${f(cc)}·𝔼((y<sub>c</sub> − z)<sup>+</sup>)`) + `Resolviendo numéricamente, ${rn(sp, '−y<sub>c</sub>')} = z = ${vv(rhoc)} (comprobación: ${f(Eyc)} + ${f(cc)} × ${f(sl)} = ${f(Eyc + cc * sl)}).`;
       } else t += `${T.comonotoneAdditive(sp) ? 'El tratado no es comonótono' : rn(sp) + ' no es comonótona aditiva'}, así que el riesgo cedido se calcula directamente sobre la distribución de y<sub>c</sub>:` + eq(P.genExplain(sp, C, rhoc, 'otra').replace(/\(−y\)/g, '(−y<sub>c</sub>)').replace(/ \(ec\. [\d, ]+\)/g, ''));
+      R.sec(R.__multi ? `Tratado ${idx}: precio y recargos` : 'Precio del reaseguro y recargos');
       R.ans(pre + 'Riesgo cedido.', t);
       R.uses('prima71');
       R.ans(pre + 'Primas.', `${otraR ? `La reaseguradora mide el riesgo con ${rn(spR, '−y<sub>c</sub>')} = ${vv(rhocR)}. ` : ''}El precio del reaseguro es` + eq(`Π<sub>r</sub> = (1 + k₁ʳ)𝔼(y<sub>c</sub>) + k₂ʳ${rn(spR, '−y<sub>c</sub>')} = ${f(1 + k1r)} × ${f(Eyc)} + ${f(k2r)} × ${f(rhocR)} = ${vv(Pr)}`) +
@@ -1524,6 +1526,7 @@
       R.key('rhoY', rhoY).key('E', EY);
       if (V.s('y_src') === 'cartera') R.uses('tcl61'); if (src.normal) R.uses('norm44', 'norm45'); R.uses(MK(sp.type));
       R.__multi = trs.length > 1;
+      R.sec('Cartera sin reaseguro');
       R.ans('Cartera.', src.ex + (src.normal ? `Para la normal estándar ỹ ∼ N(0,1), ${P.std01Explain(sp)}. Como la medida es invariante por traslaciones y homogénea,` + eq(`${rn(sp)} = m + s·ρ(N(0,1)) = ${f(src.m)} + ${f(T.rhoStd(sp))} × ${f(src.s)} = ${vv(rhoY)}`) : eq(P.genExplain(sp, D, rhoY, src.kind))) +
         `Sin reaseguro, la prima de la cartera es Π = ${rn(sp)} − R₀ = ${f(rhoY)} − ${f(R0)} = ${vv(rhoY - R0)}.`);
       const res = trs.map((t, i) => {
@@ -1538,6 +1541,7 @@
         R.tile(rn(sp) + ' sin reaseguro', rhoY);
         const best = res.reduce((b, x, i) => x.prima < res[b].prima ? i : b, 0);
         R.tile('Tratado más eficiente para la cedente', `Nº ${best + 1}`, { main: true, hint: 'el que da la prima de cartera más baja' });
+        R.sec('Conclusión');
         R.ans('Conclusión.', `A la vista de los resultados, para la cedente el tratado más eficiente es el nº ${best + 1} (${res[best].lab}), con una prima de cartera de ${vv(res[best].prima)} frente a ${f(rhoY - R0)} sin reaseguro.`);
       }
       if (res.length === 1) R.tile('IP(pérdida de la reaseguradora)', R.__plr[0]);

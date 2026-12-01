@@ -66,10 +66,16 @@
         ]
       },
       {
-        title: 'Reaseguro (§8.3)', optional: true, openIf: v => v.reOn, fields: [
+        title: 'Reaseguro: tratado y comonotonía (§8.3)', optional: true, openIf: v => v.reOn, fields: [
           { id: 'reOn', type: 'check', label: 'Hay reaseguro', def: false },
-          { id: 're', type: 'text', label: 'Tratado', def: '0,5(y − 1.600.000)+', wide: true, show: v => v.reOn, help: 'Ej.: 0,2y (cuota-parte con retención del 80 %) · (y − U)+ · tramos: 0:0,2; 425.000:0,6' },
-          { id: 'reT', type: 'sel', label: 'La expresión es', def: 'c', opts: [['c', 'el riesgo cedido y_c'], ['r', 'el riesgo retenido y_r']], show: v => v.reOn },
+          { id: 're', type: 'text', label: 'Tratado (cópialo tal cual del enunciado)', def: '0,5(y − 1.600.000)+', wide: true, show: v => v.reOn, help: 'Ej.: 0,2y (cuota-parte con retención del 80 %) · (y − U)+ · 0,9y − 0,5(y − 1.700.000)+ · tramos: 0:0,2; 425.000:0,6' },
+          { id: 'reT', type: 'sel', label: 'La expresión del enunciado es', def: 'c', opts: [['c', 'el riesgo cedido y_c'], ['r', 'el riesgo retenido y_r']], show: v => v.reOn },
+          { id: 'reInfo', type: 'info', html: 'Con esto sale el apartado de <b>comonotonía</b> (pendientes por tramos en [0, 1]). Para los recargos con reaseguro, rellena el grupo siguiente.' }
+        ]
+      },
+      {
+        title: 'Reaseguro: precio y recargos con reaseguro', optional: true, openIf: v => v.reOn, fields: [
+          { id: 'reInfo2', type: 'info', html: 'Principio de la reaseguradora: Π<sub>R</sub> = (1 + k₁ʳ)𝔼(y<sub>c</sub>) + k₂ʳρ(−y<sub>c</sub>). «PPVE con recargo del 10 %» ⇒ k₁ʳ = 0,1 y k₂ʳ = 0. (Necesita «Hay reaseguro» marcado arriba.)' },
           { id: 'k1r', type: 'num', label: 'k₁ʳ de la reaseguradora', def: '0', show: v => v.reOn },
           { id: 'k2r', type: 'num', label: 'k₂ʳ de la reaseguradora', def: '0,04', show: v => v.reOn },
           { id: 'mrOn', type: 'check', label: 'La reaseguradora usa otra medida (p. ej. 1,01𝔼 + 0,01·VaR₉₅)', def: false, wide: true, show: v => v.reOn },
@@ -118,6 +124,7 @@
         eq(`k₂ = 0 ⇒ k₁ = Π/𝔼(y) − 1 = ${vv(e0.k1)} &nbsp;&nbsp; k₁ = 0 ⇒ k₂ = (Π − 𝔼(y))/${rn(sp)} = ${vv(e0.k2)} &nbsp;&nbsp; (k₁ = −1 ⇒ k₂ = ${f(e0.k2m1)})`) +
         `Los recargos válidos son los pares (k₁, k₂) de esa recta con k₁ entre 0 y ${f(e0.k1)} y k₂ entre 0 y ${f(e0.k2)}. La ratio de sustitución es ${f(ratio)}: cada punto de k₁ equivale a ${f(ratio)} puntos de k₂.`);
       const Rn = rn(sp), r01txt = r01o !== null ? `${Rn.replace('(−y)', '(−ỹ)')} = ${vv(r01)} (valor dado en el enunciado)` : P.std01Explain(sp);
+      R.sec(V.b('reOn') || V.b('invOn') ? 'Recargos sin reaseguro' : 'Recargos de la cartera y de cada póliza');
       if (rows) R.ans('Distribución de la cartera.', `La cartera tiene ${f(rows.reduce((a, r) => a + r.n, 0))} pólizas independientes. Por la teoría del riesgo individual, la siniestralidad total y = Σ yⱼ tiene como media la suma de las medias y, por la independencia, como varianza la suma de las varianzas:` +
         eq(`𝔼(y) = Σ nᵢ𝔼(yᵢ) = ${rows.map(r => `${f(r.n)} × ${f(r.E)}`).join(' + ')} = ${vv(m)}`) +
         eq(`σ²(y) = Σ nᵢσ²(yᵢ) = ${rows.map(r => `${f(r.n)} × ${f(r.s)}²`).join(' + ')} = ${f(s * s)} ⇒ σ(y) = √${f(s * s)} = ${vv(s)}`) +
@@ -214,11 +221,17 @@
           eq(relTxt(shift)) + eq(`k₂ = 0 ⇒ k₁ = ${vv(e1.k1)}; &nbsp; k₁ = 0 ⇒ k₂ = ${vv(e1.k2)}; &nbsp; prima de la cartera = ${f(rho)} ${PR - rhoc < 0 ? '−' : '+'} ${f(Math.abs(PR - rhoc))} = ${vv(Pt)}`) +
           (conv ? '<span class="okb">El reaseguro conviene</span> (ec. 77): Π<sub>R</sub> < ρ(−y<sub>c</sub>), así que la prima baja.' : '<span class="badb">El reaseguro no conviene</span>: Π<sub>R</sub> ≥ ρ(−y<sub>c</sub>), la prima sube.'));
         const src = { D, normal: true, m, s }, ycs = T.treatyToString(yc), lay = yc.layers;
+        const CM = P.comonoAns(yc, yr, V.s('reT'));
+        R.sec('Reaseguro: comonotonía');
+        R.ans('Requerimientos del reaseguro.', CM.html);
+        R.tile('Comonotonía', CM.ok ? 'Sí ✓' : 'No ✗', { hint: 'pendientes de y<sub>c</sub> e y<sub>r</sub> en [0, 1]' }); R.key('comono', CM.ok ? 1 : 0);
+        R.table('Pendientes por tramos', ['Tramo de y', 'Pendiente de y<sub>c</sub>', 'Pendiente de y<sub>r</sub>', '¿En [0, 1]?'], CM.sl.map(x => [`${x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`, x.slope, 1 - x.slope, x.slope >= -1e-12 && x.slope <= 1 + 1e-12 ? 'Sí' : 'No']));
+        R.sec('Recargos con reaseguro');
         const EycTxt = `𝔼(y<sub>c</sub>) = ${[yc.a0 ? `${f(yc.a0)}𝔼(y)` : '', ...lay.map(l => `${f(l.a)}𝔼((y − ${f(l.U)})<sup>+</sup>)`)].filter(Boolean).join(' + ')} = ${[yc.a0 ? `${f(yc.a0)} × ${f(m)}` : '', ...lay.map(l => `${f(l.a)} × ${f(D.SL(l.U))}`)].filter(Boolean).join(' + ')} = ${vv(Eyc)}`;
         const rhocTxt = addv ? `Como y<sub>c</sub> es una función creciente de y (comonótona con y) y ${Rn} es comonótona aditiva, el riesgo del cedido es la suma de los riesgos de sus partes:` + eq(`${rn(sp, '−y<sub>c</sub>')} = ${[yc.a0 ? `${f(yc.a0)}${Rn}` : '', ...lay.map(l => `${f(l.a)}${rn(sp, '−(y − ' + f(l.U) + ')<sup>+</sup>')}`)].filter(Boolean).join(' + ')} = ${[yc.a0 ? `${f(yc.a0)} × ${f(rho)}` : '', ...lay.map(l => `${f(l.a)} × ${f(T.layerRisk(D, sp, l.U))}`)].filter(Boolean).join(' + ')} = ${vv(rhoc)}`) + lay.map(l => eq(P.layerFormula(src, sp, l.U, T.layerRisk(D, sp, l.U)))).join('')
           : sp.type === 'Expectil' ? (() => { const cc = (1 - 2 * sp.mu) / sp.mu, sl = C.SL(rhoc); return `${Rn} no es comonótona aditiva, así que el riesgo cedido no es la suma de los riesgos de sus partes y se calcula directamente sobre la distribución de y<sub>c</sub>: el expectil es el valor z que cumple` + eq(`z = 𝔼(y<sub>c</sub>) + ((1 − 2μ)/μ)·𝔼((y<sub>c</sub> − z)<sup>+</sup>) = ${f(Eyc)} + ${f(cc)}·𝔼((y<sub>c</sub> − z)<sup>+</sup>)`) + `Resolviendo numéricamente, ${rn(sp, '−y<sub>c</sub>')} = z = ${vv(rhoc)} (comprobación: ${f(Eyc)} + ${f(cc)} × ${f(sl)} = ${f(Eyc + cc * sl)}).`; })()
           : `${Rn} no es comonótona aditiva, así que se calcula directamente sobre la distribución de y<sub>c</sub>:` + eq(P.genExplain(sp, C, rhoc, 'otra').replace(/\(−y\)/g, '(−y<sub>c</sub>)').replace(/ \(ec\. [\d, ]+\)/g, ''));
-        R.ans('Reaseguro: riesgo cedido.', `Con el reaseguro la siniestralidad se reparte en y = y<sub>r</sub> + y<sub>c</sub>. ${V.s('reT') === 'r' ? `El enunciado da el riesgo retenido, y<sub>r</sub> = ${T.treatyToString(tr)}, así que el cedido es lo que falta hasta y:` + eq(`y<sub>c</sub> = y − y<sub>r</sub> = y − (${T.treatyToString(tr)}) = ${ycs}`) : `El riesgo cedido es y<sub>c</sub> = ${ycs} y el retenido y<sub>r</sub> = y − y<sub>c</sub> = ${T.treatyToString(yr)}. `}Su esperanza es` + eq(EycTxt) +
+        R.ans('Riesgo cedido.', `Como se ha visto, el riesgo cedido es y<sub>c</sub> = ${ycs}. Su esperanza es` + eq(EycTxt) +
           (lay.length ? `donde, para y normal,` + lay.map(l => eq(P.slFormula(src, l.U))).join('') : '') + rhocTxt);
         R.ans('Precio del reaseguro.', `${otraR ? `La reaseguradora mide el riesgo con ${rn(spR, '−y<sub>c</sub>')} = ${vv(rhocR)}. ` : ''}Con sus recargos k₁ʳ = ${f(k1r)} y k₂ʳ = ${f(k2r)}:` + eq(`Π<sub>R</sub> = (1 + k₁ʳ)𝔼(y<sub>c</sub>) + k₂ʳ${rn(spR, '−y<sub>c</sub>')} = ${f(1 + k1r)} × ${f(Eyc)} + ${f(k2r)} × ${f(rhocR)} = ${vv(PR)}`) +
           `${conv ? `Como Π<sub>R</sub> < ${rn(sp, '−y<sub>c</sub>')} (${f(PR)} < ${f(rhoc)}), el reaseguro conviene a la cedente: le cuesta menos que el riesgo del que se libra.` : `Como Π<sub>R</sub> ≥ ${rn(sp, '−y<sub>c</sub>')} (${f(PR)} ≥ ${f(rhoc)}), el reaseguro no conviene: cuesta más que el riesgo que cede.`}`);
@@ -238,6 +251,7 @@
 
       // ── inversión ──
       if (V.b('invOn')) {
+        R.sec('Inversión de las primas');
         const r0 = V.n('r0'), act = V.rows('act');
         if (!act.length) throw new Error('Añade al menos un activo arriesgado.');
         const n = act.length, A = act.map((a, i) => act.map((b, j) => i === j ? a.sd * a.sd : 0));
