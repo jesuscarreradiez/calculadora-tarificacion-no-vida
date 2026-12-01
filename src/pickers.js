@@ -22,7 +22,7 @@ const P = (function () {
         p: { lab: 'α y β', f: [['a', 'α (forma)', '2', { pos: 1 }], ['b', 'β (escala)', '100', { pos: 1 }]], mk: x => T.gammaD(x.a, x.b), ex: (x, D) => `Gamma(α = ${f(x.a)}; β = ${f(x.b)}): 𝔼 = αβ = ${f(x.a)} × ${f(x.b)} = ${f(D.mean)}, σ² = αβ² = ${f(x.a)} × ${f(x.b)}² = ${f(D.var)} (σ = ${f(D.sd)}).` },
         sum: { lab: 'suma de k exponenciales de media β', f: [['k', 'k (nº de exponenciales)', '3', { pos: 1 }], ['b', 'β (media de cada una)', '70', { pos: 1 }]], mk: x => T.gammaD(x.k, x.b), ex: (x, D) => `La suma de ${f(x.k)} exponenciales independientes de media ${f(x.b)} es una Gamma (Erlang) con α = ${f(x.k)} y β = ${f(x.b)} (la suma de exponenciales independientes de igual media es Gamma): 𝔼 = αβ = ${f(x.k)} × ${f(x.b)} = ${f(D.mean)}, σ² = αβ² = ${f(x.k)} × ${f(x.b)}² = ${f(D.var)} (σ = ${f(D.sd)}).` },
         mom: { lab: 'su media y su desviación', f: [['E', '𝔼(y)', '200', { pos: 1 }], ['sd', 'σ(y)', '100', { pos: 1 }]], mk: x => T.gammaD((x.E / x.sd) ** 2, x.sd * x.sd / x.E), ex: (x, D) => `Gamma de media ${f(x.E)} y desviación ${f(x.sd)}. De 𝔼 = αβ y σ² = αβ²: β = σ²/𝔼 = ${f(x.sd)}²/${f(x.E)} = ${f(D.be)} y α = 𝔼/β = (𝔼/σ)² = ${f(D.al)}.` },
-        erl: { lab: 'Erlang por media y desviación (α redondeado, como la macro)', f: [['E', '𝔼(y)', '200', { pos: 1 }], ['sd', 'σ(y)', '100', { pos: 1 }]], mk: x => T.gammaD(Math.max(1, Math.round((x.E / x.sd) ** 2)), x.sd * x.sd / x.E), ex: (x, D) => `Erlang: β = σ²/𝔼 = ${f(D.be)} y α = 𝔼²/σ² = ${f((x.E / x.sd) ** 2)} redondeado a ${f(D.al)} (así lo hacen las macros del profesor); 𝔼 = αβ = ${f(D.mean)}, σ = β√α = ${f(D.sd)}.` }
+        erl: { lab: 'Erlang por media y desviación (α redondeado a entero)', f: [['E', '𝔼(y)', '200', { pos: 1 }], ['sd', 'σ(y)', '100', { pos: 1 }]], mk: x => T.gammaD(Math.max(1, Math.round((x.E / x.sd) ** 2)), x.sd * x.sd / x.E), ex: (x, D) => `Erlang: β = σ²/𝔼 = ${f(D.be)} y α = 𝔼²/σ² = ${f((x.E / x.sd) ** 2)} redondeado a ${f(D.al)} (se redondea a entero); 𝔼 = αβ = ${f(D.mean)}, σ = β√α = ${f(D.sd)}.` }
       }
     },
     chi2: { lab: 'χ² con n grados de libertad', modes: { p: { lab: 'n', f: [['n', 'n (grados de libertad)', '4', { pos: 1 }]], mk: x => T.gammaD(x.n / 2, 2), ex: x => `χ²(${f(x.n)}) = Gamma(α = n/2 = ${f(x.n / 2)}; β = 2) (§1.4.4).` } } },
@@ -45,7 +45,7 @@ const P = (function () {
     weibull: { lab: 'Weibull (m; α; β)', modes: { p: { lab: 'm, α, β', f: [['m', 'm (umbral)', '0'], ['a', 'α (forma)', '2', { pos: 1 }], ['b', 'β (escala)', '1', { pos: 1 }]], mk: x => T.weibull(x.m, x.a, x.b), ex: (x, D) => `Weibull (§1.9): 𝔼 = m + βΓ(1 + 1/α) = ${f(D.mean)}, σ² = β²(Γ(1 + 2/α) − Γ(1 + 1/α)²) = ${f(D.var)}.` } } },
     pareto: {
       lab: 'Pareto (α; β)', modes: {
-        p: { lab: 'α y β', f: [['a', 'α', '3', { pos: 1 }], ['b', 'β', '200', { pos: 1 }]], mk: x => T.pareto(x.a, x.b), ex: (x, D) => `Pareto(α = ${f(x.a)}; β = ${f(x.b)}). Por (16)–(17): 𝔼 = β/(α−1) = ${f(D.mean)}${x.a > 2 ? `, σ² = αβ²/((α−1)²(α−2)) = ${f(D.var)}` : ' (varianza infinita: α ≤ 2)'}.` },
+        p: { lab: 'α y β', f: [['a', 'α', '3', { pos: 1 }], ['b', 'β', '200', { pos: 1 }]], mk: x => T.pareto(x.a, x.b), ex: (x, D) => `Pareto(α = ${f(x.a)}; β = ${f(x.b)}), con F(x) = 1 − (β/(β + x))<sup>α</sup>: 𝔼 = β/(α − 1) = ${f(x.b)}/${f(x.a - 1)} = ${f(D.mean)}${x.a > 2 ? `, σ² = αβ²/((α − 1)²(α − 2)) = ${f(x.a)} × ${f(x.b)}²/(${f(x.a - 1)}² × ${f(x.a - 2)}) = ${f(D.var)}` : ' (varianza infinita: α ≤ 2)'}.` },
         mom: { lab: 'su media y su desviación', f: [['E', '𝔼(y)', '100', { pos: 1 }], ['sd', 'σ(y)', '150', { pos: 1 }]], mk: x => { const r = x.sd * x.sd / (x.E * x.E); if (!(r > 1)) throw new Error('Una Pareto necesita σ > 𝔼 (coeficiente de variación mayor que 1).'); const a = 2 * r / (r - 1); return T.pareto(a, x.E * (a - 1)); }, ex: (x, D) => `De (17): σ²/𝔼² = α/(α−2) ⇒ α = ${f(D.al)}, β = 𝔼(α−1) = ${f(D.be)}.` }
       }
     },
@@ -306,7 +306,7 @@ const P = (function () {
   // yc, yr: tratados lineales a trozos (y_c cedido, y_r = y − y_c); dada: 'c' o 'r' (lo que da el enunciado)
   function comonoAns(yc, yr, dada) {
     const sl = T.plSlopes(yc), ok = sl.every(x => x.slope >= -1e-12 && x.slope <= 1 + 1e-12), c0 = T.plEval(yc, 0);
-    const tr = x => `${isFinite(x.from) && x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`;
+    const tr = x => !(x.from > 0) && !isFinite(x.to) ? 'para todo y ≥ 0' : `${isFinite(x.from) && x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`;
     const kinks = [...new Set(yc.layers.map(l => l.U))].sort((a, b) => a - b);
     const bad = sl.filter(x => !(x.slope >= -1e-12 && x.slope <= 1 + 1e-12));
     let h = `Los requerimientos habituales son que riesgo cedido y retenido sean no negativos y que y, y<sub>c</sub> e y<sub>r</sub> sean comonótonos, es decir, que y<sub>c</sub> e y<sub>r</sub> sean funciones no decrecientes de y (si la siniestralidad aumenta, no disminuye lo que paga ninguna de las dos partes). Como y<sub>r</sub> = y − y<sub>c</sub>, basta comprobar que en cada tramo la pendiente de y<sub>c</sub> está entre 0 y 1 (entonces la de y<sub>r</sub>, que es 1 menos la anterior, también).<br>`;

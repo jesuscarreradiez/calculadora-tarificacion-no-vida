@@ -133,3 +133,10 @@ engine.js (numérica, distribuciones, medidas, FFT/Panjer, MC) · ui.js (formula
 - Criterio de todas las respuestas: explicar desde el principio, fórmula general → sustitución con los datos → resultado → intuición. Nada aparece «dado» si se calcula (p. ej. media y desviación de la cartera, 𝔼(y_c), ρ de cada capa, verosimilitudes de Bayes, momentos de Λ…).
 - `P.std01Explain` explica el riesgo de la N(0,1) con números; `P.layerFormula` explica el CVaR de una capa; los `ex` de las familias (pickers) muestran la sustitución.
 - Medidas no comónotonas aditivas (expectil) con reaseguro: ρ(−y_c) se calcula sobre la distribución de y_c y se explica la ecuación del expectil; no se usa ρ(−y_r) = ρ(−y) − ρ(−y_c).
+
+## Revisión completa (dic. 2026): apartados y pruebas
+- Formularios por apartados: grupos opcionales se muestran como «Apartado · …» (ui.js). Respuesta de examen en secciones `R.sec(título)` con botón «Copiar este apartado».
+- Recargos: apartados «Recargos con k₁ o k₂ fijado y reparto mixto», «Parámetro de la medida desconocido» (μ, nivel o a para un recargo/prima/riesgo objetivo), «Reaseguro: tratado y comonotonía» (P.comonoAns: pendientes por tramos), «Reaseguro: precio y recargos», «Inversión».
+- Coste agregado: apartados separados (franquicias, segunda prima, probabilidades, otras medidas, Panjer, cartera, Monte Carlo). Con N de pocos valores y severidad normal/gamma/constante, la distribución de y es explícita y el VaR se razona desde ella.
+- «Hallar la distribución a partir de dos primas» (t4-normal): normal, uniforme, Gumbel, t (posición–escala, sistema lineal) y log-normal, gamma, Pareto, Weibull (escala × forma, cociente de primas), exponencial. Con varias soluciones prefiere la de forma razonable y las enumera.
+- Pruebas: `test/fuzz.js` (todas las opciones de cada desplegable en cada herramienta), `test/fit.js` (ida y vuelta de t4-normal), `test/regcheck.py` (regresión contra numpy/scipy), `test/varied.py` (casos aleatorios contra scipy), `test/e2e.js` (valores de los ejemplos, leyendo `window.__TNV_LAST.keys`).

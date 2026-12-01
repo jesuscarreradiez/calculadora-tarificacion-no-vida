@@ -421,5 +421,5 @@ for r in res['out']:
         tol = TOL[kind]
         ok = abs(got - v) <= tol if kind == 'prob' else abs(got - v) <= tol * max(1e-9, abs(v)) + (1e-9 if kind != 'mc' else 1e-6 * (1 + abs(v)))
         if kind == 'mc' and not ok and abs(v) < 1e-6: ok = abs(got) < 1e-3
-        if not ok: print('DIF  ', r['id'], k, 'app', got, 'ref', v, '(%s)' % kind); bad += 1
+        if not ok: print('DIF  ', r['id'], k, 'app', got, 'ref', v, '(%s)' % kind, json.dumps(next(c['values'] for c in cases if c['id'] == r['id']), ensure_ascii=False)[:400]); bad += 1
 print('Casos: %d · comprobaciones: %d · discrepancias: %d · errores JS: %s' % (len(res['out']), n, bad, res['errs'] or 'ninguno'))

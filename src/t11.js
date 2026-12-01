@@ -253,11 +253,11 @@
           if (has0) { const e0 = at0(M.be), v0 = inv(e0); R.tile(`MV ${lk} en ${x0txt}`, v0, { main: true }); R.key('predML_' + lk, v0); est.push({ m: `MV (${lk})`, v: v0 }); txt += ` Para ${x0txt}:` + eq(`${lhs} ≈ ${sub(M.be, x0s)}`) + `luego ${ylab} ≈ ${lk === 'logit' ? `1/(1 + e<sup>${f(-e0)}</sup>)` : lk === 'probit' ? `Φ(${f(e0)})` : `e<sup>${f(e0)}</sup>`} = ${vv(v0)}${lk !== 'log' ? ' ≈ ' + pct(v0) : ''}.`; }
           R.sec(`Máxima verosimilitud (${lk})`).ans(`Máxima verosimilitud (${lk}).`, txt);
         }
-        R.note('Las macros del profesor maximizan la verosimilitud por búsqueda aleatoria (125.000 simulaciones con paso 0,02), así que sus β son aproximados: aquí se obtiene el máximo exacto (log-verosimilitud igual o mayor).');
+        R.note('La máxima verosimilitud se resuelve exactamente (Newton–Raphson). Si se aproxima por búsqueda aleatoria, los β salen algo distintos y con menor verosimilitud.');
       }
       // ── Cuantiles ──
       let QR1 = null;
-      if (V.b('mQR')) {
+      if (V.b('mQR') || (V.b('prOn') && V.s('prm') === 'var')) {
         const lv = V.list('qrl'); if (!lv.length) throw new Error('Indica al menos un nivel para la regresión de cuantiles.');
         lv.forEach((L, i) => {
           const tau = L >= 1 ? L / 100 : L, q = qreg(X, y, w, tau, CBget()), nm = `VaR<sub>${T.fmtPctLevel(tau)}</sub>(−${ylab})`;
@@ -272,7 +272,7 @@
       }
       // ── CVaR por tramos ──
       let CV = null;
-      if (V.b('mTr')) {
+      if (V.b('mTr') || (V.b('prOn') && V.s('prm') === 'cvar')) {
         const L = V.n('trl'), t0 = L >= 1 ? L / 100 : L, mu = 1 - t0;
         const man = V.list('trm', { opt: true }).map(v => (v >= 1 ? v / 100 : v)).sort((a, b) => a - b);
         let tr;
