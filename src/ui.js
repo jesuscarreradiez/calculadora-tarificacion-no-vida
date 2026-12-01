@@ -308,21 +308,6 @@ const UI = (function () {
           h('button', { class: 'ce-copy', type: 'button', onclick: e => copyText(body, e.target) }, 'Copiar respuesta')),
         body));
     }
-    if (ex && ex.expect && ex.expect.length) {
-      box.append(h('h3', null, 'Comparación con la solución del examen'));
-      const rows = ex.expect.map(e => {
-        const c = r.keys[e.k];
-        let dif = '—', cls = '';
-        if (typeof c === 'number' && typeof e.v === 'number' && isFinite(c)) {
-          const d = (c - e.v) / (Math.abs(e.v) || 1);
-          dif = (Math.abs(d) < 5e-9 ? '0' : (d > 0 ? '+' : '−') + T.fmt(Math.abs(d) * 100, 3)) + ' %';
-          cls = Math.abs(d) < 1e-6 ? 'dif-ok' : (Math.abs(d) < 0.02 ? 'dif-mid' : '');
-        }
-        return h('tr', null, h('td', { html: e.l }), h('td', { class: 'n', html: typeof e.v === 'number' ? T.fmt(e.v) : e.v }), h('td', { class: 'n', html: typeof c === 'number' ? T.fmt(c) : (c || '—') }), h('td', { class: 'n ' + cls, html: dif }), h('td', { html: e.src || '' }));
-      });
-      box.append(h('div', { class: 'tbl-wrap' }, h('table', { class: 't' }, h('tr', null, ['Magnitud', 'Examen', 'Calculadora', 'Dif.', 'Cómo lo obtuvo el examen'].map(x => h('th', null, x))), rows)));
-      if (ex.note) box.append(h('div', { class: 'note', html: ex.note }));
-    }
     for (const b of r.blocks.filter(b => b.top)) box.append(renderBlock(b));
     if (r.steps.length) {
       box.append(h('h3', null, 'Procedimiento paso a paso'));
@@ -477,7 +462,7 @@ const UI = (function () {
     const ex = exId && cur.examples ? cur.examples.find(e => e.id === exId) : null;
     if (ex) { loadExample(cur, ex); return; }
     if (state.lastRes[cur.id]) { resBox.innerHTML = ''; resBox.append(renderResult(cur, state.lastRes[cur.id], state.lastEx[cur.id])); }
-    else resBox.append(h('div', { class: 'res-empty', html: '<div class="big">Introduce los datos y pulsa «Resolver»</div>o carga un ejercicio de examen desde el desplegable para ver cómo se resuelve.' }));
+    else resBox.append(h('div', { class: 'res-empty', html: '<div class="big">Introduce los datos y pulsa «Resolver»</div>o carga un enunciado de ejemplo desde el desplegable para ver cómo se rellena.' }));
   }
   function renderForm(t) {
     const vals = valsOf(t);
@@ -486,7 +471,7 @@ const UI = (function () {
     if (t.cuando) top.append(h('div', { class: 'cuando', html: '<b>Cuándo usarlo:</b> ' + t.cuando }));
     if (t.examples && t.examples.length) {
       const sel = h('select', { class: 'ex-sel', onchange: e => { const ex = t.examples.find(x => x.id === e.target.value); if (ex) loadExample(t, ex); e.target.value = ''; } },
-        h('option', { value: '' }, '📄 Cargar un ejercicio de examen…'), t.examples.map(e => h('option', { value: e.id }, e.label)));
+        h('option', { value: '' }, '📄 Cargar un enunciado de ejemplo…'), t.examples.map(e => h('option', { value: e.id }, e.label)));
       top.append(sel);
     }
     root.append(top);

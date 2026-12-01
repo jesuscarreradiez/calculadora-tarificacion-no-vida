@@ -9,19 +9,19 @@ const P = (function () {
 
   /* ───────── Familias continuas (tema 1) ───────── */
   const CF = {
-    normal: { lab: 'Normal N(m; s)', modes: { p: { lab: 'm y s', f: [['m', 'm = 𝔼(y)', '0'], ['s', 's = σ(y)', '1', { pos: 1 }]], mk: x => T.normal(x.m, x.s), ex: x => `y ∼ N(m = ${f(x.m)}; s = ${f(x.s)}).` } } },
+    normal: { lab: 'Normal N(m; s)', modes: { p: { lab: 'm y s', f: [['m', 'm = 𝔼(y)', '0'], ['s', 's = σ(y)', '1', { pos: 1 }]], mk: x => T.normal(x.m, x.s), ex: x => `normal N(${f(x.m)}; ${f(x.s)}): 𝔼 = ${f(x.m)}, σ = ${f(x.s)}.` } } },
     lognormal: {
       lab: 'Log-normal', modes: {
-        mom: { lab: 'su media y su desviación', f: [['E', '𝔼(y)', '1000', { pos: 1 }], ['sd', 'σ(y)', '250', { pos: 1 }]], mk: x => T.lognormalMoments(x.E, x.sd), ex: (x, D) => `Log-normal de media ${f(x.E)} y desviación ${f(x.sd)}. Por (7): s² = log(σ²(y)/𝔼(y)² + 1) = ${f(D.sg * D.sg)}, m = log 𝔼(y) − s²/2 = ${f(D.mu)} (parámetros de z = log y).` },
-        log: { lab: 'm y s del logaritmo', f: [['m', 'm (media de log y)', '0'], ['s', 's (desv. de log y)', '1', { pos: 1 }]], mk: x => T.lognormal(x.m, x.s), ex: (x, D) => `y = e<sup>z</sup> con z ∼ N(${f(x.m)}; ${f(x.s)}). Por (6): 𝔼(y) = e<sup>m+s²/2</sup> = ${f(D.mean)}, σ(y) = ${f(D.sd)}.` }
+        mom: { lab: 'su media y su desviación', f: [['E', '𝔼(y)', '1000', { pos: 1 }], ['sd', 'σ(y)', '250', { pos: 1 }]], mk: x => T.lognormalMoments(x.E, x.sd), ex: (x, D) => `Log-normal de media ${f(x.E)} y desviación ${f(x.sd)}, es decir, e<sup>z</sup> con z ∼ N(m; s). Sus parámetros salen de 𝔼 = e<sup>m+s²/2</sup> y σ² = (e<sup>s²</sup> − 1)𝔼²: s² = log(σ²/𝔼² + 1) = log(${f(x.sd)}²/${f(x.E)}² + 1) = ${f(D.sg * D.sg)} (s = ${f(D.sg)}) y m = log 𝔼 − s²/2 = log(${f(x.E)}) − ${f(D.sg * D.sg)}/2 = ${f(D.mu)}.` },
+        log: { lab: 'm y s del logaritmo', f: [['m', 'm (media de log y)', '0'], ['s', 's (desv. de log y)', '1', { pos: 1 }]], mk: x => T.lognormal(x.m, x.s), ex: (x, D) => `Log-normal: y = e<sup>z</sup> con z ∼ N(${f(x.m)}; ${f(x.s)}). Sus momentos son 𝔼 = e<sup>m+s²/2</sup> = e<sup>${f(x.m)} + ${f(x.s)}²/2</sup> = ${f(D.mean)} y σ² = (e<sup>s²</sup> − 1)𝔼² = (e<sup>${f(x.s * x.s)}</sup> − 1) × ${f(D.mean)}² = ${f(D.var)} (σ = ${f(D.sd)}).` }
       }
     },
-    exponencial: { lab: 'Exponencial (media β)', modes: { p: { lab: 'β', f: [['b', 'β = 𝔼(y)', '100', { pos: 1 }]], mk: x => T.gammaD(1, x.b), ex: x => `Exponencial de media β = ${f(x.b)} (Gamma con α = 1, ec. 11); σ(y) = β = ${f(x.b)}.` } } },
+    exponencial: { lab: 'Exponencial (media β)', modes: { p: { lab: 'β', f: [['b', 'β = 𝔼(y)', '100', { pos: 1 }]], mk: x => T.gammaD(1, x.b), ex: x => `Exponencial de media β = ${f(x.b)} (una Gamma con α = 1): 𝔼 = β = ${f(x.b)}, σ² = β² = ${f(x.b * x.b)} (σ = ${f(x.b)}).` } } },
     gamma: {
       lab: 'Gamma / Erlang', modes: {
-        p: { lab: 'α y β', f: [['a', 'α (forma)', '2', { pos: 1 }], ['b', 'β (escala)', '100', { pos: 1 }]], mk: x => T.gammaD(x.a, x.b), ex: (x, D) => `Gamma(α = ${f(x.a)}; β = ${f(x.b)}). Por (12): 𝔼(y) = αβ = ${f(D.mean)}, σ²(y) = αβ² = ${f(D.var)}.` },
-        sum: { lab: 'suma de k exponenciales de media β', f: [['k', 'k (nº de exponenciales)', '3', { pos: 1 }], ['b', 'β (media de cada una)', '70', { pos: 1 }]], mk: x => T.gammaD(x.k, x.b), ex: (x, D) => `La suma de ${f(x.k)} exponenciales independientes de media ${f(x.b)} es una Gamma (Erlang) con α = ${f(x.k)} y β = ${f(x.b)} (§1.4.5): 𝔼 = αβ = ${f(D.mean)}, σ = β√α = ${f(D.sd)}.` },
-        mom: { lab: 'su media y su desviación', f: [['E', '𝔼(y)', '200', { pos: 1 }], ['sd', 'σ(y)', '100', { pos: 1 }]], mk: x => T.gammaD((x.E / x.sd) ** 2, x.sd * x.sd / x.E), ex: (x, D) => `Despejando (12): α = (𝔼/σ)² = ${f(D.al)}, β = σ²/𝔼 = ${f(D.be)}.` },
+        p: { lab: 'α y β', f: [['a', 'α (forma)', '2', { pos: 1 }], ['b', 'β (escala)', '100', { pos: 1 }]], mk: x => T.gammaD(x.a, x.b), ex: (x, D) => `Gamma(α = ${f(x.a)}; β = ${f(x.b)}): 𝔼 = αβ = ${f(x.a)} × ${f(x.b)} = ${f(D.mean)}, σ² = αβ² = ${f(x.a)} × ${f(x.b)}² = ${f(D.var)} (σ = ${f(D.sd)}).` },
+        sum: { lab: 'suma de k exponenciales de media β', f: [['k', 'k (nº de exponenciales)', '3', { pos: 1 }], ['b', 'β (media de cada una)', '70', { pos: 1 }]], mk: x => T.gammaD(x.k, x.b), ex: (x, D) => `La suma de ${f(x.k)} exponenciales independientes de media ${f(x.b)} es una Gamma (Erlang) con α = ${f(x.k)} y β = ${f(x.b)} (la suma de exponenciales independientes de igual media es Gamma): 𝔼 = αβ = ${f(x.k)} × ${f(x.b)} = ${f(D.mean)}, σ² = αβ² = ${f(x.k)} × ${f(x.b)}² = ${f(D.var)} (σ = ${f(D.sd)}).` },
+        mom: { lab: 'su media y su desviación', f: [['E', '𝔼(y)', '200', { pos: 1 }], ['sd', 'σ(y)', '100', { pos: 1 }]], mk: x => T.gammaD((x.E / x.sd) ** 2, x.sd * x.sd / x.E), ex: (x, D) => `Gamma de media ${f(x.E)} y desviación ${f(x.sd)}. De 𝔼 = αβ y σ² = αβ²: β = σ²/𝔼 = ${f(x.sd)}²/${f(x.E)} = ${f(D.be)} y α = 𝔼/β = (𝔼/σ)² = ${f(D.al)}.` },
         erl: { lab: 'Erlang por media y desviación (α redondeado, como la macro)', f: [['E', '𝔼(y)', '200', { pos: 1 }], ['sd', 'σ(y)', '100', { pos: 1 }]], mk: x => T.gammaD(Math.max(1, Math.round((x.E / x.sd) ** 2)), x.sd * x.sd / x.E), ex: (x, D) => `Erlang: β = σ²/𝔼 = ${f(D.be)} y α = 𝔼²/σ² = ${f((x.E / x.sd) ** 2)} redondeado a ${f(D.al)} (así lo hacen las macros del profesor); 𝔼 = αβ = ${f(D.mean)}, σ = β√α = ${f(D.sd)}.` }
       }
     },
@@ -85,7 +85,7 @@ const P = (function () {
         });
         const D = T.mixtureDist(comps, rows.map(r => r.p));
         const Vm = rows.reduce((a, r, i) => a + r.p * comps[i].mean ** 2, 0) - D.mean ** 2, Ev = rows.reduce((a, r, i) => a + r.p * comps[i].var, 0);
-        return { D, ex: `${nP.note ? nP.note.trim() + ' ' : ''}La severidad es una mixtura: ${rows.map((r, i) => `${r.nom || 'tipo ' + (i + 1)} con probabilidad ${f(r.p)} (${MIXF[r.fam || 'lognormal'].toLowerCase()} de media ${f(r.E)} y desviación ${f(r.fam === 'exponencial' ? r.E : r.sd)})`).join('; ')}. Por (27): 𝔼(S) = Σ pᵢ𝔼ᵢ = ${f(D.mean)}; σ²(S) = varianza de medias + media de varianzas = ${f(Vm)} + ${f(Ev)} = ${f(D.var)} (σ(S) = ${f(D.sd)}).` };
+        return { D, ex: `${nP.note ? nP.note.trim() + ' ' : ''}La severidad es una mixtura: ${rows.map((r, i) => `${r.nom || 'tipo ' + (i + 1)} con probabilidad ${f(r.p)} (${MIXF[r.fam || 'lognormal'].toLowerCase()} de media ${f(r.E)} y desviación ${f(r.fam === 'exponencial' ? r.E : r.sd)})`).join('; ')}. Por la ley de la esperanza total, 𝔼(S) = Σ pᵢ𝔼ᵢ = ${rows.map((r, i) => `${f(r.p)} × ${f(comps[i].mean)}`).join(' + ')} = ${f(D.mean)}; y σ²(S) = varianza de las medias + media de las varianzas = (Σ pᵢ𝔼ᵢ² − 𝔼(S)²) + Σ pᵢσᵢ² = ${f(Vm)} + ${f(Ev)} = ${f(D.var)} (σ(S) = ${f(D.sd)}).` };
       }
     },
     constante: {
@@ -103,22 +103,23 @@ const P = (function () {
         if (xs.length !== ps.length) throw new Error(`Hay ${xs.length} valores y ${ps.length} probabilidades.`);
         const nP = normP(ps, 'la distribución discreta');
         const D = T.discreteTable(xs, nP.ps);
-        return { D, ex: `Distribución discreta con ${xs.length} valores: 𝔼 = Σ x·p = ${f(D.mean)}, σ² = ${f(D.var)}.${nP.note}` };
+        const E2 = xs.reduce((a, x, i) => a + x * x * nP.ps[i], 0);
+        return { D, ex: `Toma los valores ${xs.map((x, i) => `${f(x)} (prob. ${f(nP.ps[i])})`).join(', ')}: 𝔼 = Σ x·p = ${xs.map((x, i) => `${f(x)} × ${f(nP.ps[i])}`).join(' + ')} = ${f(D.mean)}, 𝔼(·²) = ${f(E2)} y σ² = 𝔼(·²) − 𝔼² = ${f(D.var)}.${nP.note}` };
       }
     }
   };
 
   /* ───────── Frecuencias (tema 2) ───────── */
   const FR = {
-    poisson: { lab: 'Poisson (λ)', modes: { p: { lab: 'λ', f: [['lam', 'λ = 𝔼(N)', '1', { pos: 1 }]], mk: x => T.poisson(x.lam), ex: x => `N ∼ Poisson(λ = ${f(x.lam)}): 𝔼(N) = σ²(N) = λ = ${f(x.lam)}.` } } },
+    poisson: { lab: 'Poisson (λ)', modes: { p: { lab: 'λ', f: [['lam', 'λ = 𝔼(N)', '1', { pos: 1 }]], mk: x => T.poisson(x.lam), ex: x => `N ∼ Poisson(λ = ${f(x.lam)}), con IP(N = n) = e<sup>−λ</sup>λ<sup>n</sup>/n!: 𝔼(N) = σ²(N) = λ = ${f(x.lam)}.` } } },
     binneg: {
       lab: 'Binomial negativa (α; θ)', modes: {
-        p: { lab: 'α y θ', f: [['a', 'α', '1', { pos: 1 }], ['th', 'θ', '0,4', { prob: 1 }]], mk: x => T.negbin(x.a, x.th), ex: (x, D) => `N ∼ BN(α = ${f(x.a)}; θ = ${f(x.th)}). Por (24): 𝔼(N) = α(1−θ)/θ = ${f(D.mean)}, σ²(N) = α(1−θ)/θ² = ${f(D.var)}.` },
-        pg: { lab: 'mixtura Poisson–Gamma (α y β de λ)', f: [['a', 'α de la gamma', '1', { pos: 1 }], ['b', 'β de la gamma', '2', { pos: 1 }]], mk: x => T.negbin(x.a, 1 / (1 + x.b)), ex: (x, D) => `λ ∼ Gamma(α = ${f(x.a)}; β = ${f(x.b)}) y N|λ ∼ Poisson(λ) ⇒ N ∼ BN(α = ${f(x.a)}; θ = 1/(1+β) = ${f(D.th)}) (ec. 29). 𝔼(N) = ${f(D.mean)}, σ²(N) = ${f(D.var)}.` },
-        mv: { lab: '𝔼(N) y σ²(N)', f: [['E', '𝔼(N)', '1,5', { pos: 1 }], ['V', 'σ²(N)', '3,75', { pos: 1 }]], mk: x => { if (!(x.V > x.E)) throw new Error('La binomial negativa exige σ²(N) > 𝔼(N).'); const th = x.E / x.V; return T.negbin(x.E * th / (1 - th), th); }, ex: (x, D) => `De (24): θ = 𝔼(N)/σ²(N) = ${f(D.th)}, α = 𝔼(N)·θ/(1−θ) = ${f(D.al)}.` }
+        p: { lab: 'α y θ', f: [['a', 'α', '1', { pos: 1 }], ['th', 'θ', '0,4', { prob: 1 }]], mk: x => T.negbin(x.a, x.th), ex: (x, D) => `N ∼ BN(α = ${f(x.a)}; θ = ${f(x.th)}), con IP(N = n) = Γ(n + α)/(Γ(α)n!)·θ<sup>α</sup>(1 − θ)<sup>n</sup>: 𝔼(N) = α(1 − θ)/θ = ${f(x.a)} × ${f(1 - x.th)}/${f(x.th)} = ${f(D.mean)} y σ²(N) = α(1 − θ)/θ² = ${f(x.a)} × ${f(1 - x.th)}/${f(x.th)}² = ${f(D.var)}.` },
+        pg: { lab: 'mixtura Poisson–Gamma (α y β de λ)', f: [['a', 'α de la gamma', '1', { pos: 1 }], ['b', 'β de la gamma', '2', { pos: 1 }]], mk: x => T.negbin(x.a, 1 / (1 + x.b)), ex: (x, D) => `Como λ ∼ Gamma(α = ${f(x.a)}; β = ${f(x.b)}) y N|λ ∼ Poisson(λ), la mixtura Poisson–Gamma es una binomial negativa: N ∼ BN(α = ${f(x.a)}; θ = 1/(1 + β) = 1/(1 + ${f(x.b)}) = ${f(D.th)}). Por tanto 𝔼(N) = 𝔼(λ) = αβ = ${f(x.a)} × ${f(x.b)} = ${f(D.mean)} y σ²(N) = 𝔼(λ) + σ²(λ) = αβ + αβ² = ${f(x.a * x.b)} + ${f(x.a * x.b * x.b)} = ${f(D.var)}.` },
+        mv: { lab: '𝔼(N) y σ²(N)', f: [['E', '𝔼(N)', '1,5', { pos: 1 }], ['V', 'σ²(N)', '3,75', { pos: 1 }]], mk: x => { if (!(x.V > x.E)) throw new Error('La binomial negativa exige σ²(N) > 𝔼(N).'); const th = x.E / x.V; return T.negbin(x.E * th / (1 - th), th); }, ex: (x, D) => `N es binomial negativa de media ${f(x.E)} y varianza ${f(x.V)}. De 𝔼(N) = α(1 − θ)/θ y σ²(N) = α(1 − θ)/θ²: θ = 𝔼(N)/σ²(N) = ${f(x.E)}/${f(x.V)} = ${f(D.th)} y α = 𝔼(N)·θ/(1 − θ) = ${f(x.E)} × ${f(D.th)}/${f(1 - D.th)} = ${f(D.al)}.` }
       }
     },
-    geometrica: { lab: 'Geométrica (θ)', modes: { p: { lab: 'θ', f: [['th', 'θ', '0,5', { prob: 1 }]], mk: x => T.negbin(1, x.th), ex: (x, D) => `Geométrica(θ) = BN(α = 1; θ = ${f(x.th)}) (§2.3.2): 𝔼(N) = (1−θ)/θ = ${f(D.mean)}, σ²(N) = ${f(D.var)}.` } } },
+    geometrica: { lab: 'Geométrica (θ)', modes: { p: { lab: 'θ', f: [['th', 'θ', '0,5', { prob: 1 }]], mk: x => T.negbin(1, x.th), ex: (x, D) => `N geométrica = BN(α = 1; θ = ${f(x.th)}): 𝔼(N) = (1 − θ)/θ = ${f(1 - x.th)}/${f(x.th)} = ${f(D.mean)}, σ²(N) = (1 − θ)/θ² = ${f(D.var)}.` } } },
     tabla: {
       lab: 'Tabla de valores (N = 0, 1, 2…)',
       fields: p => [
@@ -129,7 +130,8 @@ const P = (function () {
         if (xs.length !== ps.length) throw new Error(`Hay ${xs.length} valores de N y ${ps.length} probabilidades.`);
         const nP = normP(ps, 'N');
         const D = T.freqTable(xs, nP.ps);
-        return { D, ex: `N toma los valores ${xs.map((x, i) => `${f(x)} (prob. ${f(ps[i])})`).join(', ')}: 𝔼(N) = Σ n·IP(N = n) = ${f(D.mean)}, σ²(N) = ${f(D.var)}.${nP.note}`, xs, ps: nP.ps };
+        const E2 = xs.reduce((a, x, i) => a + x * x * nP.ps[i], 0);
+        return { D, ex: `N toma los valores ${xs.map((x, i) => `${f(x)} (prob. ${f(ps[i])})`).join(', ')}. Por tanto 𝔼(N) = Σ n·IP(N = n) = ${xs.map((x, i) => `${f(x)} × ${f(nP.ps[i])}`).join(' + ')} = ${f(D.mean)}, 𝔼(N²) = ${xs.map((x, i) => `${f(x)}² × ${f(nP.ps[i])}`).join(' + ')} = ${f(E2)} y σ²(N) = 𝔼(N²) − 𝔼(N)² = ${f(E2)} − ${f(D.mean)}² = ${f(D.var)}.${nP.note}`, xs, ps: nP.ps };
       }
     },
     binomial: { lab: 'Binomial (n; p)', modes: { p: { lab: 'n y p', f: [['n', 'n', '10', { pos: 1 }], ['p', 'p', '0,1', { prob: 1 }]], mk: x => { if (Math.round(x.n) !== x.n) throw new Error('n debe ser entero.'); return T.binomial(x.n, x.p); }, ex: (x, D) => `N ∼ Bin(n = ${f(x.n)}; p = ${f(x.p)}). Por (23): 𝔼(N) = np = ${f(D.mean)}, σ²(N) = np(1−p) = ${f(D.var)}.` } } }
@@ -211,19 +213,19 @@ const P = (function () {
 
   /* Explicación del riesgo de la N(0,1) (ec. 44–48) */
   function std01Explain(sp) {
-    const r = T.rhoStd(sp);
+    const r = T.rhoStd(sp), L = sp.mu !== undefined ? T.fmtPctLevel(1 - sp.mu) : '';
     switch (sp.type) {
-      case 'VaR': return `VaR<sub>1−μ</sub>(−ỹ) = Φ<sup>−1</sup>(1 − μ) = Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${vv(r)} (ec. 45)`;
-      case 'CVaR': return `CVaR<sub>1−μ</sub>(−ỹ) = φ(Φ<sup>−1</sup>(μ))/μ = φ(${f(T.PhiInv(sp.mu))})/${f(sp.mu)} = ${vv(r)} (ec. 45)`;
-      case 'Wang': return `W<sub>a</sub>(−ỹ) = 𝔼(ỹ + a) = a = ${vv(r)} (la distorsión de Wang desplaza la normal a unidades)`;
-      case 'SW': return `SW<sub>a</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ) g′<sub>a</sub>(t) dt, con g′<sub>a</sub>(t) = exp(−aΦ<sup>−1</sup>(t) − a²/2) (ec. 36). Con t = Φ(u): ∫ (φ(u)/Φ(u))·φ(u + a) du = ${vv(r)} (integración numérica)`;
-      case 'SDPT': return `SDPT<sub>a</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} (integración numérica)`;
-      case 'DPT': return `DPT<sub>a</sub>(−ỹ) = ∫₀¹ VaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} (ec. 35, integración numérica)`;
-      case 'SPow': return `ρ(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a t<sup>a−1</sup> dt = ${vv(r)} (integración numérica)`;
-      case 'Expectil': return `𝔈<sub>μ</sub>(−ỹ) = z, donde z resuelve z = ((1 − 2μ)/μ)·𝔼((ỹ − z)<sup>+</sup>) (ec. 43), con 𝔼((ỹ − z)<sup>+</sup>) = φ(z) − z(1 − Φ(z)) ⇒ z = ${vv(r)}`;
-      case 'Entropica': return `ℰ<sub>μ</sub>(−ỹ) = (1/μ)·log 𝔼(e<sup>μỹ</sup>) = μ/2 = ${vv(r)}`;
-      case 'SigmaE': return `ρ<sub>σ</sub>(−ỹ) = σ + 𝔼 = 1`;
-      case 'WCVaR': return `WCVaR(−ỹ) = Σ kᵢ·φ(Φ<sup>−1</sup>(μᵢ))/μᵢ = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(T.rhoStd({ type: 'CVaR', mu: m }))}`).join(' + ')} = ${vv(r)} (ec. 34)`;
+      case 'VaR': return `VaR<sub>${L}</sub>(−ỹ) es el percentil ${L} de la N(0,1): Φ<sup>−1</sup>(1 − μ) = Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${vv(r)}`;
+      case 'CVaR': { const z = T.PhiInv(sp.mu); return `CVaR<sub>${L}</sub>(−ỹ) es la media de la N(0,1) en el ${T.fmtPctLevel(sp.mu)} de peores casos: CVaR<sub>1−μ</sub>(−ỹ) = φ(Φ<sup>−1</sup>(μ))/μ = φ(${f(z)})/${f(sp.mu)} = ${f(T.phi(z))}/${f(sp.mu)} = ${vv(r)}`; }
+      case 'Wang': return `W<sub>${f(sp.a)}</sub>(−ỹ): la distorsión de Wang g(t) = Φ(Φ<sup>−1</sup>(t) + a) convierte la N(0,1) en una N(a; 1), así que W<sub>a</sub>(−ỹ) = a = ${vv(r)}`;
+      case 'SW': return `SW<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·g′<sub>a</sub>(t) dt, con pesos g′<sub>a</sub>(t) = exp(−aΦ<sup>−1</sup>(t) − a²/2), que dan más importancia a los peores casos. Integrando numéricamente con a = ${f(sp.a)}: SW<sub>${f(sp.a)}</sub>(−ỹ) = ${vv(r)}`;
+      case 'SDPT': return `SDPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt. Integrando numéricamente con a = ${f(sp.a)}: SDPT<sub>${f(sp.a)}</sub>(−ỹ) = ${vv(r)}`;
+      case 'DPT': return `DPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ VaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt. Integrando numéricamente con a = ${f(sp.a)}: DPT<sub>${f(sp.a)}</sub>(−ỹ) = ${vv(r)}`;
+      case 'SPow': return `ρ(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a t<sup>a−1</sup> dt${Math.abs(sp.a - 2) < 1e-12 ? ' = 2∫₀¹ μ·CVaR<sub>1−μ</sub>(−ỹ) dμ' : ` con a = ${f(sp.a)}`}. Integrando numéricamente: ρ(−ỹ) = ${vv(r)}${Math.abs(sp.a - 2) < 1e-12 ? ' (= 1/√π)' : ''}`;
+      case 'Expectil': { const z = r, sl = T.phi(z) - z * (1 - T.Phi(z)), c = (1 - 2 * sp.mu) / sp.mu; return `𝔈<sub>${f(sp.mu)}</sub>(−ỹ) es el valor z que cumple z = ((1 − 2μ)/μ)·𝔼((ỹ − z)<sup>+</sup>), donde para la N(0,1) 𝔼((ỹ − z)<sup>+</sup>) = φ(z) − z(1 − Φ(z)). Con μ = ${f(sp.mu)} la ecuación es z = ${f(c)}·(φ(z) − z(1 − Φ(z))), y resolviéndola numéricamente z = ${vv(z)} (comprobación: ${f(c)} × (φ(${f(z, 6)}) − ${f(z, 6)} × ${f(1 - T.Phi(z), 6)}) = ${f(c)} × ${f(sl)} = ${f(c * sl)})`; }
+      case 'Entropica': return `ℰ<sub>μ</sub>(−ỹ) = (1/μ)·log 𝔼(e<sup>μỹ</sup>) = (1/μ)(μ²/2) = μ/2 = ${vv(r)}`;
+      case 'SigmaE': return `ρ<sub>σ</sub>(−ỹ) = 𝔼(ỹ) + σ(ỹ) = 0 + 1 = 1`;
+      case 'WCVaR': return `WCVaR(−ỹ) = Σ kᵢ·CVaR<sub>1−μᵢ</sub>(−ỹ) = Σ kᵢ·φ(Φ<sup>−1</sup>(μᵢ))/μᵢ = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(T.rhoStd({ type: 'CVaR', mu: m }))}`).join(' + ')} = ${vv(r)}`;
     }
     return '';
   }
@@ -280,7 +282,7 @@ const P = (function () {
       const D = T.normal(m, s);
       const ex = `Por la teoría del riesgo individual (ec. 61) y el Teorema Central del Límite, la siniestralidad de la cartera es normal:` +
         UI.eq(`𝔼(y) = Σ n<sub>i</sub>·𝔼(y<sub>i</sub>) = ${rows.map(r => `${f(r.n)}·${f(r.E)}`).join(' + ')} = ${vv(m)}<br>σ²(y) = Σ n<sub>i</sub>·σ²(y<sub>i</sub>) = ${rows.map(r => `${f(r.n)}·${f(r.s)}²`).join(' + ')} = ${f(v2)} ⇒ σ(y) = ${vv(s)}`) +
-        `Por tanto y ∼ N(${f(m)}; ${f(s)}).`;
+        `Por tanto y ∼ N(${f(m)}; ${f(s)}). `;
       return { D, ex, normal: true, m, s, kind: 'normal' };
     }
     if (k === 'cont') {
@@ -311,9 +313,9 @@ const P = (function () {
   }
   function layerFormula(src, sp, U, val) {
     if (src.normal && sp.type === 'CVaR') {
-      const va = src.D.VaR(sp.mu);
-      if (va >= U) return `CVaR<sub>${T.fmtPctLevel(1 - sp.mu)}</sub>(−(y − ${f(U)})<sup>+</sup>) = (s/μ)·φ(Φ<sup>−1</sup>(μ)) + m − U = ${vv(val)} (pues VaR = ${f(va)} ≥ U)`;
-      return `CVaR<sub>${T.fmtPctLevel(1 - sp.mu)}</sub>(−(y − ${f(U)})<sup>+</sup>) = 𝔼((y − U)<sup>+</sup>)/μ = ${vv(val)} (pues VaR = ${f(va)} < U)`;
+      const va = src.D.VaR(sp.mu), lv = T.fmtPctLevel(1 - sp.mu), cv = T.risk(src.D, sp);
+      if (va >= U) return `Como VaR<sub>${lv}</sub>(−y) = ${f(va)} ≥ ${f(U)}, en el ${T.fmtPctLevel(sp.mu)} de peores casos (y − ${f(U)})<sup>+</sup> = y − ${f(U)}, luego CVaR<sub>${lv}</sub>(−(y − ${f(U)})<sup>+</sup>) = CVaR<sub>${lv}</sub>(−y) − ${f(U)} = ${f(cv)} − ${f(U)} = ${vv(val)}`;
+      return `Como VaR<sub>${lv}</sub>(−y) = ${f(va)} < ${f(U)}, CVaR<sub>${lv}</sub>(−(y − ${f(U)})<sup>+</sup>) = 𝔼((y − ${f(U)})<sup>+</sup>)/μ = ${f(src.D.SL(U))}/${f(sp.mu)} = ${vv(val)}`;
     }
     return `${rn(sp, '−(y − ' + f(U) + ')<sup>+</sup>')} = ${vv(val)}`;
   }
@@ -328,7 +330,10 @@ const P = (function () {
       eq(`z = h/(h + h̃) = ${f(o.h)}/(${f(o.h)} + ${f(ht)}) = ${vv(z)}; &nbsp; media muestral = ${vv(o.xb)}`) +
       eq(`𝔼 a posteriori = ${f(z)} × ${f(o.xb)} + ${f(1 - z)} × ${f(o.E)} = ${vv(Eb)} ⇒ ${red >= 0 ? 'reducción' : 'recargo'} = |${f(o.E)} − ${f(Eb)}|/${f(o.E)} = ${vv(Math.abs(red))}`));
     R.uses('buhl', 'redpp');
-    R.ans('Credibilidad de Bühlmann.', `Con las notaciones del curso, 𝔼(σ²(${Y}|Λ)) = ${f(o.Ev)} y σ²(𝔼(${Y}|Λ)) = ${f(o.Ve)}, luego h̃ = ${f(o.Ev)}/${f(o.Ve)} = ${vv(ht)} (inverso del índice de mixtura). Con h = ${f(o.h)} dato${o.h === 1 ? '' : 's'} de media ${f(o.xb)}, el peso de la información muestral es z = h/(h + h̃) = ${vv(z)} (el de la información a priori, 1 − z = ${f(1 - z)}), y ${o.quien ? 'para ' + o.quien + ' ' : ''}𝔼 a posteriori = ${f(z)} × ${f(o.xb)} + ${f(1 - z)} × ${f(o.E)} = ${vv(Eb)}. Bajo el PPVE el porcentaje de ${red >= 0 ? 'reducción' : 'recargo'} es (${f(o.E)} − ${f(Eb)})/${f(o.E)} ≈ ${T.fmtPct(Math.abs(red))}.`);
+    R.ans('Credibilidad de Bühlmann.', `La credibilidad de Bühlmann aproxima la esperanza a posteriori por una media ponderada de la media muestral y la esperanza a priori, 𝔼 a posteriori ≈ z·x̄ + (1 − z)𝔼, con z = h/(h + h̃) y h̃ = 𝔼(σ²(${Y}|Λ))/σ²(𝔼(${Y}|Λ)) (el inverso del índice de mixtura). Aquí` +
+      eq(`h̃ = ${f(o.Ev)}/${f(o.Ve)} = ${vv(ht)}`) + `${o.quien ? 'Para ' + o.quien + ', con' : 'Con'} h = ${f(o.h)} dato${o.h === 1 ? '' : 's'} de media x̄ = ${f(o.xb)}:` +
+      eq(`z = h/(h + h̃) = ${f(o.h)}/(${f(o.h)} + ${f(ht)}) = ${vv(z)}<br>𝔼 a posteriori = ${f(z)} × ${f(o.xb)} + ${f(1 - z)} × ${f(o.E)} = ${vv(Eb)}`) +
+      `La información muestral pesa un ${T.fmtPct(z)} y la a priori un ${T.fmtPct(1 - z)}. Bajo el PPVE el porcentaje de ${red >= 0 ? 'reducción' : 'recargo'} es (${f(o.E)} − ${f(Eb)})/${f(o.E)} = ${vv(Math.abs(red))} ≈ ${T.fmtPct(Math.abs(red))}.`);
     if (o.target !== null && o.target !== undefined) {
       const X = o.target >= 1 ? o.target / 100 : o.target, hx = ht * X / (1 - X), hn = Math.ceil(hx - 1e-9);
       R.tile(`Años sin siniestros para un descuento del ${T.fmtPct(X)}`, String(hn)); R.key('hTarget', hx).key('hYears', hn);

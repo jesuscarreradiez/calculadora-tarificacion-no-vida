@@ -127,3 +127,9 @@ engine.js (numérica, distribuciones, medidas, FFT/Panjer, MC) · ui.js (formula
 - Test: `NODE_PATH=$(npm root -g) node test/t11.js`.
 - Revisión completa del material de regresión (N1, N2, N3, J, K1, K2, Cuant, Reg, Book1, Ind, EjercicioRegresiones .tex/.pdf): todo reproducido. Ejemplo_1/Ejemplo_2.xlsm son simulaciones de frecuencia × severidad (ejemplos `mc-ej1` en t3-agregado y `mc-ej2` en t3-momentos).
 - Recargos: nuevos campos «k₂ fijado» y «k₂ = fracción de su máximo» (ejemplo `clase-reg-f`). IP(y = 0) ahora exacto = P_N(IP(S = 0)) (antes la celda 0 de la rejilla daba 0,50005).
+
+## Respuestas de examen (dic. 2026)
+- Se quita la «Comparación con la solución del examen» y las notas de erratas del resultado (la calculadora es para exámenes futuros). Los `expect` de los ejemplos siguen en el código y los comprueba `test/e2e.js` leyendo `window.__TNV_LAST.keys`.
+- Criterio de todas las respuestas: explicar desde el principio, fórmula general → sustitución con los datos → resultado → intuición. Nada aparece «dado» si se calcula (p. ej. media y desviación de la cartera, 𝔼(y_c), ρ de cada capa, verosimilitudes de Bayes, momentos de Λ…).
+- `P.std01Explain` explica el riesgo de la N(0,1) con números; `P.layerFormula` explica el CVaR de una capa; los `ex` de las familias (pickers) muestran la sustitución.
+- Medidas no comónotonas aditivas (expectil) con reaseguro: ρ(−y_c) se calcula sobre la distribución de y_c y se explica la ecuación del expectil; no se usa ρ(−y_r) = ρ(−y) − ρ(−y_c).
