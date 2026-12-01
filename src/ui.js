@@ -495,7 +495,7 @@ const UI = (function () {
     t.groups.forEach((g, gi) => {
       const grid = h('div', { class: 'fg' }, g.fields.map(f => renderField(t, f, vals, onChange)));
       let box;
-      if (g.optional) { box = h('details', { class: 'opt', 'data-g': gi }, h('summary', null, g.title), grid); if (g.open || (g.openIf && g.openIf(vals))) box.open = true; }
+      if (g.optional) { const tt = g.title.replace(/\s*\(opcional\)\s*$/i, ''); box = h('details', { class: 'opt', 'data-g': gi }, h('summary', { html: /^Apartado/.test(tt) ? tt : 'Apartado · ' + tt }), grid); if (g.open || (g.openIf && g.openIf(vals))) box.open = true; }
       else box = h('fieldset', { 'data-g': gi }, g.title ? h('legend', null, g.title) : null, grid);
       root.append(box);
     });

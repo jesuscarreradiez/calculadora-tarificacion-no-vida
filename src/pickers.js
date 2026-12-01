@@ -345,14 +345,14 @@ const P = (function () {
       eq(`z = h/(h + h̃) = ${f(o.h)}/(${f(o.h)} + ${f(ht)}) = ${vv(z)}; &nbsp; media muestral = ${vv(o.xb)}`) +
       eq(`𝔼 a posteriori = ${f(z)} × ${f(o.xb)} + ${f(1 - z)} × ${f(o.E)} = ${vv(Eb)} ⇒ ${red >= 0 ? 'reducción' : 'recargo'} = |${f(o.E)} − ${f(Eb)}|/${f(o.E)} = ${vv(Math.abs(red))}`));
     R.uses('buhl', 'redpp');
-    R.ans('Credibilidad de Bühlmann.', `La credibilidad de Bühlmann aproxima la esperanza a posteriori por una media ponderada de la media muestral y la esperanza a priori, 𝔼 a posteriori ≈ z·x̄ + (1 − z)𝔼, con z = h/(h + h̃) y h̃ = 𝔼(σ²(${Y}|Λ))/σ²(𝔼(${Y}|Λ)) (el inverso del índice de mixtura). Aquí` +
+    (o.noSec ? R : R.sec('Credibilidad de Bühlmann')).ans('Credibilidad de Bühlmann.', `La credibilidad de Bühlmann aproxima la esperanza a posteriori por una media ponderada de la media muestral y la esperanza a priori, 𝔼 a posteriori ≈ z·x̄ + (1 − z)𝔼, con z = h/(h + h̃) y h̃ = 𝔼(σ²(${Y}|Λ))/σ²(𝔼(${Y}|Λ)) (el inverso del índice de mixtura). Aquí` +
       eq(`h̃ = ${f(o.Ev)}/${f(o.Ve)} = ${vv(ht)}`) + `${o.quien ? 'Para ' + o.quien + ', con' : 'Con'} h = ${f(o.h)} dato${o.h === 1 ? '' : 's'} de media x̄ = ${f(o.xb)}:` +
       eq(`z = h/(h + h̃) = ${f(o.h)}/(${f(o.h)} + ${f(ht)}) = ${vv(z)}<br>𝔼 a posteriori = ${f(z)} × ${f(o.xb)} + ${f(1 - z)} × ${f(o.E)} = ${vv(Eb)}`) +
       `La información muestral pesa un ${T.fmtPct(z)} y la a priori un ${T.fmtPct(1 - z)}. Bajo el PPVE el porcentaje de ${red >= 0 ? 'reducción' : 'recargo'} es (${f(o.E)} − ${f(Eb)})/${f(o.E)} = ${vv(Math.abs(red))} ≈ ${T.fmtPct(Math.abs(red))}.`);
     if (o.target !== null && o.target !== undefined) {
       const X = o.target >= 1 ? o.target / 100 : o.target, hx = ht * X / (1 - X), hn = Math.ceil(hx - 1e-9);
       R.tile(`Años sin siniestros para un descuento del ${T.fmtPct(X)}`, String(hn)); R.key('hTarget', hx).key('hYears', hn);
-      R.ans(`Años sin siniestros para un descuento del ${T.fmtPct(X)}.`, `Sin siniestros la media muestral es 0, y 𝔼 a posteriori = (1 − z)𝔼 = 𝔼/(Ih + 1). La reducción es z = hI/(hI + 1) ≥ ${f(X)} ⇔ h ≥ (1/I)(1/(1 − ${f(X)}) − 1) = ${f(ht)} × ${f(X / (1 - X))} = ${vv(hx)}. Habrán de transcurrir ${hn} años${Math.abs(hx - Math.round(hx)) > 1e-9 ? ` (con ${hn - 1} la reducción sería ligeramente menor)` : ''}.`);
+      R.sec('Años sin siniestros para un descuento').ans(`Años sin siniestros para un descuento del ${T.fmtPct(X)}.`, `Sin siniestros la media muestral es 0, y 𝔼 a posteriori = (1 − z)𝔼 = 𝔼/(Ih + 1). La reducción es z = hI/(hI + 1) ≥ ${f(X)} ⇔ h ≥ (1/I)(1/(1 − ${f(X)}) − 1) = ${f(ht)} × ${f(X / (1 - X))} = ${vv(hx)}. Habrán de transcurrir ${hn} años${Math.abs(hx - Math.round(hx)) > 1e-9 ? ` (con ${hn - 1} la reducción sería ligeramente menor)` : ''}.`);
     }
     return { ht, z, Eb, red };
   }

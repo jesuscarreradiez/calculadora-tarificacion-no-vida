@@ -42,7 +42,7 @@
     R.table('Prima a priori y a posteriori', ['', 'A priori', 'A posteriori'], [['Frecuencia', txtPri, txtPost], ['𝔼(N)', fPri.mean, fPost.mean], ['𝔼(y) = 𝔼(N)𝔼(S)', a.E, b.E], [RN, a.rho, b.rho], [`Π(y) = ${f(A)}𝔼(y) + ${f(B)}${RN}`, a.Pi, b.Pi],
       ...(mc ? [['Monte Carlo: ' + RN, a.m.rho, b.m.rho], ['Monte Carlo: Π(y)', a.m.Pi, b.m.Pi]] : [])], { top: true });
     R.uses('comp26', 'prima66');
-    R.ans('Prima con severidad.', `Severidad: ${Sb.ex}<br>El coste anual y = S₁ + … + S<sub>N</sub> se calcula con la frecuencia a priori, ${txtPri}, y con la frecuencia a posteriori, ${txtPost}. En ambos casos 𝔼(y) = 𝔼(N)𝔼(S):` +
+    R.sec('Prima con severidad (a priori y a posteriori)').ans('Prima con severidad.', `Severidad: ${Sb.ex}<br>El coste anual y = S₁ + … + S<sub>N</sub> se calcula con la frecuencia a priori, ${txtPri}, y con la frecuencia a posteriori, ${txtPost}. En ambos casos 𝔼(y) = 𝔼(N)𝔼(S):` +
       eq(`A priori: 𝔼(y) = ${f(fPri.mean)} × ${f(Sb.D.mean)} = ${vv(a.E)}; &nbsp; a posteriori: 𝔼(y) = ${f(fPost.mean)} × ${f(Sb.D.mean)} = ${vv(b.E)}`) +
       `${RN} no tiene fórmula cerrada, así que se obtiene de la distribución numérica de y (Panjer tras discretizar la severidad${mc ? `; por ${f(mc.n)} simulaciones de Monte Carlo sale ${f(a.m.rho)} y ${f(b.m.rho)}` : ', o simulando por Monte Carlo'}): ${RN} = ${vv(a.rho)} a priori y ${vv(b.rho)} a posteriori. Las primas son` +
       eq(`Π a priori = ${f(A)} × ${f(a.E)} + ${f(B)} × ${f(a.rho)} = ${vv(a.Pi)}<br>Π a posteriori = ${f(A)} × ${f(b.E)} + ${f(B)} × ${f(b.rho)} = ${vv(b.Pi)}`) +
@@ -122,19 +122,19 @@
           eq(`𝔼(λ) = αβ = ${vv(E0)} (a priori); &nbsp; α*β* = ${vv(E1)} (a posteriori)`) + eq(`z = hβ/(1 + hβ) = ${vv(z)}: α*β* = ${f(z)} × ${f(xb)} + ${f(1 - z)} × ${f(E0)}`) +
           eq(`${redTxt(red)} = |${f(E0)} − ${f(E1)}|/${f(E0)} = ${vv(Math.abs(red))}`));
         R.uses('gp101', 'redpp');
-        R.ans('Modelo y distribución a priori.', `Cada asegurado tiene su propia frecuencia λ, desconocida: N|λ ∼ Poisson(λ) y, en la cartera, λ ∼ Gamma(α = ${f(al)}; β = ${f(be)}). A priori (para un asegurado del que no se sabe nada) la frecuencia esperada es` + eq(`𝔼(N) = 𝔼(λ) = αβ = ${f(al)} × ${f(be)} = ${vv(E0)}`));
+        R.sec('Bonus-malus con distribuciones conjugadas').ans('Modelo y distribución a priori.', `Cada asegurado tiene su propia frecuencia λ, desconocida: N|λ ∼ Poisson(λ) y, en la cartera, λ ∼ Gamma(α = ${f(al)}; β = ${f(be)}). A priori (para un asegurado del que no se sabe nada) la frecuencia esperada es` + eq(`𝔼(N) = 𝔼(λ) = αβ = ${f(al)} × ${f(be)} = ${vv(E0)}`));
         R.ans('Distribución a posteriori.', `Del asegurado se conocen h = ${f(h)} años de experiencia${obs.length ? ` (${obsTxt})` : ''}, con ΣNⱼ = ${f(sumN)} siniestros y media N̄ = ${f(sumN)}/${f(h)} = ${f(xb)}. Por el teorema de Bayes, la densidad a posteriori de λ es proporcional a la verosimilitud por la densidad a priori:` +
           eq(`π(λ | N₁, …, N<sub>h</sub>) ∝ e<sup>−hλ</sup>λ<sup>ΣNⱼ</sup> · λ<sup>α−1</sup>e<sup>−λ/β</sup> = λ<sup>α + ΣNⱼ − 1</sup>e<sup>−λ(1 + hβ)/β</sup>`) +
           `que es de nuevo una gamma (la gamma es conjugada de la Poisson), con parámetros` + eq(`α* = α + ΣNⱼ = ${f(al)} + ${f(sumN)} = ${vv(als)}; &nbsp; β* = β/(1 + hβ) = ${f(be)}/(1 + ${f(h)} × ${f(be)}) = ${vv(bes)}`) +
           `La frecuencia esperada a posteriori es` + eq(`𝔼(λ | datos) = α*β* = ${f(als)} × ${f(bes)} = ${vv(E1)}`));
         R.ans('Bonus-malus.', `Bajo el principio de prima de la varianza (PPVE), la prima es proporcional a la frecuencia esperada, así que el porcentaje de ${redTxt(red)} es` + eq(`(𝔼 a priori − 𝔼 a posteriori)/𝔼 a priori = (${f(E0)} − ${f(E1)})/${f(E0)} = ${vv(red)}`) + `es decir, un${red >= 0 ? 'a reducción' : ' recargo'} del ${pct(Math.abs(red))}${red >= 0 ? ', porque el asegurado ha tenido menos siniestros que la media (N̄ = ' + f(xb) + ' < ' + f(E0) + ')' : ', porque el asegurado ha tenido más siniestros que la media (N̄ = ' + f(xb) + ' > ' + f(E0) + ')'}.`);
-        R.ans('Peso de la información muestral.', `La media a posteriori es una media ponderada de la información muestral y la a priori: α*β* = z·N̄ + (1 − z)αβ, con` + eq(`z = hβ/(1 + hβ) = ${f(h)} × ${f(be)}/(1 + ${f(h)} × ${f(be)}) = ${vv(z)}; &nbsp; comprobación: ${f(z)} × ${f(xb)} + ${f(1 - z)} × ${f(E0)} = ${f(z * xb + (1 - z) * E0)}`) + `La información muestral pesa un ${pct(z)} y la a priori un ${pct(1 - z)}. z crece con h y con β (a mayor β, mayor índice de mixtura de N y mayor heterogeneidad, luego menos estable es la información a priori). En general, el porcentaje de recargo es z(N̄ − αβ)/(αβ) = hβ(N̄ − αβ)/(αβ(1 + hβ)): hay recargo si N̄ > αβ y reducción si N̄ < αβ.`);
-        R.ans('Con Bühlmann.', `Como N|λ es Poisson, 𝔼(N|λ) = σ²(N|λ) = λ, así que 𝔼(σ²(N|λ)) = 𝔼(λ) = αβ y σ²(𝔼(N|λ)) = σ²(λ) = αβ². Entonces h̃ = αβ/(αβ²) = 1/β = 1/${f(be)} = ${f(1 / be)} y z = h/(h + h̃) = ${f(h)}/(${f(h)} + ${f(1 / be)}) = ${f(z)} y se obtiene exactamente el mismo resultado (${pct(Math.abs(red))}).`);
-        if (h >= 1) R.ans('¿Qué observación da reducción?', `Tras un solo año con N siniestros, la media a posteriori es (α + N)β/(1 + β), menor que αβ si y sólo si N < αβ = ${f(E0)}. ${E0 <= 1 ? `Como αβ ≤ 1, sólo hay reducción si el asegurado no presenta siniestros (N = 0).` : `Hay reducción con N ≤ ${Math.ceil(E0) - 1}.`}`);
+        R.sec('Peso de la información muestral').ans('Peso de la información muestral.', `La media a posteriori es una media ponderada de la información muestral y la a priori: α*β* = z·N̄ + (1 − z)αβ, con` + eq(`z = hβ/(1 + hβ) = ${f(h)} × ${f(be)}/(1 + ${f(h)} × ${f(be)}) = ${vv(z)}; &nbsp; comprobación: ${f(z)} × ${f(xb)} + ${f(1 - z)} × ${f(E0)} = ${f(z * xb + (1 - z) * E0)}`) + `La información muestral pesa un ${pct(z)} y la a priori un ${pct(1 - z)}. z crece con h y con β (a mayor β, mayor índice de mixtura de N y mayor heterogeneidad, luego menos estable es la información a priori). En general, el porcentaje de recargo es z(N̄ − αβ)/(αβ) = hβ(N̄ − αβ)/(αβ(1 + hβ)): hay recargo si N̄ > αβ y reducción si N̄ < αβ.`);
+        R.sec('Comparación con Bühlmann').ans('Con Bühlmann.', `Como N|λ es Poisson, 𝔼(N|λ) = σ²(N|λ) = λ, así que 𝔼(σ²(N|λ)) = 𝔼(λ) = αβ y σ²(𝔼(N|λ)) = σ²(λ) = αβ². Entonces h̃ = αβ/(αβ²) = 1/β = 1/${f(be)} = ${f(1 / be)} y z = h/(h + h̃) = ${f(h)}/(${f(h)} + ${f(1 / be)}) = ${f(z)} y se obtiene exactamente el mismo resultado (${pct(Math.abs(red))}).`);
+        if (h >= 1) R.sec('¿Qué observación da reducción?').ans('¿Qué observación da reducción?', `Tras un solo año con N siniestros, la media a posteriori es (α + N)β/(1 + β), menor que αβ si y sólo si N < αβ = ${f(E0)}. ${E0 <= 1 ? `Como αβ ≤ 1, sólo hay reducción si el asegurado no presenta siniestros (N = 0).` : `Hay reducción con N ≤ ${Math.ceil(E0) - 1}.`}`);
         if (tg !== null) {
           const X = tg >= 1 ? tg / 100 : tg, hx = X / (be * (1 - X)), hn = Math.ceil(hx - 1e-9);
           R.tile(`Años sin siniestros para ${pct(X)}`, String(hn)); R.key('hTarget', hx).key('hYears', hn);
-          R.ans(`Años sin siniestros para un descuento del ${pct(X)}.`, `Tras h años sin siniestros, α*β* = αβ/(1 + hβ), y la reducción es hβ/(1 + hβ) ≥ ${f(X)} ⇔ h ≥ ${f(X)}/(β(1 − ${f(X)})) = ${vv(hx)}. Hacen falta ${hn} años seguidos sin siniestros.`);
+          R.sec('Años sin siniestros para un descuento').ans(`Años sin siniestros para un descuento del ${pct(X)}.`, `Tras h años sin siniestros, α*β* = αβ/(1 + hβ), y la reducción es hβ/(1 + hβ) ≥ ${f(X)} ⇔ h ≥ ${f(X)}/(β(1 − ${f(X)})) = ${vv(hx)}. Hacen falta ${hn} años seguidos sin siniestros.`);
         }
         if (V.b('prOn')) {
           const bn = V.s('fq') !== 'pois';
@@ -166,7 +166,7 @@
         if (!noPri) {
           const ok = B.every(b => Math.abs(b.pri - b.pn) < 1e-6);
           R.uses('beta104');
-          R.ans('Coherencia de la información.', `Para que no haya contradicción, la esperanza de cada beta debe coincidir con la probabilidad que da la distribución de N: ${B.map(b => `IP(N = ${b.n}) = ${f(b.pn)} ${Math.abs(b.pri - b.pn) < 1e-6 ? '=' : '≠'} u/(u + v) = ${f(b.u)}/(${f(b.u)} + ${f(b.v)}) = ${f(b.pri)}`).join('; ')}. ${ok ? 'Se cumple: no hay contradicción.' : '<b>No se cumple</b>: la información es contradictoria (revisa u y v o usa «Calcular u»).'}`);
+          R.sec('Coherencia de la información').ans('Coherencia de la información.', `Para que no haya contradicción, la esperanza de cada beta debe coincidir con la probabilidad que da la distribución de N: ${B.map(b => `IP(N = ${b.n}) = ${f(b.pn)} ${Math.abs(b.pri - b.pn) < 1e-6 ? '=' : '≠'} u/(u + v) = ${f(b.u)}/(${f(b.u)} + ${f(b.v)}) = ${f(b.pri)}`).join('; ')}. ${ok ? 'Se cumple: no hay contradicción.' : '<b>No se cumple</b>: la información es contradictoria (revisa u y v o usa «Calcular u»).'}`);
         } else R.uses('beta104');
         R.ans('Distribución a posteriori.', `${B.map(b => `A priori p = IP(N = ${b.n}) ∼ Beta(u = ${f(b.u)}; v = ${f(b.v)}), de media u/(u + v) = ${f(b.u)}/(${f(b.u)} + ${f(b.v)}) = ${vv(b.pri)}. Cada año el suceso «N = ${b.n}» ocurre con probabilidad p, así que en h = ${hh} años el número de veces w que ocurre es binomial(h; p). En los datos (${obs.map(o => f(o)).join(', ')}) ha ocurrido w = ${b.w} ${b.w === 1 ? 'vez' : 'veces'}. Por el teorema de Bayes, π(p | w) ∝ p<sup>w</sup>(1 − p)<sup>h−w</sup> · p<sup>u−1</sup>(1 − p)<sup>v−1</sup>, que es otra beta (la beta es conjugada de la binomial):` + eq(`p | datos ∼ Beta(u + w; v + h − w) = Beta(${f(b.u)} + ${b.w}; ${f(b.v)} + ${hh} − ${b.w}) = Beta(${f(b.us)}; ${f(b.vs)}), de media ${f(b.us)}/(${f(b.us)} + ${f(b.vs)}) = ${vv(b.post)}`)).join(' ')}${B.some(b => b.n === 0) ? ` (IP(N > 0) = 1 − IP(N = 0) sigue una Beta(v; u) = Beta(${f(B.find(b => b.n === 0).v)}; ${f(B.find(b => b.n === 0).u)}) a priori.)` : ''}`);
         const sPri = noPri ? B[0].pri : B.reduce((a, b) => a + b.pn, 0), sPost = B.reduce((a, b) => a + b.post, 0), alpha = (1 - sPost) / (1 - sPri);
@@ -193,7 +193,7 @@
           const aG = ps / p, bG = (1 - ps) / (1 - p), snk = Array.from({ length: k + 1 }, (_, n) => n * N.pmf(n)).reduce((a, b) => a + b, 0), Eg = aG * snk + bG * (E0 - snk), redg = (E0 - Eg) / E0;
           R.tile(`u de IP(N ≤ ${k})`, u).tile(`v de IP(N ≤ ${k})`, v).tile(`𝔼(N) si sólo distingue N ≤ ${k}`, Eg).tile(`${redg >= 0 ? 'Reducción' : 'Recargo'} (N ≤ ${k})`, Math.abs(redg), { pct: 1 });
           R.key('uG', u).key('vG', v).key('Eg', Eg).key('redG', redg);
-          R.ans(`Beta única para IP(N ≤ ${k}).`, `A priori IP(N ≤ ${k}) = p = ${vv(p)} y a posteriori p* = ${vv(ps)}; el suceso N ≤ ${k} salió ${w} veces en ${hh} pruebas, luego u/(u + v) = p y (u + ${w})/(u + v + ${hh}) = p*. La solución es v = (${w} − ${hh}p*)(1 − p)/(p* − p) = ${vv(v)} y u = pv/(1 − p) = ${vv(u)}.`);
+          R.sec('Beta única para N ≤ k').ans(`Beta única para IP(N ≤ ${k}).`, `A priori IP(N ≤ ${k}) = p = ${vv(p)} y a posteriori p* = ${vv(ps)}; el suceso N ≤ ${k} salió ${w} veces en ${hh} pruebas, luego u/(u + v) = p y (u + ${w})/(u + v + ${hh}) = p*. La solución es v = (${w} − ${hh}p*)(1 − p)/(p* − p) = ${vv(v)} y u = pv/(1 − p) = ${vv(u)}.`);
           R.ans(`Bonus-malus que sólo distingue N ≤ ${k}.`, `Las probabilidades a posteriori son α·pₙ si n ≤ ${k} y β·pₙ si n > ${k}, con α = p*/p = ${vv(aG)} y β = (1 − p*)/(1 − p) = ${vv(bG)}. Así, 𝔼(N) = ${f(aG)} × Σ<sub>n≤${k}</sub> n·pₙ + ${f(bG)} × (𝔼(N) − Σ<sub>n≤${k}</sub> n·pₙ) = ${f(aG)} × ${f(snk)} + ${f(bG)} × ${f(E0 - snk)} = ${vv(Eg)}, y el porcentaje de ${redTxt(redg)} es ${pct(Math.abs(redg))}.`);
         }
         if (!noPri && V.b('prOn')) {
@@ -215,7 +215,7 @@
         else {
           const ht = Ev / Ve, X = tg >= 1 ? tg / 100 : tg, hx = ht * X / (1 - X);
           R.tile('h̃', ht).tile(`Años para ${pct(X)}`, String(Math.ceil(hx - 1e-9))); R.key('ht', ht).key('hTarget', hx); R.uses('buhl');
-          R.ans(`Años sin siniestros para un descuento del ${pct(X)}.`, `Con h̃ = ${f(ht)}, tras h años sin siniestros 𝔼 a posteriori = h̃/(h + h̃)·𝔼; la reducción h/(h + h̃) ≥ ${f(X)} exige h ≥ h̃·${f(X)}/(1 − ${f(X)}) = ${vv(hx)}: ${Math.ceil(hx - 1e-9)} años.`);
+          R.sec('Años sin siniestros para un descuento').ans(`Años sin siniestros para un descuento del ${pct(X)}.`, `Con h̃ = ${f(ht)}, tras h años sin siniestros 𝔼 a posteriori = h̃/(h + h̃)·𝔼; la reducción h/(h + h̃) ≥ ${f(X)} exige h ≥ h̃·${f(X)}/(1 − ${f(X)}) = ${vv(hx)}: ${Math.ceil(hx - 1e-9)} años.`);
         }
         return R;
       }
@@ -228,7 +228,7 @@
       R.key('z', z).key('va', va);
       R.step('Credibilidad clásica (ec. 98–100)', eq(`z = (m/s)·θ√h/Φ<sup>−1</sup>((1 + β)/2) = (${f(m)}/${f(s)}) × ${f(th)} × √${f(h)}/${f(k, 8)} = ${vv(z0)}${z0 > 1 ? ' > 1 ⇒ z = 1 (credibilidad plena)' : ''}`) + eq(`Variación = z(X̄ − m)/m = ${f(z)} × (${f(xb)} − ${f(m)})/${f(m)} = ${vv(va)}`));
       R.uses('clas');
-      R.ans('Credibilidad clásica.', `Con margen de error θ = ${f(th)} y nivel β = ${f(bt)}, el peso de la información muestral es z = (m/s)·θ√h/Φ<sup>−1</sup>((1 + β)/2) = ${vv(z0)}${z0 > 1 ? ', que se trunca a 1 (credibilidad plena)' : ''}. La prima pura del subgrupo es z·X̄ + (1 − z)m = ${vv(z * xb + (1 - z) * m)} y la tarifa varía un z(X̄ − m)/m = ${vv(va)} ≈ ${pct(va)}.`);
+      R.sec('Credibilidad clásica').ans('Credibilidad clásica.', `Con margen de error θ = ${f(th)} y nivel β = ${f(bt)}, el peso de la información muestral es z = (m/s)·θ√h/Φ<sup>−1</sup>((1 + β)/2) = ${vv(z0)}${z0 > 1 ? ', que se trunca a 1 (credibilidad plena)' : ''}. La prima pura del subgrupo es z·X̄ + (1 − z)m = ${vv(z * xb + (1 - z) * m)} y la tarifa varía un z(X̄ − m)/m = ${vv(va)} ≈ ${pct(va)}.`);
       return R;
     },
     examples: [

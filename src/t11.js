@@ -198,7 +198,7 @@
       const EV = [];   // evaluadores por cliente: {h, f(x), k}
       const est = [];   // estimaciones para el cliente (caso peor)
       R.step('Datos', `${rows.length} filas con frecuencias (total ${f(w.reduce((a, b) => a + b, 0))}); factores ${names.join(', ')}; se explica ${ytxt}. Cada fila cuenta tantas veces como su frecuencia (pesos).`);
-      R.ans('Planteamiento.', `Se dispone de ${rows.length} grupos de datos con frecuencias absolutas ${w.map(v => f(v)).join(', ')}, que actúan como pesos (cada fila se repite tantas veces como indica su frecuencia). Se explica ${ytxt}${resp === 'bin' ? ' (proporción de casos en los que ocurre A)' : resp === 'cnt' ? ' (número medio de siniestros por póliza)' : ''} mediante ${names.length === 1 ? 'el factor ' + names[0] : 'los factores ' + names.join(', ')}.${resp === 'y' ? '' : ` Los valores de la variable explicada en cada fila son:` + eq(rows.map((r, i) => resp === 'logy' ? `fila ${i + 1}: log(${f(r.y)}) = ${f(y[i])}` : resp === 'bin' ? `fila ${i + 1}: p = ${f(r.y)}/${f(r.w)} = ${f(y[i])}${y[i] > 0 && y[i] < 1 ? `; &nbsp; logit(p) = log(p/(1 − p)) = ${f(Math.log(y[i] / (1 - y[i])))}${V.s('link') !== 'logit' ? `; &nbsp; Φ<sup>−1</sup>(p) = ${f(T.PhiInv(y[i]))}` : ''}` : ''}` : `fila ${i + 1}: media = ${f(r.y)}/${f(r.w)} = ${f(y[i])}; &nbsp; log(media) = ${f(Math.log(y[i]))}`).join('<br>'))}`);
+      R.sec('Datos').ans('Planteamiento.', `Se dispone de ${rows.length} grupos de datos con frecuencias absolutas ${w.map(v => f(v)).join(', ')}, que actúan como pesos (cada fila se repite tantas veces como indica su frecuencia). Se explica ${ytxt}${resp === 'bin' ? ' (proporción de casos en los que ocurre A)' : resp === 'cnt' ? ' (número medio de siniestros por póliza)' : ''} mediante ${names.length === 1 ? 'el factor ' + names[0] : 'los factores ' + names.join(', ')}.${resp === 'y' ? '' : ` Los valores de la variable explicada en cada fila son:` + eq(rows.map((r, i) => resp === 'logy' ? `fila ${i + 1}: log(${f(r.y)}) = ${f(y[i])}` : resp === 'bin' ? `fila ${i + 1}: p = ${f(r.y)}/${f(r.w)} = ${f(y[i])}${y[i] > 0 && y[i] < 1 ? `; &nbsp; logit(p) = log(p/(1 − p)) = ${f(Math.log(y[i] / (1 - y[i])))}${V.s('link') !== 'logit' ? `; &nbsp; Φ<sup>−1</sup>(p) = ${f(T.PhiInv(y[i]))}` : ''}` : ''}` : `fila ${i + 1}: media = ${f(r.y)}/${f(r.w)} = ${f(y[i])}; &nbsp; log(media) = ${f(Math.log(y[i]))}`).join('<br>'))}`);
 
       // ── Lineal (MCO) ──
       if (V.b('mLin')) {
@@ -221,7 +221,7 @@
             est.push({ m: `MCO${lk ? ' (' + lk + ')' : ''}`, v: v0 });
             txt += ` Para ${x0txt}:` + eq(`${resp === 'y' ? '𝔼(y)' : resp === 'logy' ? '𝔼(log(y))' : zl} ≈ ${sub(L.be, x0s)}`) + `${resp === 'y' ? '' : resp === 'logy' ? `luego 𝔼(y) ≈ e<sup>${f(e0)}</sup> = ${vv(v0)} (aproximación habitual: se toma la exponencial de la media del logaritmo).` : `luego ${ylab} ≈ ${lk === 'logit' ? `1/(1 + e<sup>${f(-e0)}</sup>)` : lk === 'probit' ? `Φ(${f(e0)})` : `e<sup>${f(e0)}</sup>`} = ${vv(v0)}${resp === 'bin' ? ' ≈ ' + pct(v0) : ''}.`}`;
           }
-          R.ans(`Regresión lineal${lk ? ' (' + lk + ')' : ''}.`, txt);
+          R.sec(`Regresión lineal${lk ? ' (' + lk + ')' : ''}`).ans(`Regresión lineal${lk ? ' (' + lk + ')' : ''}.`, txt);
         }
       }
       // ── Desviación típica por regresión de y² ──
@@ -235,7 +235,7 @@
         R.uses('sdreg');
         let txt = `Se repite la regresión lineal con y² como variable explicada (cuadro de y² con las mismas frecuencias):` + eq(fmtEq('𝔼(y²)', L2.be, names)) + `con R² = ${vv(L2.R2)}. Como σ²(y) = 𝔼(y²) − 𝔼(y)², se aproxima σ(y) ≈ √(𝔼(y²) − 𝔼(y)²), con 𝔼(y) dada por la regresión lineal de y. (Si en algún punto 𝔼(y²) − 𝔼(y)² < 0, puede usarse log(y²) como vínculo.)`;
         if (has0) { const s0 = SD(x0s); R.tile(`σ(y) en ${x0txt}`, s0, { main: !multi }); R.key('sd0', s0); txt += ` Para ${x0txt}: 𝔼(y²) ≈ ${f(dot(L2.be, x0s))} y σ(y) ≈ √(${f(dot(L2.be, x0s))} − ${f(dot(L1.be, x0s))}²) = ${vv(s0)}.`; }
-        R.ans('Desviación típica.', txt);
+        R.sec('Desviación típica').ans('Desviación típica.', txt);
       }
       // ── Máxima verosimilitud ──
       if (V.b('mML') && isB(V.raw)) {
@@ -251,7 +251,7 @@
           const lhs = lk === 'log' ? 'log 𝔼(N)' : lk === 'logit' ? 'log(P(A)/(1 − P(A)))' : 'Φ<sup>−1</sup>(P(A))';
           let txt = `Maximizando la log-verosimilitud ${lk === 'log' ? 'de Poisson ℓ = Σ[Nᵢ log λᵢ − nᵢλᵢ]' : 'binomial ℓ = Σ[kᵢ log pᵢ + (nᵢ − kᵢ) log(1 − pᵢ)]'} (numéricamente, por Newton–Raphson) se obtiene` + eq(fmtEq(lhs, M.be, names)) + `con ℓ = ${f(M.ll)}.${lk !== 'log' ? ` Equivalentemente, P(A) ≈ ${lk === 'logit' ? `1/(1 + e<sup>−(${f(M.be[0])} + …)</sup>)` : `Φ(${f(M.be[0])} + …)`}.` : ''}`;
           if (has0) { const e0 = at0(M.be), v0 = inv(e0); R.tile(`MV ${lk} en ${x0txt}`, v0, { main: true }); R.key('predML_' + lk, v0); est.push({ m: `MV (${lk})`, v: v0 }); txt += ` Para ${x0txt}:` + eq(`${lhs} ≈ ${sub(M.be, x0s)}`) + `luego ${ylab} ≈ ${lk === 'logit' ? `1/(1 + e<sup>${f(-e0)}</sup>)` : lk === 'probit' ? `Φ(${f(e0)})` : `e<sup>${f(e0)}</sup>`} = ${vv(v0)}${lk !== 'log' ? ' ≈ ' + pct(v0) : ''}.`; }
-          R.ans(`Máxima verosimilitud (${lk}).`, txt);
+          R.sec(`Máxima verosimilitud (${lk})`).ans(`Máxima verosimilitud (${lk}).`, txt);
         }
         R.note('Las macros del profesor maximizan la verosimilitud por búsqueda aleatoria (125.000 simulaciones con paso 0,02), así que sus β son aproximados: aquí se obtiene el máximo exacto (log-verosimilitud igual o mayor).');
       }
@@ -267,7 +267,7 @@
           R.uses('qreg');
           let txt = `La regresión de cuantiles al nivel ${T.fmtPctLevel(tau)} minimiza Σwᵢρ<sub>τ</sub>(yᵢ − β₀ − βXᵢ) con τ = ${f(tau)} (un problema de programación lineal; la solución pasa por ${p} de las observaciones) y da` + eq(fmtEq(nm, q.be, names));
           if (has0) { const v0 = back(at0(q.be)); R.tile(`${nm.replace('log(y)', 'y')} en ${x0txt}`, v0, { main: true }); R.key(`var_${Math.round(tau * 1000)}`, v0); txt += `Para ${x0txt}:` + eq(`${nm} ≈ ${sub(q.be, x0s)}`) + `${resp === 'logy' ? `Como el VaR conserva las transformaciones crecientes, VaR<sub>${T.fmtPctLevel(tau)}</sub>(−y) ≈ e<sup>${f(at0(q.be))}</sup> = ${vv(v0)}` : ''}`; }
-          R.ans(`Regresión de cuantiles al ${T.fmtPctLevel(tau)}.`, txt);
+          R.sec(`Regresión de cuantiles al ${T.fmtPctLevel(tau)}`).ans(`Regresión de cuantiles al ${T.fmtPctLevel(tau)}.`, txt);
         });
       }
       // ── CVaR por tramos ──
@@ -285,7 +285,7 @@
         R.uses('cvtr');
         let txt = `Las rectas cuantílicas son constantes a trozos en el nivel τ = 1 − μ. ${man.length ? 'Con los niveles del enunciado' : 'Calculándolas para todos los niveles desde ' + T.fmtPctLevel(t0)}:<br>${tr.map(o => `${f(o.from, 6)} ≤ τ < ${f(o.to, 6)}: VaR<sub>τ</sub>(−${ylab}) ≈ ${fmtEq('', o.be, names)}`).join('<br>')}<br>Luego CVaR<sub>${T.fmtPctLevel(t0)}</sub> = (1/μ)∫VaR<sub>τ</sub>dτ ≈ (1/${f(mu)})·Σ VaR<sub>τ</sub>·Δτ:` + eq(fmtEq(`CVaR<sub>${T.fmtPctLevel(t0)}</sub>(−${ylab})`, cb, names) + `<br>(cada coeficiente es Σ βₖΔτₖ/μ, p. ej. β̃₀ = (${tr.map(o => `${o.be[0] < 0 ? '(' + f(o.be[0]) + ')' : f(o.be[0])} × ${f(o.to - o.from, 6)}`).join(' + ')})/${f(mu)} = ${f(cb[0])})`);
         if (has0) { const v0 = back(at0(cb)); R.tile(`CVaR<sub>${T.fmtPctLevel(t0)}</sub> en ${x0txt}`, v0, { main: true }); R.key('cvar0', v0); txt += `Para ${x0txt}:` + eq(`CVaR<sub>${T.fmtPctLevel(t0)}</sub>(−${ylab}) ≈ ${sub(cb, x0s)}`) + (resp === 'logy' ? `y, deshaciendo el logaritmo, CVaR ≈ e<sup>${f(at0(cb))}</sup> = ${vv(v0)}.` : ''); }
-        R.ans(`CVaR al ${T.fmtPctLevel(t0)} por tramos.`, txt);
+        R.sec(`CVaR al ${T.fmtPctLevel(t0)} por tramos`).ans(`CVaR al ${T.fmtPctLevel(t0)} por tramos.`, txt);
       }
       // ── Expectiles ──
       if (V.b('mEx')) {
@@ -294,7 +294,7 @@
         EV.push({ h: `Expectil (μ = ${f(mu)})`, f: x => back(dot(be, x)), k: 'Ex' });
         let txt = `La regresión de expectiles minimiza Σwᵢ|τ − 𝟙(rᵢ < 0)|rᵢ² con τ = 1 − μ = ${f(tau)} (mínimos cuadrados asimétricos, resueltos de forma iterativa) y da` + eq(fmtEq(`𝔈<sub>${f(mu)}</sub>(−${ylab})`, be, names));
         if (has0) { const v0 = back(at0(be)); R.tile(`Expectil en ${x0txt}`, v0); R.key('ex0', v0); txt += `Para ${x0txt}: ${vv(v0)}.`; }
-        R.ans(`Regresión de expectiles (μ = ${f(mu)}).`, txt);
+        R.sec('Expectiles').ans(`Regresión de expectiles (μ = ${f(mu)}).`, txt);
       }
       // ── Función de distribución en el punto (a partir de todas las rectas cuantílicas) ──
       if (has0 && V.b('fd')) {
@@ -307,14 +307,14 @@
         let acc = 0; const Frows = []; segs.forEach(s => { acc += s.b - s.a; Frows.push([f(s.x), acc > 1 - 1e-9 ? 1 : acc]); });
         R.table(`Función de distribución de ${vlab} en ${x0txt}`, ['x', `F(x) desde x`], Frows, { top: true });
         R.key('Ey0', Ey);
-        R.ans(`Función de distribución de ${vlab}.`, `Evaluando en ${x0txt} todas las rectas cuantílicas: ${pts.map(o => `VaR<sub>τ</sub> = ${f(o.q)} si ${f(o.from, 4)} ≤ τ < ${f(o.to, 4)}`).join('; ')}. Representando VaR<sub>τ</sub> en función de τ y «girando la gráfica» (toda función de distribución es continua por la derecha), F(x) = ${segs.map((s, i) => `${f(Frows[i][1])} si ${f(s.x)} ≤ x${i + 1 < segs.length ? ' < ' + f(segs[i + 1].x) : ''}`).join('; ')} (y 0 antes de ${f(segs[0].x)}). Además 𝔼(${ylab}) ≈ Σ VaR<sub>τ</sub>Δτ = ${vv(Ey)}${resp === 'bin' ? ' ≈ ' + pct(Ey) : ''}.`);
+        R.sec('Función de distribución en el cliente').ans(`Función de distribución de ${vlab}.`, `Evaluando en ${x0txt} todas las rectas cuantílicas: ${pts.map(o => `VaR<sub>τ</sub> = ${f(o.q)} si ${f(o.from, 4)} ≤ τ < ${f(o.to, 4)}`).join('; ')}. Representando VaR<sub>τ</sub> en función de τ y «girando la gráfica» (toda función de distribución es continua por la derecha), F(x) = ${segs.map((s, i) => `${f(Frows[i][1])} si ${f(s.x)} ≤ x${i + 1 < segs.length ? ' < ' + f(segs[i + 1].x) : ''}`).join('; ')} (y 0 antes de ${f(segs[0].x)}). Además 𝔼(${ylab}) ≈ Σ VaR<sub>τ</sub>Δτ = ${vv(Ey)}${resp === 'bin' ? ' ≈ ' + pct(Ey) : ''}.`);
         est.push({ m: 'Regresión cuantílica (𝔼 por tramos)', v: Ey });
       }
       // ── Caso peor ──
       if (has0 && V.b('worst') && est.length > 1) {
         const dir = V.s('wdir'), wv = est.reduce((b, e) => (dir === 'min' ? e.v < b.v : e.v > b.v) ? e : b);
         R.tile('Criterio del caso peor', wv.v, { main: true, hint: wv.m }); R.key('worst', wv.v);
-        R.ans('Criterio más desfavorable.', `Las estimaciones son ${est.map(e => `${e.m}: ${f(e.v)}${resp === 'bin' ? ' (' + pct(e.v) + ')' : ''}`).join('; ')}. Con el criterio del caso peor (<i>worst case approach</i>) se elige ${dir === 'min' ? 'la menor' : 'la mayor'}, ${vv(wv.v)}${resp === 'bin' ? ' ≈ ' + pct(wv.v) : ''} (${wv.m}), por ser la más desfavorable para la compañía.`);
+        R.sec('Caso peor').ans('Criterio más desfavorable.', `Las estimaciones son ${est.map(e => `${e.m}: ${f(e.v)}${resp === 'bin' ? ' (' + pct(e.v) + ')' : ''}`).join('; ')}. Con el criterio del caso peor (<i>worst case approach</i>) se elige ${dir === 'min' ? 'la menor' : 'la mayor'}, ${vv(wv.v)}${resp === 'bin' ? ' ≈ ' + pct(wv.v) : ''} (${wv.m}), por ser la más desfavorable para la compañía.`);
       }
       // ── Prima ──
       if (has0 && V.b('prOn')) {
@@ -326,7 +326,7 @@
         const rf = V.s('prm') === 'cvar' ? (x => back(dot(CV.cb, x))) : (x => back(dot(QR1.be, x)));
         EV.push({ h: 'Prima Π(y)', f: x => A * back(dot(L.be, x)) + B * rf(x), k: 'Pi' });
         R.uses('prima66');
-        R.ans('Prima.', `Para ${x0txt}, con las aproximaciones anteriores 𝔼(y) ≈ ${f(E0)} y ${rn} ≈ ${f(rho)}, así que` + eq(`Π(y) = ${f(A)}·𝔼(y) + ${f(B)}·${rn} = ${f(A)} × ${f(E0)} + ${f(B)} × ${f(rho)} = ${vv(Pi)}`));
+        R.sec('Prima').ans('Prima.', `Para ${x0txt}, con las aproximaciones anteriores 𝔼(y) ≈ ${f(E0)} y ${rn} ≈ ${f(rho)}, así que` + eq(`Π(y) = ${f(A)}·𝔼(y) + ${f(B)}·${rn} = ${f(A)} × ${f(E0)} + ${f(B)} × ${f(rho)} = ${vv(Pi)}`));
       }
       // ── Cuadro con todos los clientes y paso a la cartera (Caso 1) ──
       if (multi && EV.length) {
@@ -334,7 +334,7 @@
         CL.forEach((c, i) => EV.forEach((e, j) => R.key(`${e.k}@${i + 1}`, vals[i][j])));
         const hasN = CL.every(c => c.n > 0);
         R.table('Cuadro por cliente', [...(hasN ? ['Pólizas'] : []), ...names, ...EV.map(e => e.h)], CL.map((c, i) => [...(hasN ? [c.n] : []), ...c.x, ...vals[i]]), { top: true });
-        R.ans('Cuadro por cliente.', `Evaluando las aproximaciones anteriores en cada cliente:<br>${CL.map((c, i) => `${hasN ? f(c.n) + ' pólizas ' : ''}${c.txt}: ${EV.map((e, j) => `${e.h} ≈ ${f(vals[i][j])}`).join('; ')}`).join('<br>')}`);
+        R.sec('Cuadro por cliente').ans('Cuadro por cliente.', `Evaluando las aproximaciones anteriores en cada cliente:<br>${CL.map((c, i) => `${hasN ? f(c.n) + ' pólizas ' : ''}${c.txt}: ${EV.map((e, j) => `${e.h} ≈ ${f(vals[i][j])}`).join('; ')}`).join('<br>')}`);
         const iE = EV.findIndex(e => e.k === 'E'), iS = EV.findIndex(e => e.k === 'sd'), iR = EV.findIndex(e => e.k === 'CVaR') >= 0 ? EV.findIndex(e => e.k === 'CVaR') : EV.findIndex(e => /^VaR/.test(e.k));
         if (hasN && iE >= 0 && iS >= 0 && iR >= 0) {
           const isCV = EV[iR].k === 'CVaR', lvl = isCV ? CV.t0 : QR1.tau;
