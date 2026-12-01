@@ -66,6 +66,13 @@
         ]
       },
       {
+        title: 'Parámetro de la medida desconocido (μ, nivel o a)', optional: true, openIf: v => v.parOn, fields: [
+          { id: 'parOn', type: 'check', label: 'Determinar el parámetro de la medida para que se cumpla un objetivo', def: false, wide: true, help: 'P. ej. «determine μ para que, si se cambia 𝔈₀,₃ por 𝔈μ, el recargo de seguridad máximo sea del 10 %». Se busca el parámetro de la medida elegida arriba (su μ, su nivel o su a; el valor escrito allí se usa en el apartado a)' },
+          { id: 'parObj', type: 'sel', label: 'Objetivo', def: 'k1', opts: [['k1', 'recargo de seguridad máximo de la cartera (k₂ = 0)'], ['k2', 'recargo por riesgo máximo de la cartera (k₁ = 0)'], ['P', 'prima de la cartera'], ['rho', 'riesgo ρ(−y) de la cartera']], wide: true, show: v => v.parOn },
+          { id: 'parVal', type: 'num', label: 'Valor objetivo', def: '10%', help: '10 % ⇒ 10% o 0,1', show: v => v.parOn }
+        ]
+      },
+      {
         title: 'Reaseguro: tratado y comonotonía (§8.3)', optional: true, openIf: v => v.reOn, fields: [
           { id: 'reOn', type: 'check', label: 'Hay reaseguro', def: false },
           { id: 're', type: 'text', label: 'Tratado (cópialo tal cual del enunciado)', def: '0,5(y − 1.600.000)+', wide: true, show: v => v.reOn, help: 'Ej.: 0,2y (cuota-parte con retención del 80 %) · (y − U)+ · 0,9y − 0,5(y − 1.700.000)+ · tramos: 0:0,2; 425.000:0,6' },
@@ -194,6 +201,41 @@
         if (rows) rows.forEach((r, i) => R.key('pk1_' + (i + 1), (1 + e0.k1) * r.E).key('pk2_' + (i + 1), r.E + k2p * r.r));
       } else R.note('Para repartir los recargos entre las pólizas hace falta el riesgo ρ(−yᵢ) de cada una (columna «Riesgo»).');
       polTable('Sin reaseguro', P0, '');
+
+      // ── parámetro desconocido de la medida ──
+      if (V.b('parOn')) {
+        const ob = V.s('parObj'), X = V.n('parVal');
+        if (sp.type === 'Entropica' || sp.type === 'SigmaE' || sp.type === 'WCVaR') throw new Error('Para buscar el parámetro elige una medida con un solo parámetro (VaR, CVaR, expectil, Wang, SW, DPT, SDPT…).');
+        let rT, objTxt;
+        if (ob === 'k1') { rT = (X * m + R0) / s; objTxt = `El recargo de seguridad máximo es el de k₂ = 0: m(1 + k₁) = Π = m + s·ρ(−ỹ) − R₀. Con k₁ = ${f(X)}:` + eq(`ρ(−ỹ) = (k₁·m + R₀)/s = (${f(X)} × ${f(m)} + ${f(R0)})/${f(s)} = ${vv(rT)}`); }
+        else if (ob === 'k2') { if (!(X < 1)) throw new Error('El recargo por riesgo debe ser menor que 1.'); rT = ((m + R0) / (1 - X) - m) / s; objTxt = `El recargo por riesgo máximo es el de k₁ = 0: m + k₂ρ(−y) = ρ(−y) − R₀, luego ρ(−y) = (m + R₀)/(1 − k₂). Con k₂ = ${f(X)}:` + eq(`ρ(−y) = (${f(m)} + ${f(R0)})/(1 − ${f(X)}) = ${f((m + R0) / (1 - X))} ⇒ ρ(−ỹ) = (ρ(−y) − m)/s = ${vv(rT)}`); }
+        else if (ob === 'P') { rT = (X + R0 - m) / s; objTxt = `La prima de la cartera es Π = m + s·ρ(−ỹ) − R₀, así que` + eq(`ρ(−ỹ) = (Π + R₀ − m)/s = (${f(X)} + ${f(R0)} − ${f(m)})/${f(s)} = ${vv(rT)}`); }
+        else { rT = (X - m) / s; objTxt = `Como ρ(−y) = m + s·ρ(−ỹ),` + eq(`ρ(−ỹ) = (ρ(−y) − m)/s = (${f(X)} − ${f(m)})/${f(s)} = ${vv(rT)}`); }
+        const t = sp.type, byMu = ['VaR', 'CVaR', 'Expectil'].includes(t);
+        let spF, how;
+        if (t === 'VaR') { const mu = T.Phi(-rT); spF = { type: t, mu }; how = `VaR<sub>1−μ</sub>(−ỹ) = Φ<sup>−1</sup>(1 − μ) = ${f(rT)} ⇒ 1 − μ = Φ(${f(rT)}) = ${vv(1 - mu)}, es decir, μ = ${vv(mu)}`; }
+        else if (t === 'Wang') { spF = { type: t, a: rT }; how = `W<sub>a</sub>(−ỹ) = a ⇒ a = ${vv(rT)}`; }
+        else if (t === 'Expectil') {
+          const sl = T.phi(rT) - rT * (1 - T.Phi(rT)), c = rT / sl, mu = 1 / (c + 2);
+          if (!(rT > 0)) throw new Error('El expectil de la N(0,1) es positivo para μ < 0,5: el objetivo exige un ρ(−ỹ) mayor que 0.');
+          spF = { type: t, mu }; how = `El expectil 𝔈<sub>μ</sub>(−ỹ) = z cumple z = ((1 − 2μ)/μ)(φ(z) − z(1 − Φ(z))). Aquí z = ${f(rT)} es conocido, así que se despeja μ:` +
+            eq(`(1 − 2μ)/μ = z/(φ(z) − z(1 − Φ(z))) = ${f(rT)}/(${f(T.phi(rT))} − ${f(rT)} × ${f(1 - T.Phi(rT))}) = ${f(rT)}/${f(sl)} = ${f(c)}`) + eq(`1/μ − 2 = ${f(c)} ⇒ μ = 1/(${f(c)} + 2) = ${vv(mu)}`);
+        } else if (t === 'CVaR') {
+          const g = lm => T.rhoStd({ type: t, mu: Math.exp(lm) }) - rT;
+          if (!(rT > 0)) throw new Error('El CVaR de la N(0,1) es positivo: el objetivo exige un ρ(−ỹ) mayor que 0.');
+          const mu = Math.exp(T.bisect(lm => -g(lm), Math.log(1e-14), Math.log(1 - 1e-12), 1e-15, 300)); spF = { type: t, mu };
+          how = `Hay que resolver CVaR<sub>1−μ</sub>(−ỹ) = φ(Φ<sup>−1</sup>(μ))/μ = ${f(rT)}. Como el CVaR crece al bajar μ, se resuelve numéricamente: μ = ${vv(mu)}, es decir, nivel 1 − μ = ${vv(1 - mu)} (comprobación: φ(${f(T.PhiInv(mu))})/${f(mu)} = ${f(T.rhoStd(spF))})`;
+        } else {
+          const a = T.solveIncreasing(x => T.rhoStd({ type: t, a: x }) - rT, 1, 0.5); spF = { type: t, a };
+          how = `Hay que encontrar a tal que ${rn({ type: t, a: 1 }).replace(/<sub>1<\/sub>/, '<sub>a</sub>').replace('(−y)', '(−ỹ)')} = ${f(rT)}. Como crece con a, se resuelve numéricamente: a = ${vv(a)} (comprobación: ${f(T.rhoStd(spF))})`;
+        }
+        const par = byMu ? (t === 'VaR' || t === 'CVaR' ? 1 - spF.mu : spF.mu) : spF.a;
+        const rhoN = m + T.rhoStd(spF) * s, PN = rhoN - R0;
+        R.tile(t === 'VaR' || t === 'CVaR' ? 'Nivel 1 − μ buscado' : byMu ? 'μ buscado' : 'a buscado', par, { main: true }); R.key('par', par); if (byMu) R.key('mu', spF.mu);
+        R.sec('Parámetro de la medida');
+        R.ans(`Parámetro de la medida.`, `Con la misma cartera (y ≈ N(${f(m)}; ${f(s)})), la medida ${rn(spF).replace(/<sub>[^<]*<\/sub>/, t === 'Expectil' ? '<sub>μ</sub>' : '<sub>1−μ</sub>')} cumple ρ(−y) = m + s·ρ(−ỹ). Primero se traduce el objetivo a un valor de ρ(−ỹ). ${objTxt}Después se busca el parámetro. ${how}${how.endsWith('</div>') ? '' : '.'}` +
+          `${how.endsWith('</div>') ? '' : '<br>'}Comprobación: con ${rn(spF)}, ρ(−y) = ${f(m)} + ${f(T.rhoStd(spF))} × ${f(s)} = ${f(rhoN)}, la prima es ${f(PN)}${ob === 'k1' ? ` y el recargo de seguridad máximo ${f(PN)}/${f(m)} − 1 = ${f(PN / m - 1)}` : ob === 'k2' ? ` y el recargo por riesgo máximo (${f(PN)} − ${f(m)})/${f(rhoN)} = ${f((PN - m) / rhoN)}` : ''}.`);
+      }
 
       // ── reaseguro ──
       if (V.b('reOn')) {
@@ -360,6 +402,7 @@
       { id: 'e24-2', label: 'Enero 2024 · Ej. 2a-b · SDPT₁, reaseguro 0,8y − 0,7(y − 2,45M)+', values: { cart: [{ n: '2000', E: '150', s: '1000', r: '10000' }, { n: '5000', E: '250', s: '2000', r: '20000' }, { n: '3000', E: '300', s: '3000', r: '40000' }], m_rho: 'SDPT', m_a: '1', r01o: '0,906229677', reOn: true, re: '0,8y − 0,7(y − 2.450.000)+', reT: 'c', k1r: '0,01', k2r: '0,01' }, expect: [{ k: 'k1Re', l: 'Recargo de seguridad máx. tras reaseguro', v: 0.068270823 }, { k: 'k2Re', l: 'Recargo por riesgo máx. tras reaseguro', v: 0.063103962 }] },
       { id: 'j24-2', label: 'Junio 2024 · Ej. 2a · SW₁ (b: cambia a ρ = 2∫μCVaR → g(t)=t², a = 2)', values: { cart: [{ n: '2000', E: '150', s: '1000', r: '10000' }, { n: '5000', E: '250', s: '2000', r: '20000' }, { n: '3000', E: '300', s: '3000', r: '40000' }], m_rho: 'SW', m_a: '1' } },
       { id: 'e26-1', label: 'Enero 2026 · Ej. 1 · CVaR 95 %, y_r = 0,9y − 0,5(y − 1,7M)+, PPVE 10 %', values: { cart: [{ n: '4000', E: '100', s: '1000', r: '1500' }, { n: '5000', E: '80', s: '900', r: '1000' }, { n: '2000', E: '150', s: '1200', r: '1500' }, { n: '6000', E: '100', s: '600', r: '1000' }], m_rho: 'CVaR', m_lvl: '95', reOn: true, re: '0,9y − 0,5(y − 1.700.000)+', reT: 'r', k1r: '0,1', k2r: '0' }, expect: [{ k: 'primaRe', l: 'Prima con reaseguro', v: 1836503.238, src: 'fórmula cerrada' }, { k: 'k1Re', l: 'Recargo de seguridad máx.', v: 0.080296022 }, { k: 'k2Re', l: 'Recargo por riesgo máx.', v: 0.070507938 }] },
+      { id: 'j26-1b', label: 'Junio 2026 · Ej. 1a–b · expectil 𝔈₀,₃ y μ para un recargo de seguridad máximo del 10 %', values: { cart: [{ n: '4000', E: '100', s: '1000', r: '1500' }, { n: '5000', E: '80', s: '900', r: '1000' }, { n: '2000', E: '150', s: '1200', r: '1500' }, { n: '6000', E: '100', s: '600', r: '1000' }], m_rho: 'Expectil', m_mu: '0,3', parOn: true, parObj: 'k1', parVal: '10%' }, expect: [{ k: 'mu', l: 'μ', v: 0.019591682, src: 'interpolación en tabla simulada' }] },
       { id: 'j26-1', label: 'Junio 2026 · Ej. 1a · expectil 𝔈₀,₃', values: { cart: [{ n: '4000', E: '100', s: '1000', r: '1500' }, { n: '5000', E: '80', s: '900', r: '1000' }, { n: '2000', E: '150', s: '1200', r: '1500' }, { n: '6000', E: '100', s: '600', r: '1000' }], m_rho: 'Expectil', m_mu: '0,3' }, expect: [{ k: 'm', l: 'm', v: 1700000 }, { k: 's', l: 's', v: 114411.5379 }] },
       { id: 'e25-2', label: 'Enero 2025 · Ej. 2a-b · CVaR 90 %, tramos 0,2 / 0,6 desde 425.000, PPVE 10 %', values: { cart: [{ n: '1000', E: '100', s: '1000', r: '1500' }, { n: '500', E: '80', s: '900', r: '1000' }, { n: '2000', E: '150', s: '1200', r: '1500' }, { n: '600', E: '100', s: '600', r: '1000' }], m_rho: 'CVaR', m_lvl: '90', reOn: true, re: 'tramos: 0:0,2; 425.000:0,6', reT: 'c', k1r: '0,1', k2r: '0' }, expect: [{ k: 'rho', l: 'CVaR<sub>90%</sub>(−y)', v: 617770.7964, src: 'con ρ(0,1) = 1,755428339 (2π ≈ 6,28)' }] }
     ]
