@@ -369,6 +369,12 @@
         ]
       },
       {
+        title: 'Apartados adicionales', optional: true, openIf: v => v.apRel || v.apSim, fields: [
+          { id: 'apRel', type: 'check', label: 'Relación entre recargos de la prima: k₂ en función de k₁', def: false, wide: true, tag: 'clase' },
+          { id: 'apSim', type: 'check', label: 'Describir el modelo de simulación (Monte Carlo)', def: false, wide: true, tag: 'clase' }
+        ]
+      },
+      {
         title: 'Apartado · Contraste por Monte Carlo', optional: true, openIf: v => v.mc, fields: [
           { id: 'mc', type: 'check', label: 'Comprobar también por simulación de Monte Carlo', def: false },
           { id: 'mcn', type: 'num', label: 'Nº de simulaciones', def: '100000' },
@@ -452,8 +458,8 @@
         R.ans(`${RN}.`, (closed ? `Como N sólo toma unos pocos valores, la distribución de y se escribe explícitamente por el teorema de las probabilidades totales, F<sub>y</sub>(x) = Σ IP(N = n)·F<sub>y|N=n</sub>(x), sabiendo que ${closed.why}:` + eq(closed.expr + ', x ≥ 0') + `${sp.type === 'VaR' || sp.type === 'CVaR' ? (closed.single && (1 - sp.mu) > closed.p0 ? (() => { const c = closed.single, q = (1 - sp.mu - closed.p0) / c.p1, z = T.PhiInv(q); return `El VaR es el x tal que F<sub>y</sub>(x) = ${f(1 - sp.mu)}:` + eq(`${f(closed.p0)} + ${f(c.p1)}·Φ((x − ${f(c.M)})/${f(c.Sd)}) = ${f(1 - sp.mu)} ⇒ Φ(z) = (${f(1 - sp.mu)} − ${f(closed.p0)})/${f(c.p1)} = ${f(q)} ⇒ z = ${f(z)} ⇒ x = ${f(c.M)} + ${f(c.Sd)} × ${f(z)} = ${f(c.M + c.Sd * z)}`) + (sp.type === 'CVaR' ? 'y con él' : ''); })() : `El VaR es el x tal que F<sub>y</sub>(x) = ${f(1 - sp.mu)}; resolviendo numéricamente:`) : 'Con esa distribución:'}`
           : `La distribución de y no tiene expresión cerrada, así que se obtiene numéricamente: se discretiza la severidad y se aplica la recursión de Panjer (equivalente a simular por Monte Carlo con muchas simulaciones). Con esa distribución:`) + (closed && closed.single && sp.type === 'VaR' && (1 - sp.mu) > closed.p0 ? '' : eq(P.genExplain(sp, D, rho, 'compuesta').replace(/ \(ec\. [\d, ]+\)/g, '').replace(/ \(media de y en el [^)]*\)/, ''))) +
           (sp.type === 'CVaR' ? `donde VaR<sub>${level(sp)}</sub>(−y) es el percentil ${level(sp)} de y y el CVaR es la media de y en el ${T.fmtPctLevel(sp.mu)} de peores casos.` : ''));
-        R.uses('mc72');
-        R.ans('Modelo de simulación (si lo piden).', `Paso 1: generar una realización de N (${Nb.fam === 'poisson' ? 'Poisson' : Nb.fam === 'tabla' ? 'según su tabla' : 'binomial negativa'}). Paso 2: si N = 0, y = 0. Paso 3: si N > 0, generar S₁, …, S<sub>N</sub> independientes${Sb.fam === 'mixtura' ? ' (para cada siniestro se elige primero su tipo con sus probabilidades y después se genera su severidad, p. ej. log-normal S = e<sup>m+sZ</sup>)' : Sb.fam === 'lognormal' ? ' (S = e<sup>m+sZ</sup>, Z ∼ N(0,1))' : Sb.fam === 'exponencial' ? ' (S = −β·log(1 − U), U uniforme)' : ''}${mods ? ' y aplicar ' + (d > 0 ? `la franquicia (S − ${f(d)})<sup>+</sup>` : '') + (d > 0 && L !== null ? ' y ' : '') + (L !== null ? `el límite min{·, ${f(L)}}` : '') : ''}, y tomar y = Σ Sᵢ${F !== null ? `, min{y, ${f(F)}}` : ''}. Paso 4: repetir M veces (p. ej. 100.000). Con la muestra ordenada, 𝔼(y) y σ(y) son la media y la desviación muestrales, el VaR es el percentil y el CVaR es la media de los ${sp.type === 'CVaR' ? T.fmtPctLevel(sp.mu) : 'μ·M'} peores valores (§7.2)${['SW', 'SDPT', 'Wang', 'DPT'].includes(sp.type) ? '; las medidas espectrales y de distorsión se estiman ponderando los valores ordenados con su función de pesos' : ''}.`);
+        if (V.b('apSim')) R.uses('mc72');
+        if (V.b('apSim')) R.ans('Modelo de simulación (si lo piden).', `Paso 1: generar una realización de N (${Nb.fam === 'poisson' ? 'Poisson' : Nb.fam === 'tabla' ? 'según su tabla' : 'binomial negativa'}). Paso 2: si N = 0, y = 0. Paso 3: si N > 0, generar S₁, …, S<sub>N</sub> independientes${Sb.fam === 'mixtura' ? ' (para cada siniestro se elige primero su tipo con sus probabilidades y después se genera su severidad, p. ej. log-normal S = e<sup>m+sZ</sup>)' : Sb.fam === 'lognormal' ? ' (S = e<sup>m+sZ</sup>, Z ∼ N(0,1))' : Sb.fam === 'exponencial' ? ' (S = −β·log(1 − U), U uniforme)' : ''}${mods ? ' y aplicar ' + (d > 0 ? `la franquicia (S − ${f(d)})<sup>+</sup>` : '') + (d > 0 && L !== null ? ' y ' : '') + (L !== null ? `el límite min{·, ${f(L)}}` : '') : ''}, y tomar y = Σ Sᵢ${F !== null ? `, min{y, ${f(F)}}` : ''}. Paso 4: repetir M veces (p. ej. 100.000). Con la muestra ordenada, 𝔼(y) y σ(y) son la media y la desviación muestrales, el VaR es el percentil y el CVaR es la media de los ${sp.type === 'CVaR' ? T.fmtPctLevel(sp.mu) : 'μ·M'} peores valores (§7.2)${['SW', 'SDPT', 'Wang', 'DPT'].includes(sp.type) ? '; las medidas espectrales y de distorsión se estiman ponderando los valores ordenados con su función de pesos' : ''}.`);
         if (A !== 1 || B !== 0) {
           R.uses('prima66');
           R.ans('Prima.', `Con el principio de prima dado,` + eq(`Π(y) = ${f(A)}·𝔼(y) + ${f(B)}·${RN} = ${f(A)} × ${f(Ey)} + ${f(B)} × ${f(rho)} = ${vv(Pi)}`));
@@ -509,7 +515,7 @@
         const c0 = Pi / rho, c1 = Ey / rho;
         R.step('Relación entre k₁ y k₂ para obtener la misma prima', eq(`(1 + k₁)𝔼(y) + k₂·${RN} = Π ⇔ k₂ = Π/${RN} − (𝔼(y)/${RN})(1 + k₁) = ${f(c0)} − ${f(c1)}(1 + k₁)`) +
           `Por ejemplo, k₁ = 0 ⇒ k₂ = ${f(c0 - c1)}; k₂ = 0 ⇒ k₁ = ${f(Pi / Ey - 1)}. Cuanto más recargo de seguridad, menos recargo por riesgo (relación lineal decreciente).`);
-        R.sec('Relación entre recargos').ans('Relación entre recargos.', `Escribiendo la misma prima como Π = (1 + k₁)𝔼(y) + k₂${RN} = ${f(Pi)} y despejando k₂:` + eq(`k₂ = Π/${RN} − (𝔼(y)/${RN})(1 + k₁) = ${f(Pi)}/${f(rho)} − (${f(Ey)}/${f(rho)})(1 + k₁) = ${f(c0)} − ${f(c1)}(1 + k₁)`) + `Es una recta decreciente: los dos recargos son sustitutivos. Sus extremos son k₁ = 0 ⇒ k₂ = ${f(c0 - c1)} y k₂ = 0 ⇒ k₁ = ${f(Pi)}/${f(Ey)} − 1 = ${f(Pi / Ey - 1)}.`);
+        if (V.b('apRel')) R.sec('Relación entre recargos').ans('Relación entre recargos.', `Escribiendo la misma prima como Π = (1 + k₁)𝔼(y) + k₂${RN} = ${f(Pi)} y despejando k₂:` + eq(`k₂ = Π/${RN} − (𝔼(y)/${RN})(1 + k₁) = ${f(Pi)}/${f(rho)} − (${f(Ey)}/${f(rho)})(1 + k₁) = ${f(c0)} − ${f(c1)}(1 + k₁)`) + `Es una recta decreciente: los dos recargos son sustitutivos. Sus extremos son k₁ = 0 ⇒ k₂ = ${f(c0 - c1)} y k₂ = 0 ⇒ k₁ = ${f(Pi)}/${f(Ey)} − 1 = ${f(Pi / Ey - 1)}.`);
         R.key('kRel0', c0 - c1);
       }
       // Reducción frente a una prima de referencia
@@ -635,7 +641,7 @@
             html += eq(`Riesgo colectivo: la distribución de Y = suma de las ${f(n)} pólizas se obtiene exactamente elevando la función característica de cada póliza a su nº de pólizas (FFT) ⇒ ${rn(spK, '−Y')} = ${vv(rC)} (${dif >= 0 ? '+' : '−'}${pct(Math.abs(dif))} respecto de la normal)`);
             R.sec('Riesgo colectivo').ans('Riesgo colectivo y comparación.', `Si en lugar de aproximar por la normal se obtiene la distribución de la cartera a partir de la de cada póliza (riesgo colectivo), ${rn(spK, '−Y')} = ${vv(rC)}, frente a ${f(rI)} con la teoría del riesgo individual (${dif >= 0 ? 'un ' + pct(dif) + ' más' : 'un ' + pct(-dif) + ' menos'}). Ambos enfoques deberían coincidir, pero la convergencia a la normal (TCL) es sólo en el límite: con ${f(n)} pólizas aún queda algo de asimetría${Sb.D.heavy ? ' (la severidad tiene cola pesada)' : ''}, que la normal ignora; si además se simula, hay error de Monte Carlo. Por prudencia se suele cobrar la prima mayor${rC >= rI ? ', la del riesgo colectivo' : ''}.`);
           }
-          R.ans('Modelo de simulación de la cartera (si lo piden).', `Se simulan muchos costes anuales de una póliza (p. ej. 1.000.000) como en el modelo anterior${nD ? ', sin y con franquicia' : ''}; después se eligen al azar ${f(n)} de esos valores${nD ? ` (${f(nD)} de la muestra con franquicia)` : ''} y se suman, y se repite la operación (p. ej. 10.000 veces). La muestra de sumas es una muestra del coste de la cartera: su histograma y un test de normalidad dicen si se puede aplicar la teoría del riesgo individual, y su percentil y la media de su cola dan el VaR y el CVaR de la cartera.`);
+          if (V.b('apSim')) R.ans('Modelo de simulación de la cartera (si lo piden).', `Se simulan muchos costes anuales de una póliza (p. ej. 1.000.000) como en el modelo anterior${nD ? ', sin y con franquicia' : ''}; después se eligen al azar ${f(n)} de esos valores${nD ? ` (${f(nD)} de la muestra con franquicia)` : ''} y se suman, y se repite la operación (p. ej. 10.000 veces). La muestra de sumas es una muestra del coste de la cartera: su histograma y un test de normalidad dicen si se puede aplicar la teoría del riesgo individual, y su percentil y la media de su cola dan el VaR y el CVaR de la cartera.`);
         }
         R.step('Cartera de n pólizas independientes', html);
       }
@@ -862,6 +868,7 @@
         ]
       },
       { title: 'Distribución del parámetro Λ', fields: P.famFields('L_', P.CF, ['gamma', 'normal', 'exponencial', 'uniforme', 'beta', 'lognormal', 'discreta'], 'normal', { L_normal_p_m: '100', L_normal_p_s: '10' }) },
+      { title: 'Apartados adicionales', optional: true, openIf: v => v.apSim, fields: [{ id: 'apSim', type: 'check', label: 'Describir cómo se simularía y (Monte Carlo)', def: false, wide: true, tag: '1/16 exámenes' }] },
       { title: 'Con σ(y) dada en el enunciado (p. ej. simulada)', optional: true, openIf: v => v.sdy, fields: [{ id: 'sdy', type: 'num', label: 'σ(y) conocida (p. ej. simulada)', def: '', ph: 'opcional', help: 'Si el enunciado da σ(y), el índice se calcula también con ese dato', wide: true }] },
       {
         title: 'Credibilidad de Bühlmann (bonus-malus)', optional: true, openIf: v => v.bh || v.bobs || v.btg, fields: [
@@ -897,7 +904,7 @@
         eq(`σ²(y) = ${f(Ev)} + ${f(Ve)} = ${vv(Vy)} ⇒ σ(y) = ${vv(Math.sqrt(Vy))}`));
       R.uses('mixt28');
       R.ans('Índice de mixtura.', `I = σ²(𝔼(y|Λ))/𝔼(σ²(y|Λ)) = ${f(Ve)}/${f(Ev)} = ${vv(I)}. ${I < 0.1 ? 'Es pequeño: la cartera es bastante homogénea.' : 'Indica una heterogeneidad apreciable entre asegurados, que justifica un sistema <i>bonus–malus</i>.'}`);
-      R.sec('Simulación').ans('Simulación (si la piden).', `Para simular y: (1) se genera un valor λ de Λ (${Lb.ex.split(':')[0].replace(/<[^>]+>/g, '').replace(/^y ∼/, 'Λ ∼').replace(/\.$/, '')}) — p. ej. por inversión, λ = F<sub>Λ</sub><sup>−1</sup>(u) con u ∼ U(0, 1)${Lb.fam === 'normal' ? ', descartando valores no positivos' : ''}; (2) dado λ, se genera y|λ (${C.lab}), p. ej. también por inversión con otro uniforme independiente; (3) se repite M veces (p. ej. M = 100.000) y se estiman 𝔼(y) y σ(y) con la media y la desviación muestrales, y el índice de mixtura con I = σ²(𝔼(y|Λ))/(σ̂²(y) − σ²(𝔼(y|Λ))).`);
+      if (V.b('apSim')) R.sec('Simulación').ans('Simulación (si la piden).', `Para simular y: (1) se genera un valor λ de Λ (${Lb.ex.split(':')[0].replace(/<[^>]+>/g, '').replace(/^y ∼/, 'Λ ∼').replace(/\.$/, '')}) — p. ej. por inversión, λ = F<sub>Λ</sub><sup>−1</sup>(u) con u ∼ U(0, 1)${Lb.fam === 'normal' ? ', descartando valores no positivos' : ''}; (2) dado λ, se genera y|λ (${C.lab}), p. ej. también por inversión con otro uniforme independiente; (3) se repite M veces (p. ej. M = 100.000) y se estiman 𝔼(y) y σ(y) con la media y la desviación muestrales, y el índice de mixtura con I = σ²(𝔼(y|Λ))/(σ̂²(y) − σ²(𝔼(y|Λ))).`);
       if (V.s('cond') === 'poisson' && Lb.fam === 'gamma') R.note(`Poisson–Gamma: N ∼ BN(α = ${f(Lam.al)}; θ = 1/(1+β) = ${f(1 / (1 + Lam.be))}) y el índice de mixtura es β = ${f(Lam.be)} (ec. 29).`);
       if (Lb.fam === 'normal' && Lam.cdf(0) > 1e-6) R.warn(`Λ normal toma valores negativos con probabilidad ${f(Lam.cdf(0))}; el cálculo usa sólo sus momentos.`);
       const sdy = V.nOpt('sdy');
@@ -924,7 +931,7 @@
         note: '𝔼(N|p) = (3/2)(1 − p) = 1,5 − 1,5p y σ²(N|p) = (5/2)(1 − p) − (9/4)(1 − p)² = 0,25 + 2p − 2,25p². El examen llama «índice de mixtura» al cociente inverso del de la ec. (28).' },
       {
         id: 'j25-4', label: 'Junio 2025 · Ej. 4 · y|λ exponencial, λ ∼ N(100; 10); Bühlmann tras diez años sin siniestros',
-        values: { cond: 'exponencial', L_fam: 'normal', L_normal_p_m: '100', L_normal_p_s: '10', sdy: '100,47', bh: '10', bxb: '0' },
+        values: { apSim: true, cond: 'exponencial', L_fam: 'normal', L_normal_p_m: '100', L_normal_p_s: '10', sdy: '100,47', bh: '10', bxb: '0' },
         expect: [{ k: 'E', l: '𝔼(y)', v: 100 }, { k: 'I2', l: 'Índice I (con σ(y) = 100,47)', v: 0.010005782, src: 'σ(y) por Monte Carlo' }, { k: 'ht', l: 'h̃ = 1/I', v: 99.942209, src: 'solución' }]
       },
       {
@@ -967,6 +974,12 @@
           { id: 'obs', type: 'text', label: 'Observaciones de un asegurado', def: '', ph: 'p. ej. 0; 0 (dos años sin siniestros)', help: 'Valores observados de N (o del coste, si los valores de la tabla son costes). Activa Bayes y Bühlmann', wide: true },
           { id: 'buOn', type: 'check', label: 'Calcular también con la credibilidad de Bühlmann', def: true, wide: true }
         ]
+      },
+      {
+        title: 'Apartados adicionales', optional: true, openIf: v => v.apCuadro || v.apPorque, fields: [
+          { id: 'apCuadro', type: 'check', label: 'Cuadro por grupo: coste esperado, desviación y riesgo de cada grupo', def: false, wide: true, tag: '2/16 exámenes' },
+          { id: 'apPorque', type: 'check', label: '¿Por qué no coinciden Bayes y Bühlmann?', def: false, wide: true, tag: 'clase', show: v => v.buOn }
+        ]
       }
     ],
     solve(V, { result }) {
@@ -1000,7 +1013,7 @@
       R.table(`Cuadro por tipo de asegurado (y = ${cS === 1 ? 'N' : f(cS) + '·N'})`, ['Tipo', 'Pólizas / peso', 'Coste esperado', 'Desviación', rn(sp)], tipos.map((t, i) => [String(i + 1), t.w0, per[i].Dt.mean, per[i].Dt.sd, per[i].rho]), { top: true });
       per.forEach((x, i) => R.key('Et' + (i + 1), x.Dt.mean).key('sdt' + (i + 1), x.Dt.sd).key('rt' + (i + 1), x.rho));
       R.step('Coste de cada tipo', `Para cada tipo, y = ${cS === 1 ? 'N' : f(cS) + '·N'} toma los valores ${ys.map(y => f(y)).join(', ')}:` + eq(tipos.map((t, i) => `Tipo ${i + 1}: 𝔼(y) = ${f(per[i].Dt.mean)}, σ(y) = ${f(per[i].Dt.sd)}, ${rn(sp)} = ${vv(per[i].rho)}`).join('<br>')));
-      R.sec('Cuadro por grupo').ans('Cuadro por tipo.', `Para cada grupo, y = ${cS === 1 ? 'N' : f(cS) + '·N'} toma los valores ${ys.map(y => f(y)).join(', ')} con las probabilidades del grupo, así que 𝔼(y|G) = Σ y·IP(y|G) y σ(y|G) = √(Σ y²·IP(y|G) − 𝔼(y|G)²):` +
+      if (V.b('apCuadro')) R.sec('Cuadro por grupo').ans('Cuadro por tipo.', `Para cada grupo, y = ${cS === 1 ? 'N' : f(cS) + '·N'} toma los valores ${ys.map(y => f(y)).join(', ')} con las probabilidades del grupo, así que 𝔼(y|G) = Σ y·IP(y|G) y σ(y|G) = √(Σ y²·IP(y|G) − 𝔼(y|G)²):` +
         eq(tipos.map((t, i) => { const E2 = t.ps.reduce((a, p, j) => a + p * ys[j] * ys[j], 0); return `G${i + 1}: 𝔼 = ${t.ps.map((p, j) => `${f(ys[j])} × ${f(p)}`).join(' + ')} = ${vv(per[i].Dt.mean)}; &nbsp; σ = √(${f(E2)} − ${f(per[i].Dt.mean)}²) = ${vv(per[i].Dt.sd)}; &nbsp; ${rn(sp)} = ${vv(per[i].rho)}`; }).join('<br>')) +
         `(el riesgo se calcula sobre la distribución discreta de cada grupo${sp.type === 'CVaR' ? ': media de y en el ' + T.fmtPctLevel(sp.mu) + ' de peores casos' : ''}).`);
       const g = analyse(tipos.map(t => t.w), 'Asegurado genérico');
@@ -1041,26 +1054,26 @@
           const xb = obs.reduce((a, b) => a + b, 0) / obs.length * cS;
           R.sec('Credibilidad de Bühlmann').ans('Momentos para Bühlmann.', `Condicionando al grupo: media de las varianzas 𝔼(σ²(${yl}|G)) = Σ IP(G)σ²(${yl}|G) = ${tipos.map(t => `${f(t.w)} × ${f(t.V * cS * cS)}`).join(' + ')} = ${vv(Evy)}; varianza de las medias σ²(𝔼(${yl}|G)) = Σ IP(G)(𝔼(${yl}|G) − 𝔼)² = ${tipos.map(t => `${f(t.w)} × (${f(t.E * cS)} − ${f(EE * cS)})²`).join(' + ')} = ${vv(Vey)}.`);
           const B = P.buhlmann(R, { E: g.D.mean, Ev: Evy, Ve: Vey, h: obs.length, xb, sym: yl === 'N' ? 'N' : 'y', quien: 'este asegurado', noSec: true });
-          R.ans('¿Por qué no coinciden Bayes y Bühlmann?', `Por Bayes (exacto) el ${redE >= 0 ? 'descuento' : 'recargo'} es ${pct(Math.abs(redE))} y por Bühlmann ${pct(Math.abs(B.red))}. Bühlmann aproxima 𝔼(Λ|datos) por una recta en la media muestral (ec. 111): exige que el error tenga covarianza nula con la muestra, y la covarianza nula no implica independencia, así que 𝔼(ε|datos) no es exactamente cero. Sólo hay coincidencia exacta en casos como Gamma–Poisson, Beta–Binomial o con normalidad; aquí la respuesta exacta es la bayesiana y la de Bühlmann es una aproximación.`);
+          if (V.b('apPorque')) R.ans('¿Por qué no coinciden Bayes y Bühlmann?', `Por Bayes (exacto) el ${redE >= 0 ? 'descuento' : 'recargo'} es ${pct(Math.abs(redE))} y por Bühlmann ${pct(Math.abs(B.red))}. Bühlmann aproxima 𝔼(Λ|datos) por una recta en la media muestral (ec. 111): exige que el error tenga covarianza nula con la muestra, y la covarianza nula no implica independencia, así que 𝔼(ε|datos) no es exactamente cero. Sólo hay coincidencia exacta en casos como Gamma–Poisson, Beta–Binomial o con normalidad; aquí la respuesta exacta es la bayesiana y la de Bühlmann es una aproximación.`);
         }
       }
       return R;
     },
     examples: [
-      { id: 'e22-4a', label: 'Enero 2022 · Ej. 4a · dos grupos, dos años sin siniestros', values: { vals: '0; 1; 2', tipos: [{ w: '0,5', p: '0,5; 0,4; 0,1' }, { w: '0,5', p: '0,4; 0,3; 0,3' }], obs: '0; 0', sevc: '1', m_rho: 'CVaR', m_lvl: '90', A: '1', B: '0' },
+      { id: 'e22-4a', label: 'Enero 2022 · Ej. 4a · dos grupos, dos años sin siniestros', values: { apCuadro: true,  vals: '0; 1; 2', tipos: [{ w: '0,5', p: '0,5; 0,4; 0,1' }, { w: '0,5', p: '0,4; 0,3; 0,3' }], obs: '0; 0', sevc: '1', m_rho: 'CVaR', m_lvl: '90', A: '1', B: '0' },
         expect: [{ k: 'post1', l: 'IP(G1 | 0, 0)', v: 0.609756098 }, { k: 'redE', l: 'Reducción PPVE', v: 0.043902439 }] },
-      { id: 'e19-34', label: 'Enero 2019 · Ej. 3-4 · tres grupos, severidad 1000, VaR 85 %, tres años sin siniestros', values: { vals: '0; 1; 2', tipos: [{ w: '30000', p: '0,5; 0,4; 0,1' }, { w: '30000', p: '0,4; 0,4; 0,2' }, { w: '40000', p: '0,4; 0,3; 0,3' }], obs: '0; 0; 0', sevc: '1000', m_rho: 'VaR', m_lvl: '85', A: '1', B: '0' },
+      { id: 'e19-34', label: 'Enero 2019 · Ej. 3-4 · tres grupos, severidad 1000, VaR 85 %, tres años sin siniestros', values: { apCuadro: true,  vals: '0; 1; 2', tipos: [{ w: '30000', p: '0,5; 0,4; 0,1' }, { w: '30000', p: '0,4; 0,4; 0,2' }, { w: '40000', p: '0,4; 0,3; 0,3' }], obs: '0; 0; 0', sevc: '1000', m_rho: 'VaR', m_lvl: '85', A: '1', B: '0' },
         expect: [{ k: 'Et1', l: '𝔼(y|G1)', v: 600 }, { k: 'sdt1', l: 'σ(y|G1)', v: 663.3249581 }, { k: 'rt1', l: 'VaR<sub>85%</sub>(y|G1)', v: 1000 }, { k: 'rt2', l: 'VaR<sub>85%</sub>(y|G2)', v: 2000 }, { k: 'rt3', l: 'VaR<sub>85%</sub>(y|G3)', v: 2000 }, { k: 'post1', l: 'IP(G1 | 0, 0, 0)', v: 0.455650061 }, { k: 'redE', l: 'Reducción PPVE', v: 0.05408867, src: 'errata: debe ser 5,13 %' }],
         note: '<b>Errata en la solución oficial:</b> con sus propias cifras, (0,78 − 0,739975699)/0,78 = 0,0513 ≈ 5,13 %, no 5,41 %. La media a posteriori 0,739975699 y las probabilidades a posteriori sí coinciden.' },
-      { id: 'bu-ej1', label: 'Clase · Bühlmann frente a Bayes · grupos A (80 %) y B, una observación Λ = 2', values: { vals: '0; 1; 2; 3', tipos: [{ w: '0,8', p: '0,5; 0,3; 0,2; 0' }, { w: '0,2', p: '0,3; 0,3; 0,3; 0,1' }], obs: '2', buOn: true, sevc: '1', m_rho: 'CVaR', m_lvl: '90', A: '1', B: '0' },
+      { id: 'bu-ej1', label: 'Clase · Bühlmann frente a Bayes · grupos A (80 %) y B, una observación Λ = 2', values: { apPorque: true,  vals: '0; 1; 2; 3', tipos: [{ w: '0,8', p: '0,5; 0,3; 0,2; 0' }, { w: '0,2', p: '0,3; 0,3; 0,3; 0,1' }], obs: '2', buOn: true, sevc: '1', m_rho: 'CVaR', m_lvl: '90', A: '1', B: '0' },
         expect: [{ k: 'post1', l: 'IP(A | Λ = 2)', v: 0.727272727 }, { k: 'redE', l: 'Bayes: recargo (negativo)', v: -0.045454545 }, { k: 'ht', l: 'h̃', v: 17 }, { k: 'redB', l: 'Bühlmann: recargo (negativo)', v: -0.083333333 }] },
-      { id: 'bu-ej2', label: 'Clase · Bühlmann frente a Bayes · grupos A/B/C con valores del coste, y = 1000, 3000, 3000, 2000; Π = 1,1𝔼 + 0,09VaR99', values: { vals: '1000; 1500; 2000; 3000', tipos: [{ w: '0,5', p: '0,1; 0,3; 0,4; 0,2' }, { w: '0,4', p: '0,2; 0,3; 0,4; 0,1' }, { w: '0,1', p: '0,4; 0,3; 0,3; 0' }], obs: '1000; 3000; 3000; 2000', buOn: true, sevc: '1', m_rho: 'VaR', m_lvl: '99', A: '1,1', B: '0,09' },
+      { id: 'bu-ej2', label: 'Clase · Bühlmann frente a Bayes · grupos A/B/C con valores del coste, y = 1000, 3000, 3000, 2000; Π = 1,1𝔼 + 0,09VaR99', values: { apCuadro: true, apPorque: true,  vals: '1000; 1500; 2000; 3000', tipos: [{ w: '0,5', p: '0,1; 0,3; 0,4; 0,2' }, { w: '0,4', p: '0,2; 0,3; 0,4; 0,1' }, { w: '0,1', p: '0,4; 0,3; 0,3; 0' }], obs: '1000; 3000; 3000; 2000', buOn: true, sevc: '1', m_rho: 'VaR', m_lvl: '99', A: '1,1', B: '0,09' },
         expect: [{ k: 'ht', l: 'h̃', v: 13.63070539 }, { k: 'z', l: 'z', v: 0.226876912 }, { k: 'Eb', l: '𝔼 Bühlmann', v: 1917.557072 }, { k: 'redB', l: 'Bühlmann: recargo (negativo)', v: -0.053602787 }, { k: 'post1', l: 'IP(A | datos)', v: 0.714285714 }, { k: 'redE', l: 'Bayes: recargo (negativo)', v: -0.040031397 }, { k: 'prima', l: 'Prima a priori', v: 2272 }, { k: 'primaPost', l: 'Prima a posteriori', v: 2352.142857 }, { k: 'redP', l: 'Recargo con Π (negativo)', v: -0.035274145 }] },
-      { id: 'e15-4', label: 'Enero 2015 · Ej. 4 · tres tipos k (30/30/40 %), datos 0, 1, 0, 2, 0: Bühlmann y Bayes', values: { vals: '0; 1; 2; 3', tipos: [{ w: '0,3', p: '0,1; 0,2; 0,3; 0,4' }, { w: '0,3', p: '0,15; 0,25; 0,3; 0,3' }, { w: '0,4', p: '0,2; 0,2; 0,3; 0,3' }], obs: '0; 1; 0; 2; 0', buOn: true, sevc: '1', m_rho: 'CVaR', m_lvl: '90', A: '1', B: '0' } },
+      { id: 'e15-4', label: 'Enero 2015 · Ej. 4 · tres tipos k (30/30/40 %), datos 0, 1, 0, 2, 0: Bühlmann y Bayes', values: { apPorque: true,  vals: '0; 1; 2; 3', tipos: [{ w: '0,3', p: '0,1; 0,2; 0,3; 0,4' }, { w: '0,3', p: '0,15; 0,25; 0,3; 0,3' }, { w: '0,4', p: '0,2; 0,2; 0,3; 0,3' }], obs: '0; 1; 0; 2; 0', buOn: true, sevc: '1', m_rho: 'CVaR', m_lvl: '90', A: '1', B: '0' } },
       { id: 'e14-4b', label: 'Enero 2014 · Ej. 4b · dos distribuciones del coste (50/50), y = 100, 150, 100: Bühlmann', values: { vals: '100; 150; 200', tipos: [{ w: '0,5', p: '0,8; 0,2; 0' }, { w: '0,5', p: '0,5; 0,3; 0,2' }], obs: '100; 150; 100', buOn: true, sevc: '1', m_rho: 'CVaR', m_lvl: '90', A: '1', B: '0' }, note: 'El peso de la muestra en función de h es z = h/(h + h̃), con el h̃ que da la calculadora.' },
       { id: 'e17-4a', label: 'Enero 2017 · Ej. 4a · cuatro grupos, observaciones N = 3 y N = 2', values: { vals: '0; 1; 2; 3; 4', tipos: [{ w: '50', p: '0,5; 0,2; 0,2; 0,1; 0' }, { w: '30', p: '0,4; 0,2; 0,2; 0,1; 0,1' }, { w: '15', p: '0,3; 0,2; 0,2; 0,2; 0,1' }, { w: '5', p: '0,1; 0,2; 0,2; 0,2; 0,3' }], obs: '3; 2', sevc: '1', m_rho: 'CVaR', m_lvl: '90', A: '1', B: '0' } },{
       id: 'j23-3', label: 'Junio 2023 · Ej. 3 · dos tipos, dos años sin siniestros',
-      values: { vals: '0; 1; 2; 3', tipos: [{ w: '0,5', p: '0,5; 0,3; 0,2; 0' }, { w: '0,5', p: '0,3; 0,4; 0,2; 0,1' }], obs: '0; 0', m_rho: 'CVaR', m_lvl: '86', A: '1,1', B: '0,1' },
+      values: { apCuadro: true, vals: '0; 1; 2; 3', tipos: [{ w: '0,5', p: '0,5; 0,3; 0,2; 0' }, { w: '0,5', p: '0,3; 0,4; 0,2; 0,1' }], obs: '0; 0', m_rho: 'CVaR', m_lvl: '86', A: '1,1', B: '0,1' },
       expect: [{ k: 'post1', l: 'IP(tipo I | 0, 0)', v: 0.735294118 }, { k: 'redE', l: 'Reducción PPVE', v: 0.104575163 }, { k: 'rho', l: 'CVaR<sub>86%</sub> genérico', v: 2.357142857 }, { k: 'rhoPost', l: 'CVaR<sub>86%</sub> particular', v: 2.18907563 }, { k: 'prima', l: 'Prima genérica', v: 1.225714286 }, { k: 'primaPost', l: 'Prima particular', v: 1.105378151 }, { k: 'redP', l: 'Reducción con Π', v: 0.098176333 }]
     }]
   });
@@ -1083,6 +1096,7 @@
           { id: 'slU', type: 'num', label: 'Deducible / prioridad U', def: '', ph: 'vacío = riesgos de y', help: 'Calcula las medidas del riesgo cedido (y − U)⁺ (lo que paga un stop-loss de prioridad U)', wide: true }
         ]
       },
+      { title: 'Apartados adicionales', optional: true, openIf: v => v.apCvMu, fields: [{ id: 'apCvMu', type: 'check', label: 'CVaR en función de μ y su sensibilidad (derivada)', def: false, wide: true, tag: '1/16 exámenes' }] },
       {
         title: 'Prima (opcional)', optional: true, openIf: v => v.pr, fields: [
           { id: 'pr', type: 'check', label: 'Calcular Π(y) = a·𝔼(y) + b·ρ(−y)', def: false },
@@ -1130,7 +1144,7 @@
           R.step('CVaR en función de μ y su sensibilidad', eq(`CVaR<sub>1−μ</sub>(−y) = m + s·φ(Φ<sup>−1</sup>(μ))/μ = ${f(src.m)} + ${f(src.s)}·φ(Φ<sup>−1</sup>(μ))/μ`) +
             eq(`∂CVaR<sub>1−μ</sub>(−y)/∂μ = −s·(μΦ<sup>−1</sup>(μ) + φ(Φ<sup>−1</sup>(μ)))/μ² < 0`) +
             eq(cv.map(sp => `μ = ${f(sp.mu)}: ∂CVaR/∂μ = ${vv(sens(sp.mu))}`).join('<br>')) + 'El CVaR decrece al aumentar μ (al bajar el nivel de confianza 1 − μ); la sensibilidad es mayor cuanto menor es μ.');
-          cvAns = () => R.sec('CVaR en función de μ').ans('CVaR en función de μ y sensibilidad.', `Para la normal, CVaR<sub>1−μ</sub>(−y) = m + s·φ(Φ<sup>−1</sup>(μ))/μ = ${f(src.m)} + ${f(src.s)}·φ(Φ<sup>−1</sup>(μ))/μ. Derivando respecto de μ (usando que dΦ<sup>−1</sup>(μ)/dμ = 1/φ(Φ<sup>−1</sup>(μ)) y φ′(z) = −zφ(z)):` + eq(`∂CVaR<sub>1−μ</sub>(−y)/∂μ = −s·(μΦ<sup>−1</sup>(μ) + φ(Φ<sup>−1</sup>(μ)))/μ²`) + eq(cv.map(sp => { const z = T.PhiInv(sp.mu); return `μ = ${f(sp.mu)}: −${f(src.s)} × (${f(sp.mu)} × (${f(z)}) + ${f(T.phi(z))})/${f(sp.mu)}² = ${vv(sens(sp.mu))}`; }).join('<br>')) + `La derivada es negativa: al aumentar μ (bajar el nivel de confianza) el CVaR disminuye, y la sensibilidad es mayor cuanto menor es μ, es decir, en las colas más extremas.`);
+          cvAns = () => V.b('apCvMu') && R.sec('CVaR en función de μ').ans('CVaR en función de μ y sensibilidad.', `Para la normal, CVaR<sub>1−μ</sub>(−y) = m + s·φ(Φ<sup>−1</sup>(μ))/μ = ${f(src.m)} + ${f(src.s)}·φ(Φ<sup>−1</sup>(μ))/μ. Derivando respecto de μ (usando que dΦ<sup>−1</sup>(μ)/dμ = 1/φ(Φ<sup>−1</sup>(μ)) y φ′(z) = −zφ(z)):` + eq(`∂CVaR<sub>1−μ</sub>(−y)/∂μ = −s·(μΦ<sup>−1</sup>(μ) + φ(Φ<sup>−1</sup>(μ)))/μ²`) + eq(cv.map(sp => { const z = T.PhiInv(sp.mu); return `μ = ${f(sp.mu)}: −${f(src.s)} × (${f(sp.mu)} × (${f(z)}) + ${f(T.phi(z))})/${f(sp.mu)}² = ${vv(sens(sp.mu))}`; }).join('<br>')) + `La derivada es negativa: al aumentar μ (bajar el nivel de confianza) el CVaR disminuye, y la sensibilidad es mayor cuanto menor es μ, es decir, en las colas más extremas.`);
         }
         if (cv.length) R.table('PELVE: CVaR<sub>1−μ</sub> = VaR<sub>1−ν</sub> en el mundo normal (§4.3.1)', ['CVaR', 'ν = Φ(−φ(Φ<sup>−1</sup>(μ))/μ)', 'Nivel equivalente del VaR'], cv.map(sp => { const nu = T.Phi(-T.phi(T.PhiInv(sp.mu)) / sp.mu); return [rn(sp), nu, T.fmtPctLevel(1 - nu)]; }));
       } else specs.forEach((sp, i) => R.step(rn(sp), eq(src.y0 && src.y0.normal && sp.type === 'CVaR' ? P.layerFormula(src.y0, sp, src.U, vals[i]) : P.genExplain(sp, D, vals[i], src.kind))));
@@ -1166,7 +1180,7 @@
       return R;
     },
     examples: [
-      { id: 'e14-2a', label: 'Enero 2014 · Ej. 2a · distribución de la cartera, CVaR en función de μ y sensibilidad', values: { y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '1000' }, { n: '2000', E: '100', s: '900' }, { n: '3000', E: '150', s: '1200' }, { n: '2000', E: '100', s: '800' }, { n: '1000', E: '150', s: '1200' }, { n: '1000', E: '200', s: '1400' }], meds: [{ t: 'CVaR', p: '70' }, { t: 'CVaR', p: '95' }, { t: 'CVaR', p: '99' }] } },
+      { id: 'e14-2a', label: 'Enero 2014 · Ej. 2a · distribución de la cartera, CVaR en función de μ y sensibilidad', values: { apCvMu: true, y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '1000' }, { n: '2000', E: '100', s: '900' }, { n: '3000', E: '150', s: '1200' }, { n: '2000', E: '100', s: '800' }, { n: '1000', E: '150', s: '1200' }, { n: '1000', E: '200', s: '1400' }], meds: [{ t: 'CVaR', p: '70' }, { t: 'CVaR', p: '95' }, { t: 'CVaR', p: '99' }] } },
       { id: 'e16-2a', label: 'Enero 2016 · Ej. 2a-b · distribución de la cartera y SW₁', values: { y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '1000' }, { n: '2000', E: '100', s: '900' }, { n: '3000', E: '150', s: '1200' }, { n: '4000', E: '100', s: '800' }, { n: '3000', E: '150', s: '1200' }, { n: '2000', E: '200', s: '1400' }], meds: [{ t: 'SW', p: '1' }] } },
       { id: 'e15-3a', label: 'Enero 2015 · Ej. 3a · SW₁ de la cartera', values: { y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '800' }, { n: '2000', E: '100', s: '700' }, { n: '3000', E: '150', s: '1000' }, { n: '4000', E: '100', s: '600' }, { n: '5000', E: '250', s: '1100' }], meds: [{ t: 'SW', p: '1' }] } },
       { id: 'e19-2a', label: 'Enero 2019 · Ej. 2a · CVaR 95 % de la N(0,1) y de la cartera', values: { y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '1000' }, { n: '2500', E: '100', s: '950' }, { n: '4000', E: '150', s: '1800' }, { n: '3000', E: '200', s: '3000' }], meds: [{ t: 'CVaR', p: '95' }] }, expect: [{ k: 's1', l: 'CVaR<sub>95%</sub>(−ỹ)', v: 2.064381357, src: 'Monte Carlo (Ej_2a_1)' }, { k: 'r1', l: 'CVaR<sub>95%</sub>(−y)', v: 1979154.3 }] },
@@ -1506,15 +1520,15 @@
         `La cedente sigue cubriendo el riesgo retenido y paga el reaseguro, así que la prima de la cartera pasa a ser` +
         eq(`Π = ${rn(sp)} − R₀ + (Π<sub>r</sub> − ${rn(sp, '−y<sub>c</sub>')}) = ${f(rhoY)}${R0 ? ' − ' + f(R0) : ' − 0'} + (${f(Pr)} − ${f(rhoc)}) = ${vv(prima)}`) +
         `${add ? `(Equivalentemente, ${rn(sp, '−y<sub>r</sub>')} + Π<sub>r</sub>${R0 ? ' − R₀' : ''} = ${f(rhor)} + ${f(Pr)}${R0 ? ' − ' + f(R0) : ''}, porque por comonotonía ${rn(sp, '−y<sub>r</sub>')} = ${rn(sp)} − ${rn(sp, '−y<sub>c</sub>')}.) ` : ''}${net < 0 ? `Como Π<sub>r</sub> < ${rn(sp, '−y<sub>c</sub>')}, el reaseguro abarata la prima de la cartera (de ${f(rhoY - R0)} a ${f(prima)}): conviene a la cedente.` : `Como Π<sub>r</sub> ≥ ${rn(sp, '−y<sub>c</sub>')}, el reaseguro encarece la prima de la cartera (de ${f(rhoY - R0)} a ${f(prima)}): no conviene a la cedente.`}`);
-      if (addAns) { R.uses('aditiv'); addAns(); }
+      if (addAns && R.__ap.adit) { R.uses('aditiv'); addAns(); }
       let ptxt = eq(`IP(y<sub>c</sub> > Π<sub>r</sub>) = IP(y<sub>c</sub> > ${f(Pr)}) = ${vv(plr)}`);
       if (src.normal && slopes.every(x => x.slope >= 0)) {
         let lo = src.m - 12 * src.s, hi = src.m + 40 * src.s; for (let it = 0; it < 200; it++) { const md = (lo + hi) / 2; if (T.plEval(yc, md) < Pr) lo = md; else hi = md; }
         const ys = (lo + hi) / 2;
         ptxt = `Como y<sub>c</sub> es no decreciente en y, y<sub>c</sub> > Π<sub>r</sub> equivale a y > y*, donde y<sub>c</sub>(y*) = ${f(Pr)} ⇒ y* = ${f(ys)}:` + eq(`IP(y<sub>c</sub> > Π<sub>r</sub>) = IP(y > ${f(ys)}) = 1 − Φ((${f(ys)} − ${f(src.m)})/${f(src.s)}) = 1 − Φ(${f((ys - src.m) / src.s, 6)}) = ${vv(plr)}`);
       }
-      R.ans(pre + 'Pérdidas de la reaseguradora.', `La reaseguradora pierde dinero si lo que paga supera lo que cobra. ` + ptxt);
-      R.ans(pre + 'Recargos máximos.', `Escribiendo la prima como Π = (1 + k₁)𝔼(y) + k₂${rn(sp)}:<br>• Recargo de seguridad máximo (k₂ = 0): k₁ = Π/𝔼(y) − 1 = ${f(prima)}/${f(EY)} − 1 = ${vv(prima / EY - 1)}.<br>• Recargo por riesgo máximo (k₁ = 0): k₂ = (Π − 𝔼(y))/${rn(sp)} = (${f(prima)} − ${f(EY)})/${f(rhoY)} = ${vv((prima - EY) / rhoY)}.<br>• Con k₁ = −1 (prima proporcional al riesgo): k₂ = Π/${rn(sp)} = ${f(prima)}/${f(rhoY)} = ${vv(prima / rhoY)}.`);
+      if (R.__ap.perd) R.ans(pre + 'Pérdidas de la reaseguradora.', `La reaseguradora pierde dinero si lo que paga supera lo que cobra. ` + ptxt);
+      if (R.__ap.rec) R.ans(pre + 'Recargos máximos.', `Escribiendo la prima como Π = (1 + k₁)𝔼(y) + k₂${rn(sp)}:<br>• Recargo de seguridad máximo (k₂ = 0): k₁ = Π/𝔼(y) − 1 = ${f(prima)}/${f(EY)} − 1 = ${vv(prima / EY - 1)}.<br>• Recargo por riesgo máximo (k₁ = 0): k₂ = (Π − 𝔼(y))/${rn(sp)} = (${f(prima)} − ${f(EY)})/${f(rhoY)} = ${vv((prima - EY) / rhoY)}.<br>• Con k₁ = −1 (prima proporcional al riesgo): k₂ = Π/${rn(sp)} = ${f(prima)}/${f(rhoY)} = ${vv(prima / rhoY)}.`);
     }
     return { Eyc, rhoc, Pr, net, Eyr, rhor, prima, como, segMax: prima / EY - 1, rMax0: (prima - EY) / rhoY, rMax1: prima / rhoY, lab };
   }
@@ -1544,6 +1558,13 @@
           { id: 'mrOn', type: 'check', label: 'La reaseguradora usa otra medida (p. ej. 1,01𝔼 + 0,01·VaR₉₅)', def: false, wide: true },
           ...P.withShow(P.measFields('mr_', { type: 'VaR', lvl: '95' }, 'Medida de la reaseguradora'), v => v.mrOn)
         ]
+      },
+      {
+        title: 'Apartados adicionales', optional: true, openIf: v => v.apAdit || v.apPerd || v.apRec, fields: [
+          { id: 'apRec', type: 'check', label: 'Recargos máximos de la cartera con el reaseguro', def: false, wide: true, tag: 'exámenes' },
+          { id: 'apPerd', type: 'check', label: 'Probabilidad de que la reaseguradora pierda dinero', def: false, wide: true, tag: 'exámenes antiguos' },
+          { id: 'apAdit', type: 'check', label: 'Precio del reaseguro como suma de los precios de sus capas (aditividad)', def: false, wide: true, tag: '2/16 exámenes (2014, 2015)' }
+        ]
       }
     ],
     solve(V, { result }) {
@@ -1556,7 +1577,7 @@
         `Sin reaseguro, la prima de la cartera (ec. 71) es ${rn(sp)}${R0 ? ' − R₀' : ''} = ${vv(rhoY - R0)}.`);
       R.key('rhoY', rhoY).key('E', EY);
       if (V.s('y_src') === 'cartera') R.uses('tcl61'); if (src.normal) R.uses('norm44', 'norm45'); R.uses(MK(sp.type));
-      R.__multi = trs.length > 1;
+      R.__multi = trs.length > 1; R.__ap = { adit: V.b('apAdit'), perd: V.b('apPerd'), rec: V.b('apRec') };
       R.sec('Cartera sin reaseguro');
       R.ans('Cartera.', src.ex + (src.normal ? ` Para la normal estándar ỹ ∼ N(0,1), ${P.std01Explain(sp)}. Como la medida es invariante por traslaciones y homogénea,` + eq(`${rn(sp)} = m + s·ρ(N(0,1)) = ${f(src.m)} + ${f(T.rhoStd(sp))} × ${f(src.s)} = ${vv(rhoY)}`) : eq(P.genExplain(sp, D, rhoY, src.kind))) +
         `Sin reaseguro, la prima de la cartera es Π = ${rn(sp)} − R₀ = ${f(rhoY)} − ${f(R0)} = ${vv(rhoY - R0)}.`);
@@ -1585,11 +1606,11 @@
       return R;
     },
     examples: [
-      { id: 'e15-5', label: 'Enero 2015 · Ej. 5 · tramos 0,1 / 0,5 / 0,6, y ∼ N(1800; 600), Π = 1,1𝔼 + 0,05VaR70', values: { y_src: 'cont', y_c_fam: 'normal', y_c_normal_p_m: '1800', y_c_normal_p_s: '600', m_rho: 'VaR', m_lvl: '70', R0: '0', trs: [{ e: 'tramos: 0:0,1; 1000:0,5; 2000:0,6', t: 'c' }], k1: '0,1', k2: '0,05' } },
-      { id: 'e14-5', label: 'Enero 2014 · Ej. 5 · tramos 0,2 / 0,3 / 0,4, y ∼ N(1500; 500), Π = 1,1𝔼 + 0,1VaR70', values: { y_src: 'cont', y_c_fam: 'normal', y_c_normal_p_m: '1500', y_c_normal_p_s: '500', m_rho: 'VaR', m_lvl: '70', R0: '0', trs: [{ e: 'tramos: 0:0,2; 1000:0,3; 2000:0,4', t: 'c' }], k1: '0,1', k2: '0,1' } },
-      { id: 'e16-2cd', label: 'Enero 2016 · Ej. 2c-d · 0,7y − 0,2(y − 2.000.000)+, SW₁, k₁ = k₂ = 2 %', values: { y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '1000' }, { n: '2000', E: '100', s: '900' }, { n: '3000', E: '150', s: '1200' }, { n: '4000', E: '100', s: '800' }, { n: '3000', E: '150', s: '1200' }, { n: '2000', E: '200', s: '1400' }], m_rho: 'SW', m_a: '1', R0: '0', trs: [{ e: '0,7y − 0,2(y − 2.000.000)+', t: 'c' }], k1: '0,02', k2: '0,02' } },
-      { id: 'e15-3b', label: 'Enero 2015 · Ej. 3b · cuota-parte con retención del 80 %, SW₁, k₁ = 4 %, k₂ = 2 %', values: { y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '800' }, { n: '2000', E: '100', s: '700' }, { n: '3000', E: '150', s: '1000' }, { n: '4000', E: '100', s: '600' }, { n: '5000', E: '250', s: '1100' }], m_rho: 'SW', m_a: '1', R0: '0', trs: [{ e: '0,2y', t: 'c' }], k1: '0,04', k2: '0,02' } },
-      { id: 'e14-2d', label: 'Enero 2014 · Ej. 2d · cuota-parte con retención del 80 %, CVaR 70 %, k₁ = k₂ = 2 %', values: { y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '1000' }, { n: '2000', E: '100', s: '900' }, { n: '3000', E: '150', s: '1200' }, { n: '2000', E: '100', s: '800' }, { n: '1000', E: '150', s: '1200' }, { n: '1000', E: '200', s: '1400' }], m_rho: 'CVaR', m_lvl: '70', R0: '0', trs: [{ e: '0,2y', t: 'c' }], k1: '0,02', k2: '0,02' } },
+      { id: 'e15-5', label: 'Enero 2015 · Ej. 5 · tramos 0,1 / 0,5 / 0,6, y ∼ N(1800; 600), Π = 1,1𝔼 + 0,05VaR70', values: { apAdit: true, apPerd: true, y_src: 'cont', y_c_fam: 'normal', y_c_normal_p_m: '1800', y_c_normal_p_s: '600', m_rho: 'VaR', m_lvl: '70', R0: '0', trs: [{ e: 'tramos: 0:0,1; 1000:0,5; 2000:0,6', t: 'c' }], k1: '0,1', k2: '0,05' } },
+      { id: 'e14-5', label: 'Enero 2014 · Ej. 5 · tramos 0,2 / 0,3 / 0,4, y ∼ N(1500; 500), Π = 1,1𝔼 + 0,1VaR70', values: { apAdit: true, apPerd: true, y_src: 'cont', y_c_fam: 'normal', y_c_normal_p_m: '1500', y_c_normal_p_s: '500', m_rho: 'VaR', m_lvl: '70', R0: '0', trs: [{ e: 'tramos: 0:0,2; 1000:0,3; 2000:0,4', t: 'c' }], k1: '0,1', k2: '0,1' } },
+      { id: 'e16-2cd', label: 'Enero 2016 · Ej. 2c-d · 0,7y − 0,2(y − 2.000.000)+, SW₁, k₁ = k₂ = 2 %', values: { apPerd: true, apRec: true, y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '1000' }, { n: '2000', E: '100', s: '900' }, { n: '3000', E: '150', s: '1200' }, { n: '4000', E: '100', s: '800' }, { n: '3000', E: '150', s: '1200' }, { n: '2000', E: '200', s: '1400' }], m_rho: 'SW', m_a: '1', R0: '0', trs: [{ e: '0,7y − 0,2(y − 2.000.000)+', t: 'c' }], k1: '0,02', k2: '0,02' } },
+      { id: 'e15-3b', label: 'Enero 2015 · Ej. 3b · cuota-parte con retención del 80 %, SW₁, k₁ = 4 %, k₂ = 2 %', values: { apPerd: true, apRec: true, y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '800' }, { n: '2000', E: '100', s: '700' }, { n: '3000', E: '150', s: '1000' }, { n: '4000', E: '100', s: '600' }, { n: '5000', E: '250', s: '1100' }], m_rho: 'SW', m_a: '1', R0: '0', trs: [{ e: '0,2y', t: 'c' }], k1: '0,04', k2: '0,02' } },
+      { id: 'e14-2d', label: 'Enero 2014 · Ej. 2d · cuota-parte con retención del 80 %, CVaR 70 %, k₁ = k₂ = 2 %', values: { apPerd: true, apRec: true, y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '1000' }, { n: '2000', E: '100', s: '900' }, { n: '3000', E: '150', s: '1200' }, { n: '2000', E: '100', s: '800' }, { n: '1000', E: '150', s: '1200' }, { n: '1000', E: '200', s: '1400' }], m_rho: 'CVaR', m_lvl: '70', R0: '0', trs: [{ e: '0,2y', t: 'c' }], k1: '0,02', k2: '0,02' } },
       { id: 'e22-2b', label: 'Enero 2022 · Ej. 2b · stop-loss (y − 1.550.000)+, CVaR 99 %, k₁ = k₂ = 1 %', values: { y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '1000' }, { n: '2500', E: '100', s: '950' }, { n: '4000', E: '150', s: '1800' }, { n: '3000', E: '200', s: '3000' }], m_rho: 'CVaR', m_lvl: '99', R0: '0', trs: [{ e: '(y − 1.550.000)+', t: 'c' }], k1: '0,01', k2: '0,01' } },
       { id: 'e20-2bc', label: 'Enero 2020 · Ej. 2b-c · 0,1y + 0,5(y − 1.700.000)+, SW₁, k₂ = 4 %', values: { y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '1000' }, { n: '2500', E: '100', s: '950' }, { n: '4000', E: '150', s: '1800' }, { n: '3000', E: '200', s: '3000' }], m_rho: 'SW', m_a: '1', R0: '0', trs: [{ e: '0,1y + 0,5(y − 1.700.000)+', t: 'c' }], k1: '0', k2: '0,04' },
         expect: [{ k: 'rhoY', l: 'SW<sub>1</sub>(−y)', v: 1883369.11, src: 'con SW₁(N(0,1)) simulada' }, { k: 'Eyc', l: '𝔼(y<sub>c</sub>)', v: 169032.2937, src: 'Monte Carlo' }, { k: 'rhoc', l: 'SW<sub>1</sub>(−y<sub>c</sub>)', v: 285271.2768 }, { k: 'Pr', l: 'Π(y<sub>c</sub>)', v: 180443.1448 }, { k: 'prima', l: 'Nueva prima', v: 1778540.978 }, { k: 'seg', l: 'k₁ máximo', v: 0.147445792 }, { k: 'r0', l: 'k₂ máximo', v: 0.121346887 }] },

@@ -96,6 +96,8 @@ const UI = (function () {
   // Abre una herramienta dentro de su ejercicio práctico (o de su tema si no pertenece a ninguno)
   const goTool = (id, exId) => { const p = practicoOfTool(id); go(p ? p.id : toolById(id).tema, id, exId); };
   const allFields = t => t.groups.flatMap(g => g.fields);
+  // Etiqueta de procedencia de un apartado: «6/16 exámenes», «clase», «propuesto», «apoyo»…
+  const tagHtml = tg => tg ? ` <span class="src-tag${/clase|propuesto|apoyo|macro/i.test(tg) && !/\d+\/16/.test(tg) ? ' src-cl' : ''}">${tg}</span>` : '';
   // Abre otra herramienta con unos datos ya cargados (p. ej. la cartera obtenida por regresión → Recargos)
   const openWith = (id, vals) => { const t = toolById(id); state.vals[id] = Object.assign(defaults(t), JSON.parse(JSON.stringify(vals))); save(t); delete state.lastRes[id]; delete state.lastEx[id]; goTool(id); setTimeout(solveCurrent, 0); };
 
@@ -191,7 +193,7 @@ const UI = (function () {
     if (f.type === 'check') {
       const cb = h('input', { type: 'checkbox', id, onchange: e => { vals[f.id] = e.target.checked; onChange(f); } });
       cb.checked = !!vals[f.id];
-      wrap.append(cb, h('label', { for: id, html: f.label }));
+      wrap.append(cb, h('label', { for: id, html: f.label + tagHtml(f.tag) }));
       if (f.help) wrap.append(h('div', { class: 'help', html: f.help, style: { gridColumn: '1/-1' } }));
       return wrap;
     }
@@ -308,6 +310,13 @@ const UI = (function () {
         : h('div', { class: 'ce-p' }, cp(), p.lab ? h('span', { class: 'ce-lab', html: p.lab }) : null, p.lab ? ' ' : null, h('span', { html: p.html }));
       const body = h('div', { class: 'caja-examen-body' });
       let cur = body;
+      if (r.exam.length && !r.exam[0].sec) r.exam.unshift({ sec: t.base || 'Resolución' });
+      if (t.secOrder && !r.__ordered) {   // apartados en el orden lógico de la herramienta (la resolución base siempre primero)
+        const groups = []; r.exam.forEach(p => { if (p.sec) groups.push({ sec: p.sec, items: [p] }); else groups[groups.length - 1].items.push(p); });
+        const idx = g => { const k = t.secOrder.findIndex(x => g.sec.startsWith(x)); return k < 0 ? 999 : k; };
+        const first = groups.shift(); groups.sort((a, b) => idx(a) - idx(b));
+        r.exam = [first, ...groups].flatMap(g => g.items); r.__ordered = true;
+      }
       for (const p of r.exam) {
         if (p.sec) {
           cur = h('div', { class: 'ce-sec' });
@@ -402,7 +411,7 @@ const UI = (function () {
       const grp = h('div', { class: 'nv-grp' + (open ? ' open' : ''), style: { '--tc': color } },
         h('button', { type: 'button', class: 'nv-gh', onclick: () => { closeDrawer(); go(key); } }, h('span', { class: 'nv-num' }, num), h('span', { class: 'nv-gt', html: title })));
       const list = h('div', { class: 'nv-tools' });
-      for (const t of tools) list.append(navItem(t.title, { on: open && state.toolByTema[key] === t.id, go: () => go(key, t.id), badge: t.freq ? `${t.freq}/${t.nEx}` : null, title: t.freq ? `Sale en ${t.freq} de ${t.nEx} exámenes` : null }));
+      for (const t of tools) list.append(navItem(t.title, { on: open && state.toolByTema[key] === t.id, go: () => go(key, t.id), badge: t.freq ? `${t.freq}/${t.nEx}` : (t.srcTag || null), title: t.freq ? `Sale en ${t.freq} de ${t.nEx} exámenes` : null }));
       grp.append(list);
       return grp;
     };
@@ -460,7 +469,7 @@ const UI = (function () {
     } else wrap.append(h('div', { class: 'page-h' },
       h('div', { class: 'page-k' }, h('span', { class: 'chip-n' }, 'Tema ' + n), tm.title),
       h('h2', { html: cur.title }), h('p', { html: cur.short })));
-    if (tools.length > 1) wrap.append(h('div', { class: 'seg' }, tools.map(t => h('button', { type: 'button', class: 'seg-b' + (t === cur ? ' on' : ''), onclick: () => go(n, t.id), html: (P_ ? `<span class="seg-t">T${t.tema}</span> ` : '') + t.title + (P_ && t.freq ? ` <small class="seg-f">· ${t.freq}/${t.nEx}</small>` : ''), title: t.freq ? `Sale en ${t.freq} de ${t.nEx} exámenes` : '' }))));
+    if (tools.length > 1) wrap.append(h('div', { class: 'seg' }, tools.map(t => h('button', { type: 'button', class: 'seg-b' + (t === cur ? ' on' : ''), onclick: () => go(n, t.id), html: (P_ ? `<span class="seg-t">T${t.tema}</span> ` : '') + t.title + (P_ && (t.freq || t.srcTag) ? ` <small class="seg-f">· ${t.freq ? t.freq + '/' + t.nEx : t.srcTag}</small>` : ''), title: t.freq ? `Sale en ${t.freq} de ${t.nEx} exámenes` : '' }))));
     if (tm.formulas && tm.formulas.length) {
       wrap.append(h('details', { class: 'formulas' }, h('summary', null, `Fórmulas clave del tema ${tm.n}`),
         h('div', { class: 'fgrid' }, tm.formulas.map(f => h('div', { class: 'fitem' }, h('b', null, f[0]), h('div', { class: 'fx', html: f[1] }))))));
@@ -495,8 +504,8 @@ const UI = (function () {
     t.groups.forEach((g, gi) => {
       const grid = h('div', { class: 'fg' }, g.fields.map(f => renderField(t, f, vals, onChange)));
       let box;
-      if (g.optional) { const tt = g.title.replace(/\s*\(opcional\)\s*$/i, ''); box = h('details', { class: 'opt', 'data-g': gi }, h('summary', { html: /^Apartado/.test(tt) ? tt : 'Apartado · ' + tt }), grid); if (g.open || (g.openIf && g.openIf(vals))) box.open = true; }
-      else box = h('fieldset', { 'data-g': gi }, g.title ? h('legend', null, g.title) : null, grid);
+      if (g.optional) { const tt = g.title.replace(/\s*\(opcional\)\s*$/i, ''); box = h('details', { class: 'opt', 'data-g': gi }, h('summary', { html: (/^Apartado/.test(tt) ? tt : 'Apartado · ' + tt) + tagHtml(g.tag) }), grid); if (g.open || (g.openIf && g.openIf(vals))) box.open = true; }
+      else box = h('fieldset', { 'data-g': gi }, g.title ? h('legend', { html: g.title + tagHtml(g.tag) }) : null, grid);
       root.append(box);
     });
     root.append(h('div', { class: 'def-warn', style: { display: 'none' } }));

@@ -142,25 +142,25 @@
       },
       {
         title: 'Modelos que pide el enunciado', fields: [
-          { id: 'mSd', type: 'check', label: 'σ(y) por regresión de y²: σ(y) = √(𝔼(y²) − 𝔼(y)²)', def: false, wide: true, show: v => v.resp === 'y' },
-          { id: 'mLin', type: 'check', label: 'Regresión lineal (mínimos cuadrados) — con casos favorables: sobre logit(p) / Φ⁻¹(p)', def: true, wide: true },
-          { id: 'mML', type: 'check', label: 'Máxima verosimilitud (logit, probit o logaritmo)', def: false, wide: true, show: isB },
+          { id: 'mSd', tag: 'clase', type: 'check', label: 'σ(y) por regresión de y²: σ(y) = √(𝔼(y²) − 𝔼(y)²)', def: false, wide: true, show: v => v.resp === 'y' },
+          { id: 'mLin', tag: '3/4 exámenes de regresión', type: 'check', label: 'Regresión lineal (mínimos cuadrados) — con casos favorables: sobre logit(p) / Φ⁻¹(p)', def: true, wide: true },
+          { id: 'mML', tag: '2/4 exámenes de regresión', type: 'check', label: 'Máxima verosimilitud (logit, probit o logaritmo)', def: false, wide: true, show: isB },
           { id: 'link', type: 'sel', label: 'Función de enlace', def: 'logit', opts: [['logit', 'logit: log(p/(1 − p))'], ['probit', 'probit: Φ⁻¹(p)'], ['ambos', 'logit y probit']], show: v => v.resp === 'bin' },
-          { id: 'mQR', type: 'check', label: 'Regresión de cuantiles (VaR)', def: true, wide: true },
+          { id: 'mQR', tag: '2/4 exámenes de regresión', type: 'check', label: 'Regresión de cuantiles (VaR)', def: true, wide: true },
           { id: 'qrl', type: 'text', label: 'Niveles del VaR (%)', def: '95', ph: 'p. ej. 95; 90', show: v => v.mQR },
-          { id: 'mTr', type: 'check', label: 'CVaR por tramos de la regresión cuantílica', def: false, wide: true },
+          { id: 'mTr', tag: '1/4 exámenes · clase', type: 'check', label: 'CVaR por tramos de la regresión cuantílica', def: false, wide: true },
           { id: 'trl', type: 'num', label: 'Nivel del CVaR (%)', def: '95', show: v => v.mTr },
           { id: 'trm', type: 'text', label: 'Niveles de los tramos que usa el enunciado (opcional)', def: '', ph: 'p. ej. 95; 99,8', help: 'Si el enunciado aproxima los tramos con unos niveles concretos; si no, se usan los tramos exactos', show: v => v.mTr },
-          { id: 'mEx', type: 'check', label: 'Regresión de expectiles', def: false, wide: true },
+          { id: 'mEx', tag: 'macro de clase', type: 'check', label: 'Regresión de expectiles', def: false, wide: true },
           { id: 'exm', type: 'num', label: 'μ del expectil', def: '0,2', show: v => v.mEx }
         ]
       },
       {
         title: 'Clientes / pólizas a evaluar (opcional)', optional: true, openIf: v => (v.cli || []).length, fields: [
           { id: 'cli', type: 'rows', label: 'Una fila por cliente o grupo de pólizas: nº de pólizas (sólo si se forma una cartera) y valores de los factores', cols: [{ id: 'n', label: 'Pólizas', opt: true }, { id: 'x1', label: 'X₁', opt: true }, { id: 'x2', label: 'X₂', opt: true }, { id: 'x3', label: 'X₃', opt: true }], def: [], wide: true },
-          { id: 'fd', type: 'check', label: 'Función de distribución en ese punto a partir de las rectas cuantílicas (todos los niveles)', def: false, wide: true },
+          { id: 'fd', tag: '1/4 exámenes', type: 'check', label: 'Función de distribución en ese punto a partir de las rectas cuantílicas (todos los niveles)', def: false, wide: true },
           { id: 'fneg', type: 'check', label: '… de −y (o −P(A)) en lugar de y', def: false, show: v => v.fd },
-          { id: 'worst', type: 'check', label: 'Criterio del caso peor entre los modelos (P(A) o 𝔼)', def: false, wide: true },
+          { id: 'worst', tag: '1/4 exámenes', type: 'check', label: 'Criterio del caso peor entre los modelos (P(A) o 𝔼)', def: false, wide: true },
           { id: 'wdir', type: 'sel', label: 'Lo más desfavorable es', def: 'min', opts: [['min', 'el valor más bajo (p. ej. menos clientes aceptan)'], ['max', 'el valor más alto (p. ej. más siniestralidad)']], show: v => v.worst }
         ]
       },
