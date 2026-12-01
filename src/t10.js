@@ -22,7 +22,7 @@
     ]
   });
 
-  const MODOS = [['gp', 'Gamma–Poisson: λ ∼ Gamma(α; β) y N|λ Poisson'], ['beta', 'Beta para IP(N = n) (y beta para IP(N ≤ k))'], ['buhl', 'Bühlmann a partir de los momentos (𝔼, media de varianzas, varianza de medias)'], ['clas', 'Credibilidad clásica (margen de error θ y nivel β)']];
+  const MODOS = [['gp', 'Gamma–Poisson: λ ∼ Gamma(α; β) y N|λ Poisson'], ['beta', 'Beta para IP(N = n) (y beta para IP(N ≤ k))'], ['buhl', 'Bühlmann a partir de los momentos (𝔼, media de varianzas, varianza de medias)'], ['clas', 'Credibilidad clásica (margen de error θ y nivel β)'], ['pfun', 'Beta sobre un parámetro p del que dependen varias probabilidades de N (propuesto)'], ['grp', 'Grupos dados por peso, media y desviación: Bühlmann y Bayes (propuesto)']];
   const isM = (...ms) => v => ms.includes(v.modo);
   const prOn = v => (v.modo === 'gp' || v.modo === 'beta') && v.prOn;
 
@@ -86,10 +86,25 @@
         ]
       },
       {
+        title: 'Beta sobre un parámetro p', fields: [
+          { id: 'pfx', type: 'rows', label: 'Distribución de N: IP(N = n) como número o fórmula de p', cols: [{ id: 'n', label: 'n', w: '20%' }, { id: 'pr', label: 'IP(N = n)', type: 'text' }], def: [{ n: '0', pr: '0,2' }, { n: '1', pr: '0,3' }, { n: '2', pr: 'p' }, { n: '3', pr: '0,5 - p' }], show: isM('pfun'), help: 'Escribe p para la probabilidad desconocida' },
+          { id: 'pu', type: 'num', label: 'u de la beta de p', def: '10', show: isM('pfun') }, { id: 'pv', type: 'num', label: 'v de la beta de p', def: '40', show: isM('pfun') }
+        ]
+      },
+      {
+        title: 'Grupos de asegurados', fields: [
+          { id: 'gx', type: 'rows', label: 'Un grupo por fila: peso (frecuencia relativa), media y desviación de y', cols: [{ id: 'w', label: 'Peso' }, { id: 'm', label: 'Media' }, { id: 'sd', label: 'Desviación' }], def: [{ w: '20%', m: '100', sd: '1000' }, { w: '50%', m: '150', sd: '1000' }, { w: '30%', m: '200', sd: '1500' }], show: isM('grp') },
+          { id: 'gBay', type: 'check', label: 'Además: Bayes con una distribución para y en cada grupo y prima Π = a𝔼 + bρ', def: false, wide: true, show: isM('grp') },
+          { id: 'gFam', type: 'sel', label: 'Distribución de y en cada grupo', def: 'lognormal', opts: [['lognormal', 'Log-normal'], ['gamma', 'Gamma'], ['normal', 'Normal']], show: v => v.modo === 'grp' && v.gBay },
+          ...P.withShow(P.measFields('g_', { type: 'CVaR', lvl: '90' }), v => v.modo === 'grp' && v.gBay),
+          { id: 'gA', type: 'num', label: 'a (de 𝔼)', def: '1', show: v => v.modo === 'grp' && v.gBay }, { id: 'gB', type: 'num', label: 'b (de ρ)', def: '0,2', show: v => v.modo === 'grp' && v.gBay }
+        ]
+      },
+      {
         title: 'Datos del asegurado', fields: [
-          { id: 'obs', type: 'text', label: 'Observaciones (separadas por «;»)', def: '0; 2; 2; 0', ph: 'p. ej. 0; 1; 0', help: 'Nº de siniestros (o costes, en Bühlmann) de cada año', wide: true, show: isM('gp', 'beta', 'buhl') },
-          { id: 'hN', type: 'num', label: 'o bien: nº de datos h', def: '', ph: 'si no hay lista', show: isM('gp', 'buhl', 'clas') },
-          { id: 'mN', type: 'num', label: 'y su media muestral', def: '', ph: 'p. ej. 0', show: isM('gp', 'buhl', 'clas') }
+          { id: 'obs', type: 'text', label: 'Observaciones (separadas por «;»)', def: '0; 2; 2; 0', ph: 'p. ej. 0; 1; 0', help: 'Nº de siniestros (o costes, en Bühlmann) de cada año', wide: true, show: isM('gp', 'beta', 'buhl', 'pfun', 'grp') },
+          { id: 'hN', type: 'num', label: 'o bien: nº de datos h', def: '', ph: 'si no hay lista', show: isM('gp', 'buhl', 'clas', 'grp') },
+          { id: 'mN', type: 'num', label: 'y su media muestral', def: '', ph: 'p. ej. 0', show: isM('gp', 'buhl', 'clas', 'grp') }
         ]
       },
       {
@@ -218,6 +233,66 @@
         return R;
       }
 
+      if (modo === 'pfun') {
+        const rows = (V.raw.pfx || []).filter(r => String(r.n || '').trim() !== '').map((r, i) => ({ n: T.parseNum(r.n), txt: String(r.pr || '').trim(), g: T.compileExpr(String(r.pr || '0'), ['p']) }));
+        if (!rows.length) throw new Error('Escribe la distribución de N.');
+        const u = V.n('pu', { pos: 1 }), v = V.n('pv', { pos: 1 });
+        if (!(h > 0)) throw new Error('Escribe las observaciones del asegurado.');
+        const prob = (n, p) => { const r = rows.find(x => Math.abs(x.n - n) < 1e-9); if (!r) throw new Error(`La observación ${f(n)} no está entre los valores de N.`); return r.g(p); };
+        const EN = p => rows.reduce((a, r) => a + r.n * r.g(p), 0);
+        const ok = p => rows.every(r => { const q = r.g(p); return q >= -1e-12 && q <= 1 + 1e-12; }) && Math.abs(rows.reduce((a, r) => a + r.g(p), 0) - 1) < 1e-6;
+        const K = 20000; let Z0 = 0, Z1 = 0, E0 = 0, E1 = 0, P0 = 0, P1 = 0, lmax = -Infinity, pLo = 1, pHi = 0;
+        const L = [];
+        for (let k = 0; k < K; k++) { const p = (k + 0.5) / K; if (!ok(p)) { L.push(null); continue; } pLo = Math.min(pLo, p); pHi = Math.max(pHi, p);
+          const lp = (u - 1) * Math.log(p) + (v - 1) * Math.log(1 - p); let ll = 0; for (const o of obs) ll += Math.log(Math.max(prob(o, p), 1e-300)); L.push([p, lp, ll]); lmax = Math.max(lmax, lp + ll); }
+        let lpm = -Infinity; L.forEach(x => { if (x) lpm = Math.max(lpm, x[1]); });
+        L.forEach(x => { if (!x) return; const [p, lp, ll] = x, w0 = Math.exp(lp - lpm), w1 = Math.exp(lp + ll - lmax), e = EN(p); Z0 += w0; Z1 += w1; E0 += w0 * e; E1 += w1 * e; P0 += w0 * p; P1 += w1 * p; });
+        if (!(Z0 > 0)) throw new Error('No hay ningún valor de p en (0, 1) para el que las probabilidades sean válidas.');
+        E0 /= Z0; E1 /= Z1; P0 /= Z0; P1 /= Z1; const red = (E0 - E1) / E0;
+        const cnt = {}; obs.forEach(o => { cnt[o] = (cnt[o] || 0) + 1; });
+        const fac = Object.keys(cnt).map(Number).sort((a, b) => a - b).map(n => { const r = rows.find(x => Math.abs(x.n - n) < 1e-9); const isC = !/p/.test(r.txt); return isC ? null : `(${T.prettyF(r.txt)})${cnt[n] > 1 ? `<sup>${cnt[n]}</sup>` : ''}`; }).filter(Boolean);
+        const trunc = pLo > 1e-3 || pHi < 1 - 1e-3;
+        R.tile('𝔼(p) a priori', P0).tile('𝔼(p) a posteriori', P1, { main: true }).tile('𝔼(N) a priori', E0).tile('𝔼(N) a posteriori', E1, { main: true }).tile(red >= 0 ? 'Reducción' : 'Recargo', Math.abs(red), { pct: 1, main: true });
+        R.key('Ep0', P0).key('Ep1', P1).key('E0', E0).key('E1', E1).key('red', red);
+        R.sec('Bonus-malus con una beta sobre p').ans('Modelo.', `La distribución de N depende de un parámetro desconocido p: ${rows.map(r => `IP(N = ${f(r.n)}) = ${T.prettyF(r.txt)}`).join(', ')}. A priori p ∼ Beta(u = ${f(u)}; v = ${f(v)}), con densidad proporcional a p<sup>u−1</sup>(1 − p)<sup>v−1</sup>${trunc ? `, restringida a los p que dan probabilidades válidas (${f(pLo, 4)} ≤ p ≤ ${f(pHi, 4)})` : ''}. La frecuencia esperada para un valor de p es` +
+          eq(`𝔼(N | p) = ${rows.map(r => `${f(r.n)}·(${T.prettyF(r.txt)})`).join(' + ')}`) + `y a priori 𝔼(N) = 𝔼(𝔼(N|p)) = ${vv(E0)} (con 𝔼(p) = ${f(P0)}${trunc ? '' : ` = u/(u + v)`}).`)
+          .ans('Distribución a posteriori.', `Se observan ${obsTxt}. Por el teorema de Bayes, la densidad a posteriori de p es la a priori por la verosimilitud (las probabilidades que no dependen de p son constantes y se simplifican):` +
+          eq(`π(p | datos) ∝ p<sup>${f(u)}−1</sup>(1 − p)<sup>${f(v)}−1</sup>${fac.length ? '·' + fac.join('·') : ''}`) +
+          (fac.length && fac.every(x => /^\(p\)/.test(x)) && !trunc ? `que es otra beta, Beta(${f(u + obs.filter(o => /^p$/.test(rows.find(x => Math.abs(x.n - o) < 1e-9).txt)).length)}; ${f(v)}). ` : 'Integrando numéricamente (o identificando la beta, si la verosimilitud solo tiene potencias de p y de 1 − p): ') +
+          eq(`𝔼(p | datos) = ${vv(P1)}; &nbsp; 𝔼(N | datos) = ${vv(E1)}`))
+          .ans('Variación de la prima.', `Con prima pura 𝔼(y) = 𝔼(N)·𝔼(S) y con el principio del valor esperado (Π = (1 + k)𝔼(y)), el porcentaje de variación es el mismo, porque 𝔼(S) y (1 + k) se simplifican:` +
+          eq(`(${f(E0)} − ${f(E1)})/${f(E0)} = ${vv(red)} ⇒ ${redTxt(red)} del ${pct(Math.abs(red))}`));
+        return R;
+      }
+      if (modo === 'grp') {
+        const gs = V.rows('gx'); if (!gs.length) throw new Error('Añade los grupos.');
+        const nP = P.normP(gs.map(g => g.w), 'los grupos'); gs.forEach((g, i) => { g.w = nP.ps[i]; });
+        if (!(h > 0)) throw new Error('Escribe las observaciones del asegurado (o h y la media).');
+        const mb = gs.reduce((a, g) => a + g.w * g.m, 0), Ve = gs.reduce((a, g) => a + g.w * (g.m - mb) ** 2, 0), Ev = gs.reduce((a, g) => a + g.w * g.sd * g.sd, 0);
+        R.sec('Bühlmann con grupos').ans('Momentos de la población.', `Cada asegurado pertenece a un grupo Λ (desconocido) con probabilidades ${gs.map(g => f(g.w)).join(', ')}. Con la media y la desviación de cada grupo:` +
+          eq(`𝔼(y) = Σ wᵢ mᵢ = ${gs.map(g => `${f(g.w)} × ${f(g.m)}`).join(' + ')} = ${vv(mb)}`) +
+          eq(`σ²(𝔼(y|Λ)) = Σ wᵢ(mᵢ − 𝔼(y))² = ${gs.map(g => `${f(g.w)} × (${f(g.m)} − ${f(mb)})²`).join(' + ')} = ${vv(Ve)}`) +
+          eq(`𝔼(σ²(y|Λ)) = Σ wᵢσᵢ² = ${gs.map(g => `${f(g.w)} × ${f(g.sd)}²`).join(' + ')} = ${vv(Ev)}`));
+        if (!(Ve > 0)) throw new Error('Todos los grupos tienen la misma media: la varianza de medias es 0 y la credibilidad de Bühlmann da z = 0.');
+        P.buhlmann(R, { E: mb, Ev, Ve, h, xb, sym: 'y', quien: 'este asegurado', noSec: true });
+        if (V.b('gBay')) {
+          if (!obs.length) throw new Error('Para Bayes hacen falta las observaciones una a una.');
+          const fam = V.s('gFam'), sp = P.buildMeas(V, 'g_'), A = V.n('gA'), B = V.n('gB');
+          const mk = g => fam === 'lognormal' ? T.lognormalMoments(g.m, g.sd) : fam === 'gamma' ? T.gammaD((g.m / g.sd) ** 2, g.sd * g.sd / g.m) : T.normal(g.m, g.sd);
+          const Ds = gs.map(mk), ll = Ds.map(D => obs.reduce((a, o) => a + Math.log(Math.max(D.pdf(o), 1e-300)), 0)), lm = Math.max(...ll);
+          const lw = gs.map((g, i) => g.w * Math.exp(ll[i] - lm)), sw = lw.reduce((a, b) => a + b, 0), post = lw.map(x => x / sw);
+          const M0 = T.mixtureDist(Ds, gs.map(g => g.w)), M1 = T.mixtureDist(Ds, post);
+          const r0 = T.risk(M0, sp), r1 = T.risk(M1, sp), P0 = A * M0.mean + B * r0, P1 = A * M1.mean + B * r1, redP = (P0 - P1) / P0, redE = (M0.mean - M1.mean) / M0.mean;
+          R.key('postG', post[0]).key('E1bay', M1.mean).key('prima0', P0).key('prima1', P1).key('redPbay', redP);
+          const nmF = fam === 'lognormal' ? 'log-normal' : fam;
+          R.sec('Bayes con los grupos y prima con riesgo').ans('Probabilidades a posteriori de cada grupo.', `Si en cada grupo y es ${nmF} con la media y la desviación del cuadro, la verosimilitud de los datos (${obsTxt}) en el grupo i es el producto de densidades Πⱼ fᵢ(yⱼ). Por Bayes:` +
+            eq(`IP(grupo i | datos) = wᵢ·Πⱼfᵢ(yⱼ)/Σₗ wₗ·Πⱼfₗ(yⱼ) ⇒ ${post.map((p, i) => `grupo ${i + 1}: ${vv(p)}`).join('; ')}`) + `(log-verosimilitudes ${ll.map(x => f(x, 6)).join(', ')}).`)
+            .ans('Prima a priori y a posteriori.', `El asegurado genérico tiene como distribución la mixtura de los grupos con los pesos a priori; el observado, con los pesos a posteriori. Con Π = ${f(A)}𝔼(y) + ${f(B)}${rn(sp)} sobre cada mixtura:` +
+            eq(`A priori: 𝔼 = ${f(M0.mean)}, ${rn(sp)} = ${f(r0)} ⇒ Π = ${f(A)} × ${f(M0.mean)} + ${f(B)} × ${f(r0)} = ${vv(P0)}<br>A posteriori: 𝔼 = ${f(M1.mean)}, ${rn(sp)} = ${f(r1)} ⇒ Π = ${f(A)} × ${f(M1.mean)} + ${f(B)} × ${f(r1)} = ${vv(P1)}`) +
+            `La prima pura ${redE >= 0 ? 'baja' : 'sube'} un ${pct(Math.abs(redE))} y la prima con riesgo ${redP >= 0 ? 'baja' : 'sube'} un ${pct(Math.abs(redP))}. Bühlmann solo usa la media muestral y no permite tarificar con una medida de riesgo: para eso hace falta la distribución a posteriori, que da Bayes.`);
+        }
+        return R;
+      }
       if (modo === 'buhl') {
         const E = V.n('bE'), Iin = V.nOpt('bI');
         let Ev, Ve;
@@ -244,6 +319,11 @@
       return R;
     },
     examples: [
+      { id: 'p24', label: 'Propuesto 24 · λ ∼ Gamma(4; 0,15), N = 0, 0, 1; Bühlmann y prima 𝔼 + 0,2CVaR90 con severidad N(5; 1,5)', values: { modo: 'gp', ga: '4', gb: '0,15', obs: '0; 0; 1', apBuhl: true, prOn: true, fq: 'bn', S_fam: 'normal', S_normal_p_m: '5', S_normal_p_s: '1,5', m_rho: 'CVaR', m_lvl: '90', A: '1', B: '0,2' } },
+      { id: 'p25', label: 'Propuesto 25 · λ ∼ Gamma(5; 0,1): dos años sin siniestros y años para un 50 %', values: { modo: 'gp', ga: '5', gb: '0,1', obs: '0; 0', tg: '50%', apObs: true } },
+      { id: 'p30', label: 'Propuesto 30 · 𝔼(y|Λ) ∼ Gamma(5; 8), 𝔼(σ²(y|Λ)) = 300, y = 10, 20, 30', values: { modo: 'buhl', bE: '40', bVm: '320', bEv: '300', obs: '10; 20; 30' } },
+      { id: 'p26', label: 'Propuesto 26 · IP(N = 2) = p ∼ Beta(10; 40), IP(N = 3) = 0,5 − p; N = 1, 0, 0, 2, 0', values: { modo: 'pfun', pfx: [{ n: '0', pr: '0,2' }, { n: '1', pr: '0,3' }, { n: '2', pr: 'p' }, { n: '3', pr: '0,5 - p' }], pu: '10', pv: '40', obs: '1; 0; 0; 2; 0' } },
+      { id: 'p27', label: 'Propuesto 27 · tres grupos (peso, media, desviación), datos 80, 120, 80, 90, 140; Bayes log-normal y 𝔼 + 0,2CVaR₉₀', values: { modo: 'grp', gx: [{ w: '20%', m: '100', sd: '1000' }, { w: '50%', m: '150', sd: '1000' }, { w: '30%', m: '200', sd: '1500' }], obs: '80; 120; 80; 90; 140', gBay: true, gFam: 'lognormal', g_rho: 'CVaR', g_lvl: '90', gA: '1', gB: '0,2' } },
       { id: 'e26-2a', label: 'Enero 2026 · Ej. 2a · λ ∼ Gamma(1; 2), N = 0, 2, 2, 0', values: { apBuhl: true, apObs: true, apPeso: true, modo: 'gp', ga: '1', gb: '2', obs: '0; 2; 2; 0' }, expect: [{ k: 'E1', l: '𝔼 a posteriori', v: 10 / 9 }, { k: 'red', l: 'Reducción', v: 0.444444444 }] },
       { id: 'e26-2b', label: 'Enero 2026 · Ej. 2b · prima 1,05𝔼 + 0,05CVaR95 con log-normal(1000; 500)', values: { modo: 'gp', ga: '1', gb: '2', obs: '0; 2; 2; 0', prOn: true, fq: 'bn', S_fam: 'lognormal', S_lognormal_mode: 'mom', S_lognormal_mom_E: '1000', S_lognormal_mom_sd: '500', m_rho: 'CVaR', m_lvl: '95', A: '1,05', B: '0,05' },
         expect: [{ k: 'rhoPri', l: 'CVaR<sub>95%</sub>(−y) a priori', v: 9770.040799, src: 'Monte Carlo' }, { k: 'rhoPost', l: 'CVaR<sub>95%</sub>(−y) a posteriori', v: 4730.701926, src: 'Monte Carlo' }],

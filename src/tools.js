@@ -112,7 +112,15 @@
           { id: 'p', type: 'num', label: 'Probabilidad p para el cuantil', def: '0,95', help: 'Admite 0,95 o 95 %' },
           { id: 's', type: 'num', label: 'Umbral s (exceso, franquicia, límite)', def: '', ph: 'opcional', help: 'Calcula 𝔼((y − s)⁺), 𝔼(min{y, s}) y la cola por encima de s' }
         ]
-      }
+      },
+      { title: 'VaR y CVaR con fórmula explícita', optional: true, openIf: v => v.apVC, tag: 'propuesto', fields: [
+        { id: 'apVC', type: 'check', label: 'Expresión explícita de VaR₁₋μ(−y) y CVaR₁₋μ(−y) y su valor', def: false, wide: true },
+        { id: 'vcL', type: 'num', label: 'Nivel de confianza 1 − μ (%)', def: '95', show: v => v.apVC }
+      ] },
+      { title: 'Máximo de n severidades independientes', optional: true, openIf: v => v.mxN, tag: 'propuesto', fields: [
+        { id: 'mxN', type: 'num', label: 'n (nº de severidades)', def: '', ph: 'p. ej. 10', help: 'y = max(S₁, …, Sₙ) con Sᵢ independientes con la distribución de arriba' },
+        { id: 'mxSim', type: 'num', label: 'Tamaño de la simulación', def: '5000', show: v => v.mxN }
+      ] }
     ],
     solve(V, { result }) {
       const R = result();
@@ -147,6 +155,11 @@
         else if (b.fam === 'lognormal') how = `e<sup>m + sΦ<sup>−1</sup>(p)</sup> = e<sup>${f(D.mu, 8)} + ${f(D.sg, 8)} × ${f(zp, 8)}</sup> = e<sup>${f(D.mu + D.sg * zp, 8)}</sup>`;
         else if (b.fam === 'exponencial') how = `−β·log(1 − p) = −${f(D.mean)} × log(${f(1 - p)})`;
         else if (b.fam === 'pareto') how = `β((1 − p)<sup>−1/α</sup> − 1) = ${f(D.be)} × (${f(1 - p)}<sup>−1/${f(D.al)}</sup> − 1)`;
+        else if (b.fam === 'uniforme') how = `a + p(b − a) = ${f(D.a)} + ${f(p)} × ${f(D.b - D.a)}`;
+        else if (b.fam === 'weibull') how = `m + β(−log(1 − p))<sup>1/α</sup> = ${f(D.m)} + ${f(D.be)} × (−log ${f(1 - p)})<sup>1/${f(D.al)}</sup>`;
+        else if (b.fam === 'frechet') how = `m + s(−log p)<sup>−1/α</sup> = ${f(D.m)} + ${f(D.s)} × (−log ${f(p)})<sup>−1/${f(D.al)}</sup>`;
+        else if (b.fam === 'gumbel') how = `μ − β·log(−log p) = ${f(D.mu)} − ${f(D.be)} × log(−log ${f(p)})`;
+        else if (b.fam === 'gpd') how = `(η/ξ)((1 − p)<sup>−ξ</sup> − 1) = (${f(D.eta)}/${f(D.xi)}) × (${f(1 - p)}<sup>−${f(D.xi)}</sup> − 1)`;
         else if (b.fam === 'gamma' && Math.abs(D.al - Math.round(D.al)) < 1e-12) how = `el x que cumple F(x) = ${f(p)}; para la Erlang, F(x) = 1 − e<sup>−x/β</sup>Σ<sub>k<α</sub>(x/β)<sup>k</sup>/k!, y resolviendo numéricamente`;
         else if (b.fam === 'gamma') how = `el x que cumple F(x) = ${f(p)} (F es la gamma incompleta), resolviendo numéricamente`;
         R.step(`Cuantil (percentil ${T.fmtPctLevel(p)})`, eq(`F<sup>−1</sup>(${f(p)}) = ${how} = ${vv(q)}`) + `Coincide con VaR<sub>${T.fmtPctLevel(p)}</sub>(−y) si y es una pérdida (ec. 31).`);
@@ -170,11 +183,51 @@
         const slF = gam ? gam.replace(/\bs\b/g, f(s)) : par ? par : b.fam === 'exponencial' ? `β·e<sup>−s/β</sup> = ${f(D.mean)} × e<sup>−${f(s)}/${f(D.mean)}</sup>` : b.fam === 'normal' ? `σφ((s − 𝔼)/σ) + (𝔼 − s)(1 − Φ((s − 𝔼)/σ)) = ${f(D.sd)}·φ(${f((s - D.mean) / D.sd, 6)}) + (${f(D.mean - s)})·${f(1 - T.Phi((s - D.mean) / D.sd), 8)}` : b.fam === 'lognormal' ? `𝔼(y)[1 − Φ((log U − m − s²)/s)] − U·[1 − Φ((log U − m)/s)] (U = umbral; m, s del logaritmo) = ${f(D.mean)} × ${f(1 - T.Phi((Math.log(s) - D.mu - D.sg * D.sg) / D.sg), 8)} − ${f(s)} × ${f(1 - T.Phi((Math.log(s) - D.mu) / D.sg), 8)}` : `∫<sub>${f(s)}</sub><sup>∞</sup>(1 − F(x))dx`;
         R.ans(`Umbral ${f(s)}.`, `Lo que pagaría una franquicia (o un stop-loss) de ${f(s)} es` + eq(`𝔼((y − ${f(s)})<sup>+</sup>) = ${slF} = ${vv(sl)}`) + `y lo que paga una indemnización máxima de ${f(s)}, 𝔼(min{y, ${f(s)}}) = 𝔼(y) − 𝔼((y − ${f(s)})<sup>+</sup>) = ${f(D.mean)} − ${f(sl)} = ${vv(D.mean - sl)}. Además IP(y > ${f(s)}) = ${vv(sf)} y 𝔼(y − ${f(s)} | y > ${f(s)}) = ${f(sl)}/${f(sf)} = ${vv(sl / sf)}. ${auto}`);
       }
+      if (V.b('apVC')) {
+        let L = V.n('vcL'); if (L >= 1) L /= 100; if (!(L > 0 && L < 1)) throw new Error('Nivel de confianza no válido.');
+        const mu = 1 - L, va = D.VaR(mu), cv = D.CVaR(mu), Lp = T.fmtPctLevel(L);
+        const z = T.PhiInv(L);
+        const F = {
+          normal: [`m + sΦ<sup>−1</sup>(1 − μ)`, `${f(D.mean)} + ${f(D.sd)} × ${f(z)}`, `m + s·φ(Φ<sup>−1</sup>(1 − μ))/μ`, `${f(D.mean)} + ${f(D.sd)} × ${f(T.phi(z))}/${f(mu)}`],
+          lognormal: [`e<sup>m + sΦ<sup>−1</sup>(1 − μ)</sup>`, `e<sup>${f(D.mu)} + ${f(D.sg)} × ${f(z)}</sup>`, `(e<sup>m + s²/2</sup>/μ)·[1 − Φ(Φ<sup>−1</sup>(1 − μ) − s)]`, `(${f(D.mean)}/${f(mu)}) × [1 − Φ(${f(z)} − ${f(D.sg)})]`],
+          exponencial: [`−β·log μ`, `−${f(D.mean)} × log ${f(mu)}`, `β(1 − log μ) = VaR + β`, `${f(D.mean)} × (1 − log ${f(mu)})`],
+          uniforme: [`b − μ(b − a)`, `${f(D.b)} − ${f(mu)} × ${f(D.b - D.a)}`, `b − μ(b − a)/2 (punto medio entre el VaR y b)`, `${f(D.b)} − ${f(mu)} × ${f(D.b - D.a)}/2`],
+          pareto: [`β(μ<sup>−1/α</sup> − 1)`, `${f(D.be)} × (${f(mu)}<sup>−1/${f(D.al)}</sup> − 1)`, `(α·VaR + β)/(α − 1) (α > 1)`, `(${f(D.al)} × ${f(va)} + ${f(D.be)})/${f(D.al - 1)}`],
+          weibull: [`m + β(−log μ)<sup>1/α</sup>`, `${f(D.m)} + ${f(D.be)} × (−log ${f(mu)})<sup>1/${f(D.al)}</sup>`, `m + (β/μ)·Γ(1 + 1/α; −log μ) (gamma incompleta superior)`, null],
+          gumbel: [`μ<sub>G</sub> − β·log(−log(1 − μ))`, `${f(D.mu)} − ${f(D.be)} × log(−log ${f(L)})`, `VaR + 𝔼((y − VaR)<sup>+</sup>)/μ (integral numérica)`, null],
+          frechet: [`m + s(−log(1 − μ))<sup>−1/α</sup>`, `${f(D.m)} + ${f(D.s)} × (−log ${f(L)})<sup>−1/${f(D.al)}</sup>`, `VaR + 𝔼((y − VaR)<sup>+</sup>)/μ (integral numérica)`, null],
+          gpd: [`(η/ξ)(μ<sup>−ξ</sup> − 1)`, `(${f(D.eta)}/${f(D.xi)}) × (${f(mu)}<sup>−${f(D.xi)}</sup> − 1)`, `(VaR + η)/(1 − ξ) (ξ < 1)`, `(${f(va)} + ${f(D.eta)})/${f(1 - D.xi)}`]
+        }[b.fam];
+        R.key('VaRx', va).key('CVaRx', cv);
+        R.sec('VaR y CVaR explícitos').ans(`VaR y CVaR al ${Lp}.`, F ? `Invirtiendo la función de distribución (VaR<sub>1−μ</sub>(−y) es el cuantil 1 − μ, ec. 31) y usando CVaR<sub>1−μ</sub>(−y) = VaR + 𝔼((y − VaR)<sup>+</sup>)/μ (ec. 33):` +
+          eq(`VaR<sub>1−μ</sub>(−y) = ${F[0]} = ${F[1]} = ${vv(va)}`) + eq(`CVaR<sub>1−μ</sub>(−y) = ${F[2]}${F[3] ? ' = ' + F[3] : ''} = ${vv(cv)}`) + `con μ = ${f(mu)}.`
+          : `Para esta distribución el VaR se obtiene invirtiendo F numéricamente y el CVaR como VaR + 𝔼((y − VaR)<sup>+</sup>)/μ:` + eq(`VaR<sub>${Lp}</sub>(−y) = F<sup>−1</sup>(${f(L)}) = ${vv(va)}; &nbsp; CVaR<sub>${Lp}</sub>(−y) = ${f(va)} + ${f(D.SL(va))}/${f(mu)} = ${vv(cv)}`));
+      }
+      const nMax = V.nOpt('mxN');
+      if (nMax !== null) {
+        const n = Math.round(nMax); if (!(n >= 1)) throw new Error('n debe ser un entero ≥ 1.');
+        const M = T.fromQuantile(u => D.qs(-Math.expm1(Math.log1p(-u) / n)));
+        const ns = Math.max(100, Math.round(V.n('mxSim') || 5000)), rg = T.rng(12345), smp = [];
+        for (let k = 0; k < ns; k++) { let mx = -Infinity; for (let j = 0; j < n; j++) mx = Math.max(mx, D.q(rg.u())); smp.push(mx); }
+        const sm = smp.reduce((a, c) => a + c, 0) / ns, ssd = Math.sqrt(smp.reduce((a, c) => a + (c - sm) * (c - sm), 0) / (ns - 1));
+        const bG = M.sd * Math.sqrt(6) / Math.PI, mG = M.mean - T.EULER * bG, G = T.gumbel(mG, bG);
+        const dom = ['pareto', 'frechet', 'student', 'gpd'].includes(b.fam) && !(b.fam === 'gpd' && D.xi <= 0) ? 'Fréchet' : ['uniforme', 'beta'].includes(b.fam) ? 'Weibull' : 'Gumbel';
+        const why = dom === 'Fréchet' ? 'su cola es potencial (IP(S > x) ≈ x<sup>−α</sup>), y los máximos de colas potenciales tienden a una Fréchet' : dom === 'Weibull' ? 'está acotada por arriba, y los máximos de variables acotadas tienden a una Weibull (invertida) con extremo en ese tope' : 'su cola decae más deprisa que cualquier potencia (tipo exponencial, como la log-normal, la normal o la gamma), y los máximos de estas colas tienden a una Gumbel';
+        const qs = [0.5, 0.9, 0.95, 0.99];
+        R.key('maxE', M.mean).key('maxSd', M.sd);
+        R.sec(`Máximo de ${n} severidades`).ans('Distribución del máximo.', `Sea y = max(S<sub>1</sub>, …, S<sub>${n}</sub>) con S<sub>i</sub> independientes e idénticamente distribuidas con función de distribución F. El máximo es ≤ x si y solo si todas lo son:` +
+          eq(`F<sub>y</sub>(x) = IP(S<sub>1</sub> ≤ x, …, S<sub>n</sub> ≤ x) = F(x)<sup>n</sup> = F(x)<sup>${n}</sup>`) + `Sus percentiles salen invirtiendo: F<sub>y</sub><sup>−1</sup>(p) = F<sup>−1</sup>(p<sup>1/n</sup>), y su media 𝔼(y) = ∫₀¹ F<sup>−1</sup>(u<sup>1/n</sup>) du:` +
+          eq(`𝔼(y) = ${vv(M.mean)}, &nbsp; σ(y) = ${vv(M.sd)}<br>${qs.map(q => `percentil ${T.fmtPctLevel(q)}: F<sup>−1</sup>(${f(q)}<sup>1/${n}</sup>) = F<sup>−1</sup>(${f(Math.pow(q, 1 / n))}) = ${f(M.q(q))}`).join('<br>')}`))
+          .ans('Simulación de Monte Carlo.', `Modelo: para cada una de las ${f(ns)} realizaciones se generan ${n} uniformes independientes u<sub>1</sub>, …, u<sub>${n}</sub> en (0, 1), se transforman por el método de la inversa en severidades S<sub>j</sub> = F<sup>−1</sup>(u<sub>j</sub>) y se guarda y = max<sub>j</sub> S<sub>j</sub>. Con ${f(ns)} realizaciones se obtiene media muestral ${f(sm)} y desviación ${f(ssd)}, que coinciden con los valores exactos ${f(M.mean)} y ${f(M.sd)} salvo el error de simulación (del orden de σ/√${f(ns)} = ${f(M.sd / Math.sqrt(ns))} en la media).`)
+          .ans('Gumbel, Fréchet o Weibull.', `Por el teorema de valores extremos, el máximo normalizado de muchas variables independientes solo puede tender a una Gumbel, una Fréchet o una Weibull. Aquí la candidata es la <b>${dom}</b>, porque ${why}. ${dom === 'Gumbel' ? `Ajustando una Gumbel por momentos (β = σ√6/π = ${f(bG)}, μ = 𝔼 − γβ = ${f(mG)}) y comparando percentiles:` + eq(qs.map(q => `${T.fmtPctLevel(q)}: máximo ${f(M.q(q))} · Gumbel ${f(G.q(q))}`).join('<br>')) + `La aproximación ${Math.abs(G.q(0.99) / M.q(0.99) - 1) < 0.03 ? 'es buena' : 'es razonable pero no exacta: n es pequeño y la convergencia (sobre todo con colas log-normales) es lenta'}.` : 'Con n pequeño la aproximación es solo orientativa.'}`);
+      }
       const ps = [0.5, 0.75, 0.9, 0.95, 0.99, 0.995];
       R.table('Percentiles', ['p', 'F<sup>−1</sup>(p)'], ps.map(q => [T.fmtPctLevel(q), D.q(q)]));
       return R;
     },
     examples: [
+      { id: 'p1', label: 'Propuesto 1 · máximo de 10 log-normales (100; 30): simulación y Gumbel', values: { d_fam: 'lognormal', d_lognormal_mode: 'mom', d_lognormal_mom_E: '100', d_lognormal_mom_sd: '30', p: '', mxN: '10', mxSim: '5000' } },
+      { id: 'p2', label: 'Propuesto 2 · VaR y CVaR explícitos (Pareto)', values: { d_fam: 'pareto', p: '', apVC: true, vcL: '99' } },
       { id: 'j26', label: 'Junio 2026 · Ej. 2 · severidad log-normal (1000; 250)', values: { d_fam: 'lognormal', d_lognormal_mode: 'mom', d_lognormal_mom_E: '1000', d_lognormal_mom_sd: '250', s: '1200' } },
       { id: 'j23', label: 'Junio 2023 · Ej. 2 · severidad log-normal (100; 150)', values: { d_fam: 'lognormal', d_lognormal_mode: 'mom', d_lognormal_mom_E: '100', d_lognormal_mom_sd: '150' } },
       { id: 'j24', label: 'Junio 2024 · Ej. 3 · suma de 3 exponenciales de media 70', values: { d_fam: 'gamma', d_gamma_mode: 'sum', d_gamma_sum_k: '3', d_gamma_sum_b: '70', s: '100' } },
@@ -369,8 +422,11 @@
         ]
       },
       {
-        title: 'Apartados adicionales', optional: true, openIf: v => v.apRel || v.apSim, fields: [
+        title: 'Apartados adicionales', optional: true, openIf: v => v.apRel || v.apSim || v.apModa || v.apK1, fields: [
           { id: 'apRel', type: 'check', label: 'Relación entre recargos de la prima: k₂ en función de k₁', def: false, wide: true, tag: 'clase' },
+          { id: 'apK1', type: 'check', label: 'Recargo de seguridad k₁ (PPVE) que anula el riesgo de la reserva final', def: false, wide: true, tag: 'propuesto' },
+          { id: 'k1R0', type: 'num', label: 'Reserva inicial R₀', def: '0', show: v => v.apK1 },
+          { id: 'apModa', type: 'check', label: '¿Cuántas modas tiene la distribución de y? (densidad e interpretación)', def: false, wide: true, tag: 'propuesto' },
           { id: 'apSim', type: 'check', label: 'Describir el modelo de simulación (Monte Carlo)', def: false, wide: true, tag: 'clase' }
         ]
       },
@@ -518,6 +574,34 @@
         if (V.b('apRel')) R.sec('Relación entre recargos').ans('Relación entre recargos.', `Escribiendo la misma prima como Π = (1 + k₁)𝔼(y) + k₂${RN} = ${f(Pi)} y despejando k₂:` + eq(`k₂ = Π/${RN} − (𝔼(y)/${RN})(1 + k₁) = ${f(Pi)}/${f(rho)} − (${f(Ey)}/${f(rho)})(1 + k₁) = ${f(c0)} − ${f(c1)}(1 + k₁)`) + `Es una recta decreciente: los dos recargos son sustitutivos. Sus extremos son k₁ = 0 ⇒ k₂ = ${f(c0 - c1)} y k₂ = 0 ⇒ k₁ = ${f(Pi)}/${f(Ey)} − 1 = ${f(Pi / Ey - 1)}.`);
         R.key('kRel0', c0 - c1);
       }
+      if (V.b('apK1')) {
+        const R0k = V.n('k1R0'), Pk = rho - R0k, k1k = Pk / Ey - 1;
+        R.key('k1anula', k1k).key('primaK1', Pk).key('pPerdK1', D.sf(Pk)).key('p2PiK1', D.sf(2 * Pk));
+        R.sec('Recargo que anula el riesgo').ans('Recargo de seguridad que anula el riesgo.', `Con el principio del valor esperado, Π = (1 + k₁)𝔼(y). La reserva final es R₀ + Π − y y queremos que su riesgo sea cero. Por invariancia por traslaciones,` +
+          eq(`ρ(R₀ + Π − y) = ${RN} − R₀ − Π = 0 ⇒ Π = ${RN} − R₀ = ${R0k ? f(rho) + ' − ' + f(R0k) + ' = ' : ''}${vv(Pk)}`) +
+          eq(`k₁ = Π/𝔼(y) − 1 = ${f(Pk)}/${f(Ey)} − 1 = ${vv(k1k)}`) +
+          `Con esa prima, la compañía pierde dinero cuando la indemnización supera lo cobrado:` + eq(`IP(y > Π) = IP(y > ${f(Pk)}) = ${vv(D.sf(Pk))}`) +
+          `y la probabilidad de que la indemnización supere el doble de la prima es` + eq(`IP(y > 2Π) = IP(y > ${f(2 * Pk)}) = ${vv(D.sf(2 * Pk))}`));
+      }
+      if (V.b('apModa') && D.kind === 'disc') {
+        const h = r.h || 1, xs = D.xs, ps = D.ps, n0 = D.pAt(0);
+        const pos = []; for (let i = 0; i < D.n; i++) if (xs[i] > 1e-12) pos.push(i);
+        const hi = D.VaR(0.0005), w = Math.max(1, Math.round((hi / h) / 150));
+        const dens = pos.map(i => { let a = 0, c = 0; for (let j = Math.max(0, i - w); j <= Math.min(D.n - 1, i + w); j++) if (xs[j] > 1e-12) { a += ps[j]; c++; } return { x: xs[i], f: a / (c * h) }; }).filter(o => o.x <= hi);
+        const fmax = Math.max(...dens.map(o => o.f)), modes = [];
+        const W = Math.max(2, 3 * w);
+        for (let k = 0; k < dens.length; k++) {
+          let isMax = dens[k].f > 1e-4 * fmax;
+          for (let j = Math.max(0, k - W); j <= Math.min(dens.length - 1, k + W) && isMax; j++) if (dens[j].f > dens[k].f) isMax = false;
+          if (isMax && (!modes.length || dens[k].x - modes[modes.length - 1].x > 2 * W * h)) modes.push(dens[k]);
+        }
+        const nm = modes.length + (n0 > 0 ? 1 : 0);
+        R.key('nModas', nm);
+        R.sec('Modas de la distribución').ans('¿Cuántas modas?', `A partir de la distribución obtenida de y (discretizada con paso h = ${f(h, 4)}) se mira dónde la probabilidad se acumula:` +
+          eq(`${n0 > 0 ? `Masa en y = 0: IP(y = 0) = IP(N = 0) = ${vv(n0)} (una «moda» puntual: el año sin siniestros)<br>` : ''}${modes.map((m, i) => `Máximo local ${i + 1} de la densidad: y ≈ ${f(m.x)}, f(y) ≈ ${f(m.f)}`).join('<br>')}`) +
+          `En total la distribución tiene ${nm} moda${nm > 1 ? 's' : ''}${n0 > 0 ? ' (contando el átomo en 0)' : ''}. ${modes.length > 1 ? `Cada máximo de la parte continua corresponde a un «tipo» de año: ${Sb.fam === 'mixtura' ? 'la severidad es una mixtura, así que hay años dominados por siniestros moderados y años en los que aparece algún siniestro grave, que desplazan el coste mucho más a la derecha' : 'años con distinto número de siniestros, que se separan porque la severidad está concentrada'}.` : (Sb.fam === 'mixtura' ? 'La parte continua tiene un único máximo: aunque la severidad es una mixtura, los siniestros graves son tan poco frecuentes que no forman un segundo pico, sino una cola derecha larga (densidad pequeña pero que decae despacio), que es la que dispara las medidas de riesgo.' : 'La parte continua tiene un único máximo: el número de siniestros y la severidad se mezclan en una sola joroba.')} Esto confirma que y no es normal: una prima basada solo en media y desviación no recogería bien su cola.`);
+        R.table('Densidad aproximada de y (parte continua)', ['y', 'f(y)'], dens.filter((_, k) => k % Math.max(1, Math.round(dens.length / 30)) === 0).map(o => [o.x, o.f]));
+      }
       // Reducción frente a una prima de referencia
       const refP = V.nOpt('refP');
       if (refP !== null) {
@@ -656,6 +740,12 @@
       return R;
     },
     examples: [
+      { id: 'p12', label: 'Propuesto 12 · N ∈ {0, 1, 2} (0,7; 0,2; 0,1), severidad suma de 3 exponenciales de media 2; Π con VaR 90 %, CVaR 99 % y 𝔈₀,₂', values: { N_fam: 'tabla', N_tx: '0; 1; 2', N_tp: '0,7; 0,2; 0,1', S_fam: 'gamma', S_gamma_mode: 'sum', S_gamma_sum_k: '3', S_gamma_sum_b: '2', m_rho: 'VaR', m_lvl: '90', A: '1,04', B: '0,015', extra: 'CVaR 99; Expectil 0,2' } },
+      { id: 'p13', label: 'Propuesto 13 · como el 12 con N Poisson(0,5) y franquicia U = 3', values: { N_fam: 'poisson', N_poisson_p_lam: '0,5', S_fam: 'gamma', S_gamma_mode: 'sum', S_gamma_sum_k: '3', S_gamma_sum_b: '2', d: '3', m_rho: 'VaR', m_lvl: '90', A: '1,04', B: '0,015', extra: 'CVaR 99; Expectil 0,2' } },
+      { id: 'p21', label: 'Propuesto 21 · cartera BN(800; 0,2), severidad suma de 3 exponenciales de media 5, Π = 1,15𝔼 + 0,25CVaR95', values: { N_fam: 'binneg', N_binneg_mode: 'p', N_binneg_p_a: '800', N_binneg_p_th: '0,2', S_fam: 'gamma', S_gamma_mode: 'sum', S_gamma_sum_k: '3', S_gamma_sum_b: '5', m_rho: 'CVaR', m_lvl: '95', A: '1,15', B: '0,25', apRel: true } },
+      { id: 'p22', label: 'Propuesto 22 · Panjer: Poisson(2), log-normal (12; 3), CVaR 94 %', values: { N_fam: 'poisson', N_poisson_p_lam: '2', S_fam: 'lognormal', S_lognormal_mode: 'mom', S_lognormal_mom_E: '12', S_lognormal_mom_sd: '3', m_rho: 'CVaR', m_lvl: '94', A: '1', B: '0' } },
+      { id: 'p23', label: 'Propuesto 23 · Poisson(2), severidad 150…750 equiprobable: Panjer hasta IP(y > U) ≤ 0,1, PPVE 5 % y 1,01𝔼 + 0,05CVaR60', values: { N_fam: 'poisson', N_poisson_p_lam: '2', S_fam: 'discreta', S_dx: '150; 300; 450; 600; 750', S_dp: '0,2; 0,2; 0,2; 0,2; 0,2', panjP: '0,1', m_rho: 'CVaR', m_lvl: '60', A: '1,05', B: '0', A2: '1,01', B2: '0,05' } },
+      { id: 'p19', label: 'Propuesto 19 · BN(1; 0,6), mixtura 98 % Erlang(3; 10) + 2 % Erlang(2; 200): modas, PPVE 30 % y k₁ que anula el WCVaR', values: { N_fam: 'binneg', N_binneg_mode: 'p', N_binneg_p_a: '1', N_binneg_p_th: '0,6', S_fam: 'mixtura', S_mx: [{ nom: 'Moderado', p: '0,98', fam: 'gamma', E: '30', sd: '17,32050808' }, { nom: 'Grave', p: '0,02', fam: 'gamma', E: '400', sd: '282,8427125' }], m_rho: 'WCVaR', m_wl: '15; 40; 70; 99', m_wk: '0,15; 0,15; 0,3; 0,4', A: '1,3', B: '0', apModa: true, apK1: true, k1R0: '0', lossF: '1' } },
       { id: 'mc-ej1', label: 'Macro de simulación «Ejemplo_1» · N ∈ {0, 1, 2} (0,5; 0,3; 0,2), severidad exponencial de media 100, VaR y CVaR al 80 %', values: { N_fam: 'tabla', N_tx: '0; 1; 2', N_tp: '0,5; 0,3; 0,2', S_fam: 'exponencial', S_exponencial_p_b: '100', m_rho: 'CVaR', m_lvl: '80', A: '1', B: '0', extra: 'VaR 80' },
         expect: [{ k: 'E', l: 'Coste esperado', v: 69.7425029134601, src: 'Monte Carlo, 100.000 simulaciones' }, { k: 'sd', l: 'Desviación típica', v: 114.06620699588672, src: 'Monte Carlo' }, { k: 'var', l: 'VaR 80 %', v: 134.39453449146816, src: 'Monte Carlo' }, { k: 'rho', l: 'CVaR 80 %', v: 260.19415980629446, src: 'Monte Carlo' }],
         note: 'La macro simula; la calculadora da los valores exactos (𝔼 = 0,7 × 100 = 70). Las diferencias son el error de simulación.' },
@@ -1060,6 +1150,7 @@
       return R;
     },
     examples: [
+      { id: 'p28', label: 'Propuesto 28 · dos grupos (40 % / 60 %), N ∈ {0, 1, 2}, dos años sin siniestros', values: { vals: '0; 1; 2', tipos: [{ w: '0,4', p: '0,5; 0,3; 0,2' }, { w: '0,6', p: '0,4; 0,3; 0,3' }], obs: '0; 0', sevc: '1', m_rho: 'CVaR', m_lvl: '90', A: '1', B: '0', buOn: true } },
       { id: 'e22-4a', label: 'Enero 2022 · Ej. 4a · dos grupos, dos años sin siniestros', values: { apCuadro: true,  vals: '0; 1; 2', tipos: [{ w: '0,5', p: '0,5; 0,4; 0,1' }, { w: '0,5', p: '0,4; 0,3; 0,3' }], obs: '0; 0', sevc: '1', m_rho: 'CVaR', m_lvl: '90', A: '1', B: '0' },
         expect: [{ k: 'post1', l: 'IP(G1 | 0, 0)', v: 0.609756098 }, { k: 'redE', l: 'Reducción PPVE', v: 0.043902439 }] },
       { id: 'e19-34', label: 'Enero 2019 · Ej. 3-4 · tres grupos, severidad 1000, VaR 85 %, tres años sin siniestros', values: { apCuadro: true,  vals: '0; 1; 2', tipos: [{ w: '30000', p: '0,5; 0,4; 0,1' }, { w: '30000', p: '0,4; 0,4; 0,2' }, { w: '40000', p: '0,4; 0,3; 0,3' }], obs: '0; 0; 0', sevc: '1000', m_rho: 'VaR', m_lvl: '85', A: '1', B: '0' },
@@ -1085,10 +1176,10 @@
     cuando: 'te piden ρ(−y) o ρ<sub>(0,1)</sub> (p. ej. «la SW₁ de la normal estándar», «el expectil 𝔈₀,₃»), o una prima Π = a𝔼(y) + bρ(−y).',
     que: 'Calcula el riesgo ρ(−y) de la siniestralidad y (y es una pérdida, como en los exámenes). Si y es normal —por ejemplo una cartera de pólizas independientes— basta con el riesgo de la normal estándar: ρ(−y) = m + ρ<sub>(0,1)</sub>·s (ec. 44). En otro caso se usa la definición de cada medida sobre la distribución de y.',
     groups: [
-      { title: 'Siniestralidad y', fields: P.srcFields('y_', ['cont', 'cartera', 'compuesta', 'discreta'], 'cont') },
+      { title: 'Siniestralidad y', fields: P.srcFields('y_', ['cont', 'cartera', 'compuesta', 'discreta', 'qfun'], 'cont') },
       {
         title: 'Medidas', fields: [
-          { id: 'meds', type: 'rows', label: 'Una fila por medida. Parámetro: nivel en % (VaR, CVaR), a (Wang, SW, DPT…) o μ (expectil, entrópica)', cols: [{ id: 't', label: 'Medida', type: 'sel', opts: P.MEAS.map(m => [m[0], m[0] === 'SigmaE' ? 'ρσ' : m[0] === 'Entropica' ? 'Entrópica' : m[0] === 'SPow' ? 'g(t)=tᵃ' : m[0]]), def: 'CVaR', w: '46%' }, { id: 'p', label: 'Parámetro', type: 'text' }], def: [{ t: 'VaR', p: '95' }, { t: 'CVaR', p: '95' }, { t: 'SW', p: '1' }, { t: 'Expectil', p: '0,3' }] }
+          { id: 'meds', type: 'rows', label: 'Una fila por medida. Parámetro: nivel en % (VaR, CVaR), a (Wang, SW, DPT…), μ (expectil, entrópica) o la fórmula de g(t) (p. ej. 1-(1-t)^6, log(3t+1)/log(4), t^0,25)', cols: [{ id: 't', label: 'Medida', type: 'sel', opts: P.MEAS.map(m => [m[0], m[0] === 'SigmaE' ? 'ρσ' : m[0] === 'Entropica' ? 'Entrópica' : m[0] === 'SPow' ? 'g(t)=tᵃ' : m[0] === 'GDist' ? 'Distorsión con g(t)' : m[0] === 'GSpec' ? 'Espectral con g(t)' : m[0]]), def: 'CVaR', w: '46%' }, { id: 'p', label: 'Parámetro (o g(t))', type: 'text' }], def: [{ t: 'VaR', p: '95' }, { t: 'CVaR', p: '95' }, { t: 'SW', p: '1' }, { t: 'Expectil', p: '0,3' }] }
         ]
       },
       {
@@ -1096,7 +1187,17 @@
           { id: 'slU', type: 'num', label: 'Deducible / prioridad U', def: '', ph: 'vacío = riesgos de y', help: 'Calcula las medidas del riesgo cedido (y − U)⁺ (lo que paga un stop-loss de prioridad U)', wide: true }
         ]
       },
-      { title: 'Apartados adicionales', optional: true, openIf: v => v.apCvMu, fields: [{ id: 'apCvMu', type: 'check', label: 'CVaR en función de μ y su sensibilidad (derivada)', def: false, wide: true, tag: '1/16 exámenes' }] },
+      { title: 'Apartados adicionales', optional: true, openIf: v => v.apCvMu || v.apPelve, fields: [
+        { id: 'apCvMu', type: 'check', label: 'CVaR en función de μ y su sensibilidad (derivada)', def: false, wide: true, tag: '1/16 exámenes' },
+        { id: 'apPelve', type: 'check', label: 'PELVE: nivel ν con VaR₁₋ν = CVaR₁₋μ (y si depende de los parámetros)', def: false, wide: true, tag: 'propuesto' }] },
+      { title: 'Cota del CVaR a partir de un expectil conocido', optional: true, openIf: v => v.ecOn, tag: 'clase · propuesto', fields: [
+        { id: 'ecOn', type: 'check', label: 'Acotar el CVaR con el valor de un expectil (ec. 56)', def: false, wide: true },
+        { id: 'ecMu', type: 'num', label: 'Parámetro del expectil μ', def: '0,4', show: v => v.ecOn, help: '0 < μ < 1/2' },
+        { id: 'ecVal', type: 'num', label: 'Valor del expectil 𝔈μ', def: '0', show: v => v.ecOn },
+        { id: 'ecE', type: 'text', label: 'Valores de 𝔼 a estudiar', def: '-1; 0; 1', show: v => v.ecOn, help: 'Separados por «;»' },
+        { id: 'ecConv', type: 'sel', label: 'Convenio del enunciado', def: 'gan', show: v => v.ecOn, opts: [['gan', 'ρ(y): y es un riesgo/resultado (𝔈μ(y), CVaR(y))'], ['perd', 'ρ(−y): y es una pérdida (𝔈μ(−y), CVaR(−y))']] },
+        { id: 'ecLv', type: 'text', label: 'Niveles de confianza 1 − ν para la tabla (%)', def: '90; 95; 99', show: v => v.ecOn }
+      ] },
       {
         title: 'Prima (opcional)', optional: true, openIf: v => v.pr, fields: [
           { id: 'pr', type: 'check', label: 'Calcular Π(y) = a·𝔼(y) + b·ρ(−y)', def: false },
@@ -1123,6 +1224,7 @@
           if (!pr.length || pr.some(x => x.length !== 2 || x.some(isNaN))) throw new Error(`Fila ${i + 1}: escribe el WCVaR como «80:0,5; 90:0,5» (nivel:peso).`);
           return { type: 'WCVaR', mus: pr.map(x => P.specOf('CVaR', x[0]).mu), ks: pr.map(x => x[1]) };
         }
+        if (P.usesG(r.t)) return P.gSpec(r.t, String(r.p || '').trim() || '1-(1-t)^6');
         const par = r.t === 'SigmaE' ? NaN : T.parseNum(r.p); return P.specOf(r.t, par, 'la fila ' + (i + 1));
       });
       if (!specs.length) throw new Error('Añade al menos una medida.');
@@ -1158,15 +1260,60 @@
       if (src.y0) R.uses(src.y0.normal ? 'slN' : null);
       if (src.normal) R.ans('Distribución.', `${src.ex} ${src.m !== 0 || src.s !== 1 ? `Todas las medidas pedidas${specs.some(sp => sp.type === 'Entropica') ? ' (salvo la entrópica)' : ''} son invariantes por traslaciones y homogéneas, así que para y = m + sỹ, con ỹ ∼ N(0,1), basta calcular el riesgo de la normal estándar: ρ(−y) = m + s·ρ(−ỹ).` : ''}`);
       else R.ans('Distribución.', src.ex);
+      // Medidas con pesos que explotan en la cola: aviso de posible divergencia
+      const div = specs.map((sp, i) => {
+        if (!['GDist', 'GSpec', 'SDPT', 'SW', 'SPow'].includes(sp.type) || src.normal) return false;
+        const tl = 1e-7, gp = sp.type === 'GDist' || sp.type === 'GSpec' ? (sp.g(2 * tl) - sp.g(tl)) / tl : sp.type === 'SDPT' ? sp.a * Math.pow(1 - tl, sp.a - 1) : sp.type === 'SPow' ? sp.a * Math.pow(tl, sp.a - 1) : Math.exp(-sp.a * T.PhiInv(tl) - sp.a * sp.a / 2);
+        const tail = tl * gp * (sp.type === 'GDist' ? D.VaR(tl) : D.CVaR(tl));
+        if (isFinite(tail) && Math.abs(tail) > 2e-3 * Math.max(1, Math.abs(vals[i]))) R.warn(`${rn(sp)}: el peso g′(t) es grande cerca de t = 0 y la cola de y es pesada; la integral puede ser infinita (el valor numérico ${f(vals[i])} no sería fiable). Compruébalo con la cola: t·g′(t)·${sp.type === 'GDist' ? 'VaR' : 'CVaR'}<sub>1−t</sub> no tiende a 0.`);
+        return isFinite(tail) && Math.abs(tail) > 2e-3 * Math.max(1, Math.abs(vals[i]));
+      });
       const isSL = src.kind === 'stoploss', zl = sp => isSL ? rn(sp, '−z') : rn(sp);
       const slTxt = (sp, i) => { if (sp.type === 'VaR') { const vy = src.y0.D.VaR(sp.mu); return `Como z es función no decreciente de y, ${zl(sp)} = (${rn(sp)} − U)<sup>+</sup> = (${f(vy)} − ${f(src.U)})<sup>+</sup> = ${vv(vals[i])}`; }
         if (sp.type === 'CVaR' && src.y0.normal) return P.layerFormula(src.y0, sp, src.U, vals[i]);
         return P.genExplain(sp, D, vals[i], src.kind).replace(/\(−y\)/g, '(−z)').replace(/ \(ec\. [\d, ]+\)/g, ''); };
-      specs.forEach((sp, i) => R.ans(`${zl(sp)}.`, isSL ? slTxt(sp, i) + '.' : src.normal && sp.type !== 'Entropica'
-        ? `${P.std01Explain(sp)}.${src.m !== 0 || src.s !== 1 ? eq(`${rn(sp)} = m + s·ρ(−ỹ) = ${f(src.m)} + ${f(src.s)} × ${f(T.rhoStd(sp))} = ${vv(vals[i])}`) : ''}`
+      if (!src.Xfree) specs.forEach((sp, i) => R.ans(`${zl(sp)}.`, div[i] ? `${rn(sp)} = ∫₀¹ ${sp.type === 'GDist' || sp.type === 'DPT' ? 'VaR' : 'CVaR'}<sub>1−t</sub>(−y)·g′(t) dt = +∞: cerca de t = 0 el peso g′(t) crece más deprisa de lo que la cola de y permite (t·g′(t)·${sp.type === 'GDist' ? 'VaR' : 'CVaR'}<sub>1−t</sub>(−y) no tiende a 0), así que la integral diverge y la medida no está definida (es infinita) para este riesgo.` : isSL ? slTxt(sp, i) + '.' : src.normal && sp.type !== 'Entropica'
+        ? `${P.std01Explain(sp)}.${P.usesG(sp.type) && src.m === 0 && src.s === 1 ? ` Para una normal cualquiera N(m; s), por invariancia por traslaciones y homogeneidad: ${rn(sp)} = m + ${f(T.rhoStd(sp))}·s.` : ''}${src.m !== 0 || src.s !== 1 ? eq(`${rn(sp)} = m + s·ρ(−ỹ) = ${f(src.m)} + ${f(src.s)} × ${f(T.rhoStd(sp))} = ${vv(vals[i])}`) : ''}`
         : src.normal ? eq(`ℰ<sub>μ</sub>(−y) = (1/μ)·log 𝔼(e<sup>μy</sup>) = m + μs²/2 = ${f(src.m)} + ${f(sp.mu)} × ${f(src.s)}²/2 = ${vv(vals[i])}`)
         : eq(src.y0 && src.y0.normal && sp.type === 'CVaR' ? P.layerFormula(src.y0, sp, src.U, vals[i]) : P.genExplain(sp, D, vals[i], src.kind))));
       if (cvAns) cvAns();
+      // VaR dado como fórmula de un factor X
+      if (src.Xfree) {
+        const lin = specs.map(sp => { const r0 = T.risk(src.mk(0), sp), r1 = T.risk(src.mk(1), sp), r2 = T.risk(src.mk(2), sp); return { r0, b: r1 - r0, ok: Math.abs(r2 - 2 * r1 + r0) <= 1e-6 * (1 + Math.abs(r2)) }; });
+        const gtx = sp => sp.type === 'Media' ? '1' : sp.type === 'DPT' ? `${f(sp.a)}(1 − μ)<sup>${f(sp.a - 1)}</sup>` : sp.type === 'GDist' ? `g′(μ), g(t) = ${sp.gtxt}` : null;
+        R.sec('Medidas en función de X').ans('En función de X.', `Las medidas de distorsión son lineales en la función VaR: ρ<sub>g</sub>(−y|X) = ∫₀¹ VaR<sub>1−μ</sub>(−y|X)·g′(μ) dμ. ${lin.every(l => l.ok) ? `Como VaR<sub>1−μ</sub>(−y|X) = ${src.qtxt} es de la forma A(μ) + B(μ)·X, cada medida queda ρ = ∫₀¹ A(μ)g′(μ) dμ + X·∫₀¹ B(μ)g′(μ) dμ:` : 'La dependencia en X no es lineal; se dan valores para varios X:'}` +
+          (specs.some(sp => sp.type === 'Media') ? '' : eq(`𝔼(y|X) = ∫₀¹ (${src.qtxt}) dμ = ${(() => { const r0 = T.risk(src.mk(0), { type: 'Media' }), r1 = T.risk(src.mk(1), { type: 'Media' }); return `${f(r0)} + ${f(r1 - r0)}·X`; })()}`)) +
+          specs.map((sp, i) => lin[i].ok ? eq(`${rn(sp, '−y|X')} = ${gtx(sp) ? `∫₀¹ (${src.qtxt})·${gtx(sp)} dμ = ` : ''}${f(lin[i].r0)} ${lin[i].b < 0 ? '− ' + f(-lin[i].b) : '+ ' + f(lin[i].b)}·X`) : eq(`${rn(sp, '−y|X')}: ${[0, 1, 2, 5].map(x => `X = ${x}: ${f(T.risk(src.mk(x), sp))}`).join('; ')}`)).join('') +
+          `Por ejemplo, ${rn(specs[0], '−y|X')} es una función ${lin[0].b >= 0 ? 'creciente' : 'decreciente'} de X: cada unidad de X añade ${f(Math.abs(lin[0].b))} al riesgo.`);
+        specs.forEach((sp, i) => R.key('r' + (i + 1) + '_X', lin[i].b));
+      }
+      // PELVE
+      if (V.b('apPelve')) {
+        const cvs = specs.filter(sp => sp.type === 'CVaR');
+        if (!cvs.length) R.warn('Para el PELVE añade alguna fila CVaR.');
+        else {
+          const ln = src.kind === 'lognormal', sl = ln ? Math.sqrt(Math.log(1 + D.var / (D.mean * D.mean))) : 0;
+          R.sec('PELVE').ans('PELVE.', `Buscamos el nivel ν con VaR<sub>1−ν</sub>(−y) = CVaR<sub>1−μ</sub>(−y), es decir, ν = 1 − F(CVaR<sub>1−μ</sub>(−y)) = IP(y > CVaR<sub>1−μ</sub>(−y)).` +
+            (src.normal ? ` Para la normal, como ambos son m + s·(algo de la N(0,1)), se igualan Φ<sup>−1</sup>(1 − ν) = φ(Φ<sup>−1</sup>(μ))/μ: ν = Φ(−φ(Φ<sup>−1</sup>(μ))/μ), que no depende ni de m ni de s; por eso en el mundo normal existe un único PELVE para cada μ.` :
+              ln ? ` Para la log-normal (parámetros m y s): VaR<sub>1−ν</sub>(−y) = e<sup>m + sΦ<sup>−1</sup>(1−ν)</sup> y CVaR<sub>1−μ</sub>(−y) = (e<sup>m+s²/2</sup>/μ)·[1 − Φ(Φ<sup>−1</sup>(1 − μ) − s)]. Igualando y tomando logaritmos, m se va pero s no:` + eq(`Φ<sup>−1</sup>(1 − ν) = s/2 + (1/s)·log([1 − Φ(Φ<sup>−1</sup>(1 − μ) − s)]/μ), &nbsp; s = √log(1 + σ²/𝔼²) = ${f(sl)}`) + 'La relación depende de s, es decir, del coeficiente de variación σ/𝔼: no hay un PELVE común a todas las log-normales (al contrario que en las normales).' : '') +
+            eq(cvs.map(sp => { const c = T.risk(D, sp), nu = 1 - D.cdf(c); return `${rn(sp)} = ${f(c)} ⇒ ν = 1 − F(${f(c)}) = ${vv(nu)} (VaR al ${T.fmtPctLevel(1 - nu)})`; }).join('<br>')) +
+            (ln ? 'Con otra s (otro coeficiente de variación) el ν cambia: ' + cvs.map(sp => rn(sp) + ': ' + [0.25, 0.5, 1].map(ss => { const z = T.PhiInv(1 - sp.mu), q = ss / 2 + Math.log((1 - T.Phi(z - ss)) / sp.mu) / ss; return `s = ${f(ss)}: ν = ${f(1 - T.Phi(q))}`; }).join('; ')).join(' · ') + '.' : ''));
+          cvs.forEach((sp, i) => R.key('pelve' + (i + 1), 1 - D.cdf(T.risk(D, sp))));
+        }
+      }
+      // Cota del CVaR con un expectil conocido (ec. 56)
+      if (V.b('ecOn')) {
+        const mu = V.n('ecMu'), e = V.n('ecVal'), gan = V.s('ecConv') === 'gan', Es = V.list('ecE'), lv = V.list('ecLv').map(l => l > 1 ? l / 100 : l);
+        if (!(mu > 0 && mu < 0.5)) throw new Error('El expectil de la cota debe tener 0 < μ < 1/2.');
+        const c = mu / (1 - 2 * mu), arg = gan ? 'y' : '−y', Et = gan ? '𝔼(−y)' : '𝔼(y)', sgE = gan ? -1 : 1;
+        const bound = (E, nu) => e + c * (e - sgE * E) / nu;
+        R.sec('Cota del CVaR con un expectil').ans('Cota del CVaR.', `Para 0 < μ < 1/2 el expectil y el CVaR están ligados por (ec. 56)` + eq(`CVaR<sub>1−ν</sub>(${arg}) ≤ 𝔈<sub>μ</sub>(${arg}) + μ(𝔈<sub>μ</sub>(${arg}) − ${Et})/(ν(1 − 2μ))`) +
+          `${gan ? 'Aquí la medida se aplica a y directamente, así que el papel de 𝔼(y) de la ecuación lo juega 𝔼(−y) = −𝔼(y). ' : ''}Con 𝔈<sub>${f(mu)}</sub>(${arg}) = ${f(e)} y μ/(1 − 2μ) = ${f(mu)}/${f(1 - 2 * mu)} = ${f(c)}:` +
+          eq(`CVaR<sub>1−ν</sub>(${arg}) ≤ ${f(e)} + ${f(c)}·(${f(e)} ${gan ? '+' : '−'} 𝔼(y))/ν`) + 'válida para cualquier nivel 1 − ν. Particularizando:' +
+          eq(Es.map(E => { const nm = c * (e - sgE * E); return `𝔼(y) = ${f(E)}: CVaR<sub>1−ν</sub>(${arg}) ≤ ${e !== 0 ? f(e) + (nm < 0 ? ' − ' : ' + ') + f(Math.abs(nm)) : (nm < 0 ? '−' + f(-nm) : f(nm))}/ν${lv.length ? ' ⇒ ' + lv.map(l => `${T.fmtPctLevel(l)}: ${f(bound(E, 1 - l))}`).join('; ') : ''}`; }).join('<br>')) +
+          `En cada caso la cota es de la forma ${f(e)} + b/ν: si b > 0 se dispara al subir el nivel de confianza (ν → 0), si b < 0 baja, y si b = 0 es constante. Para ν fijo, ${gan ? 'crece' : 'decrece'} al aumentar 𝔼(y): un riesgo con más ${gan ? 'beneficio esperado' : 'pérdida esperada'} y el mismo expectil tiene la cola más pesada en el lado de las pérdidas${gan ? '' : ' menos cargada'}.`);
+        Es.forEach((E, i) => R.key('cota' + (i + 1), c * (e - sgE * E)));
+      }
       if (V.b('pr')) {
         const A = V.n('A'), B = V.n('B'), k = Math.round(V.n('prow'));
         if (!(k >= 1 && k <= specs.length)) throw new Error('El nº de fila de la prima no existe.');
@@ -1180,6 +1327,13 @@
       return R;
     },
     examples: [
+      { id: 'p11', label: 'Propuesto 11 · CVaR 92 % de una log-normal (80; 40)', values: { y_src: 'cont', y_c_fam: 'lognormal', y_c_lognormal_mode: 'mom', y_c_lognormal_mom_E: '80', y_c_lognormal_mom_sd: '40', meds: [{ t: 'CVaR', p: '92' }] } },
+      { id: 'p7', label: 'Propuesto 7 · distorsiones con g(t) dada (normal en función de m y s)', values: { y_src: 'cont', y_c_fam: 'normal', y_c_normal_p_m: '0', y_c_normal_p_s: '1', meds: [{ t: 'GDist', p: '1-(1-t)^6' }, { t: 'GDist', p: 'Phi(PhiInv(t)+1)' }, { t: 'GDist', p: 'log(3t+1)/log(4)' }, { t: 'GDist', p: 't^0,25' }, { t: 'GDist', p: '(1-exp(-t))/(1-1/e)' }] }, expect: [{ k: 'r1', l: 'DPT₆ de la N(0,1)', v: 1.267206 }, { k: 'r2', l: 'W₁ de la N(0,1)', v: 1 }] },
+      { id: 'p8', label: 'Propuesto 8 · espectrales con g(t) dada (normal)', values: { y_src: 'cont', y_c_fam: 'normal', y_c_normal_p_m: '0', y_c_normal_p_s: '1', meds: [{ t: 'GSpec', p: '1-(1-t)^6' }, { t: 'GSpec', p: 'Phi(PhiInv(t)+1)' }, { t: 'GSpec', p: 'log(3t+1)/log(4)' }, { t: 'GSpec', p: 't^0,25' }, { t: 'GSpec', p: '(1-exp(-t))/(1-1/e)' }] }, expect: [{ k: 'r1', l: 'SDPT₆ de la N(0,1)', v: 1.763312 }, { k: 'r2', l: 'SW₁ de la N(0,1)', v: 1.603621 }] },
+      { id: 'p8b', label: 'Propuesto 8 ii · espectrales con g(t) dada (Pareto)', values: { y_src: 'cont', y_c_fam: 'pareto', meds: [{ t: 'GSpec', p: '1-(1-t)^6' }, { t: 'GSpec', p: 'Phi(PhiInv(t)+1)' }, { t: 'GSpec', p: 'log(3t+1)/log(4)' }, { t: 'GSpec', p: 't^0,25' }, { t: 'GSpec', p: '(1-exp(-t))/(1-1/e)' }] } },
+      { id: 'p10', label: 'Propuesto 10 · cota del CVaR con 𝔈₀,₄(y) = 0', values: { y_src: 'cont', y_c_fam: 'normal', y_c_normal_p_m: '0', y_c_normal_p_s: '1', meds: [{ t: 'CVaR', p: '95' }], ecOn: true, ecMu: '0,4', ecVal: '0', ecE: '-1; 0; 1', ecConv: 'gan' }, expect: [{ k: 'cota1', l: 'numerador con 𝔼 = −1', v: -2 }, { k: 'cota3', l: 'numerador con 𝔼 = 1', v: 2 }] },
+      { id: 'p14', label: 'Propuesto 14 · PELVE de una log-normal', values: { y_src: 'cont', y_c_fam: 'lognormal', y_c_lognormal_mode: 'mom', y_c_lognormal_mom_E: '1000', y_c_lognormal_mom_sd: '500', meds: [{ t: 'CVaR', p: '95' }, { t: 'CVaR', p: '99' }], apPelve: true } },
+      { id: 'p34', label: 'Propuesto 34 · VaR dada en función de μ y X: 𝔼 y DPT₄', values: { y_src: 'qfun', y_qf: '1 - mu + (2 - mu)X', y_qX: '', meds: [{ t: 'Media', p: '' }, { t: 'DPT', p: '4' }] }, expect: [{ k: 'r1_X', l: 'pendiente de 𝔼 en X', v: 1.5 }, { k: 'r2_X', l: 'pendiente de DPT₄ en X', v: 1.8 }, { k: 'r2', l: 'DPT₄ con X = 0', v: 0.8 }] },
       { id: 'e14-2a', label: 'Enero 2014 · Ej. 2a · distribución de la cartera, CVaR en función de μ y sensibilidad', values: { apCvMu: true, y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '1000' }, { n: '2000', E: '100', s: '900' }, { n: '3000', E: '150', s: '1200' }, { n: '2000', E: '100', s: '800' }, { n: '1000', E: '150', s: '1200' }, { n: '1000', E: '200', s: '1400' }], meds: [{ t: 'CVaR', p: '70' }, { t: 'CVaR', p: '95' }, { t: 'CVaR', p: '99' }] } },
       { id: 'e16-2a', label: 'Enero 2016 · Ej. 2a-b · distribución de la cartera y SW₁', values: { y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '1000' }, { n: '2000', E: '100', s: '900' }, { n: '3000', E: '150', s: '1200' }, { n: '4000', E: '100', s: '800' }, { n: '3000', E: '150', s: '1200' }, { n: '2000', E: '200', s: '1400' }], meds: [{ t: 'SW', p: '1' }] } },
       { id: 'e15-3a', label: 'Enero 2015 · Ej. 3a · SW₁ de la cartera', values: { y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '800' }, { n: '2000', E: '100', s: '700' }, { n: '3000', E: '150', s: '1000' }, { n: '4000', E: '100', s: '600' }, { n: '5000', E: '250', s: '1100' }], meds: [{ t: 'SW', p: '1' }] } },
@@ -1443,6 +1597,7 @@
       return R;
     },
     examples: [
+      { id: 'p9', label: 'Propuesto 9 · λ = 0,005 / 0,01 / 0,05 con saltos en −2 y −1; VaR 99,5 %, 99 % y 95 %', values: { lam: [{ desde: '−∞', val: '0,005' }, { desde: '−2', val: '0,01' }, { desde: '−1', val: '0,05' }], niv: '99,5; 99; 95' } },
       { id: 'e25-1', label: 'Enero 2025 · Ej. 1 · λ = 0,01 si x < −2 y 0,05 si −2 ≤ x (umbral −2, negativo); VaR 99 % y VaR 90 %', values: { lam: [{ desde: '−∞', val: '0,01' }, { desde: '−2', val: '0,05' }], niv: '99; 90' }, note: 'Solución oficial: a) Q<sub>λ</sub>(y) = VaR<sub>99%</sub>(y) si y sólo si F(Q<sub>λ</sub>(y)) = 0,01 (es decir, F(−2) > 0,01); b) imposible, porque λ nunca vale 0,1. Abre «Distribución F» para verlo con un ejemplo numérico.' },
       { id: 'e25-1n', label: 'Enero 2025 · Ej. 1 con un ejemplo: y ∼ N(0; 1)', values: { lam: [{ desde: '−∞', val: '0,01' }, { desde: '−2', val: '0,05' }], niv: '99; 95; 90', dOn: true, d_fam: 'normal', d_normal_p_m: '0', d_normal_p_s: '1' }, expect: [{ k: 'Q', l: 'Q<sub>λ</sub> = F<sup>−1</sup>(0,01)', v: -2.326347874, src: 'cálculo' }] }
     ]
@@ -1606,6 +1761,8 @@
       return R;
     },
     examples: [
+      { id: 'p18', label: 'Propuesto 18 · log-normal (1000; 300), stop-loss U = 1000, k₁ = 8 %, k₂ = 10 % con VaR 95 %', values: { y_src: 'cont', y_c_fam: 'lognormal', y_c_lognormal_mode: 'mom', y_c_lognormal_mom_E: '1000', y_c_lognormal_mom_sd: '300', m_rho: 'VaR', m_lvl: '95', R0: '0', trs: [{ e: '(y - 1000)+', t: 'c' }], k1: '0,08', k2: '0,1' } },
+      { id: 'p16', label: 'Propuesto 16 · y_r por tramos (0,8 / 0,4 / 0,7 en 40.000 y 60.000), SW₃, k₁ = k₂ = 8 %, cartera del 15', values: { apAdit: true, y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '1000' }, { n: '500', E: '80', s: '900' }, { n: '2000', E: '150', s: '1200' }, { n: '600', E: '100', s: '600' }], m_rho: 'SW', m_a: '3', R0: '0', trs: [{ e: 'tramos: 0:0,2; 40.000:0,6; 60.000:0,3', t: 'c' }], k1: '0,08', k2: '0,08' } },
       { id: 'e15-5', label: 'Enero 2015 · Ej. 5 · tramos 0,1 / 0,5 / 0,6, y ∼ N(1800; 600), Π = 1,1𝔼 + 0,05VaR70', values: { apAdit: true, apPerd: true, y_src: 'cont', y_c_fam: 'normal', y_c_normal_p_m: '1800', y_c_normal_p_s: '600', m_rho: 'VaR', m_lvl: '70', R0: '0', trs: [{ e: 'tramos: 0:0,1; 1000:0,5; 2000:0,6', t: 'c' }], k1: '0,1', k2: '0,05' } },
       { id: 'e14-5', label: 'Enero 2014 · Ej. 5 · tramos 0,2 / 0,3 / 0,4, y ∼ N(1500; 500), Π = 1,1𝔼 + 0,1VaR70', values: { apAdit: true, apPerd: true, y_src: 'cont', y_c_fam: 'normal', y_c_normal_p_m: '1500', y_c_normal_p_s: '500', m_rho: 'VaR', m_lvl: '70', R0: '0', trs: [{ e: 'tramos: 0:0,2; 1000:0,3; 2000:0,4', t: 'c' }], k1: '0,1', k2: '0,1' } },
       { id: 'e16-2cd', label: 'Enero 2016 · Ej. 2c-d · 0,7y − 0,2(y − 2.000.000)+, SW₁, k₁ = k₂ = 2 %', values: { apPerd: true, apRec: true, y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '1000' }, { n: '2000', E: '100', s: '900' }, { n: '3000', E: '150', s: '1200' }, { n: '4000', E: '100', s: '800' }, { n: '3000', E: '150', s: '1200' }, { n: '2000', E: '200', s: '1400' }], m_rho: 'SW', m_a: '1', R0: '0', trs: [{ e: '0,7y − 0,2(y − 2.000.000)+', t: 'c' }], k1: '0,02', k2: '0,02' } },
@@ -1665,45 +1822,69 @@
 
   /* ═════════ T5 · Prioridad óptima ═════════ */
   UI.tool({
-    id: 't5-optimo', tema: 5, title: 'Prioridad U óptima de un stop-loss', tag: 'avance tema 9',
-    short: 'Barrido de U en y<sub>c</sub> = (y − U)<sup>+</sup>: la U que minimiza la prima de la cartera.',
+    id: 't5-optimo', tema: 5, title: 'Reaseguro óptimo: prioridad U o retención r', tag: 'avance tema 9',
+    short: 'Barrido de U en y<sub>c</sub> = (y − U)<sup>+</sup> (o de la retención r de un cuota-parte): el valor que minimiza la prima de la cartera.',
     cuando: '«Considere un stop-loss genérico (y − k)<sup>+</sup> y establezca un procedimiento para estimar el k óptimo».',
     que: 'Repite el cálculo del reaseguro stop-loss para muchas prioridades U y se queda con la que deja la prima de cartera más baja desde el punto de vista de la cedente (avance del reaseguro óptimo, tema 9).',
     groups: [
       { title: 'Siniestralidad global y', fields: P.srcFields('y_', ['cartera', 'cont', 'compuesta'], 'cartera', { cart: [{ n: '1000', E: '100', s: '1000' }, { n: '500', E: '80', s: '900' }, { n: '2000', E: '150', s: '1200' }, { n: '600', E: '100', s: '600' }] }) },
       { title: 'Medida de la cedente', fields: [...P.measFields('m_', { type: 'SW', a: '1' }), { id: 'R0', type: 'num', label: 'Reservas iniciales R₀', def: '0' }] },
       { title: 'Reaseguradora', fields: [{ id: 'k1', type: 'num', label: 'k₁ʳ', def: '0,1' }, { id: 'k2', type: 'num', label: 'k₂ʳ', def: '0' }] },
+      { title: 'Cuota-parte: barrido de la retención r', optional: true, openIf: v => v.tipo === 'cp', tag: 'propuesto', fields: [{ id: 'tipo', type: 'sel', label: 'Tratado a optimizar', def: 'sl', wide: true, opts: [['sl', 'Stop-loss (y − U)⁺: barrido de U'], ['cp', 'Cuota-parte y_c = (1 − r)·y: barrido de la retención r ∈ [0, 1]']] }] },
+      { title: 'La reaseguradora usa otra medida', optional: true, openIf: v => v.mrOn, tag: 'propuesto', fields: [{ id: 'mrOn', type: 'check', label: 'La aceptante tarifica con su propia medida de riesgo', def: false, wide: true }, ...P.withShow(P.measFields('mr_', { type: 'SDPT', a: '2' }, 'Medida de la reaseguradora'), v => v.mrOn)] },
       { title: 'Rango de U (opcional)', optional: true, fields: [{ id: 'U1', type: 'num', label: 'U desde', def: '', ph: 'automático' }, { id: 'U2', type: 'num', label: 'U hasta', def: '', ph: 'automático' }, { id: 'nU', type: 'num', label: 'Nº de puntos', def: '41' }] }
     ],
     solve(V, { result }) {
       const R = result();
       const src = P.buildSrc(V, 'y_'), D = src.D, sp = P.buildMeas(V, 'm_'), R0 = V.n('R0'), k1 = V.n('k1'), k2 = V.n('k2');
       const rhoY = T.risk(D, sp);
-      let U1 = V.nOpt('U1'), U2 = V.nOpt('U2'); const n = Math.max(3, Math.min(400, Math.round(V.n('nU'))));
+      const cp = V.s('tipo') === 'cp', spR = V.b('mrOn') ? P.buildMeas(V, 'mr_') : sp, own = V.b('mrOn');
+      let U1 = V.nOpt('U1'), U2 = V.nOpt('U2'); const n = cp ? 11 : Math.max(3, Math.min(400, Math.round(V.n('nU'))));
       if (U1 === null) U1 = Math.max(0, D.mean - 3 * D.sd);
       if (U2 === null) U2 = D.VaR(0.001);
-      const pts = [];
+      const pts = [], kk = [];
       for (let i = 0; i < n; i++) {
-        const U = U1 + (U2 - U1) * i / (n - 1);
-        const C = T.transformDist(D, { a0: 0, layers: [{ a: 1, U }] });
-        const E = C.mean, rc = T.risk(C, sp), Pr = (1 + k1) * E + k2 * rc, prima = rhoY - R0 + Pr - rc;
-        pts.push([U, E, rc, Pr, prima]);
+        const U = cp ? 1 - i / (n - 1) : U1 + (U2 - U1) * i / (n - 1);
+        const C = cp ? T.transformDist(D, { a0: 1 - U, layers: [] }) : T.transformDist(D, { a0: 0, layers: [{ a: 1, U }] });
+        const E = C.mean, rc = T.risk(C, sp), rR = own ? T.risk(C, spR) : rc, Pr = (1 + k1) * E + k2 * rR, prima = rhoY - R0 + Pr - rc;
+        pts.push(own ? [U, E, rc, rR, Pr, prima] : [U, E, rc, Pr, prima]);
+        kk.push({ k1: prima / D.mean - 1, k2: (prima - D.mean) / rhoY });
       }
-      const bi = pts.reduce((b, p, i) => p[4] < pts[b][4] ? i : b, 0);
-      R.tile('U óptima (en la rejilla)', pts[bi][0], { main: true }).tile('Prima mínima de la cartera', pts[bi][4], { main: true }).tile('Prima sin reaseguro', rhoY - R0);
-      R.key('Uopt', pts[bi][0]).key('pmin', pts[bi][4]);
+      const PI = own ? 5 : 4;
+      const bi = pts.reduce((b, p, i) => p[PI] < pts[b][PI] - 1e-9 * Math.abs(pts[b][PI]) ? i : b, 0);
+      R.tile('U óptima (en la rejilla)', pts[bi][0], { main: true }).tile('Prima mínima de la cartera', pts[bi][PI], { main: true }).tile('Prima sin reaseguro', rhoY - R0);
+      R.key('Uopt', pts[bi][0]).key('pmin', pts[bi][PI]);
       R.uses('rea58', MK(sp.type), 'prima71'); if (src.normal) R.uses('slN');
-      const Uo = pts[bi][0], Co = T.transformDist(D, { a0: 0, layers: [{ a: 1, U: Uo }] }), Eo = pts[bi][1], ro = pts[bi][2], Pro = pts[bi][3];
+      const Uo = pts[bi][0], Co = T.transformDist(D, { a0: 0, layers: [{ a: 1, U: Uo }] }), Eo = pts[bi][1], ro = pts[bi][2], rRo = own ? pts[bi][3] : pts[bi][2], Pro = pts[bi][PI - 1];
+      if (cp) {
+        const r = pts[bi][0], last = pts.length - 1;
+        R.tile('Retención r óptima', r, { main: true }).tile('Prima mínima de la cartera', pts[bi][PI], { main: true });
+        R.key('ropt', r).key('pmin', pts[bi][PI]);
+        const rY = rhoY, rRY = own ? T.risk(D, spR) : rhoY, slope = (1 + k1) * D.mean + k2 * rRY - rY;
+        R.ans('Planteamiento.', `${src.ex}Con un cuota-parte de retención r la cedente se queda y<sub>r</sub> = r·y y cede y<sub>c</sub> = (1 − r)·y. Como las medidas son homogéneas, todo es proporcional a (1 − r):` +
+          eq(`𝔼(y<sub>c</sub>) = (1 − r)·${f(D.mean)}, &nbsp; ${rn(sp, '−y<sub>c</sub>')} = (1 − r)·${f(rY)}${own ? `, &nbsp; ${rn(spR, '−y<sub>c</sub>')} = (1 − r)·${f(rRY)}` : ''}`) +
+          eq(`Π<sub>r</sub> = (1 + k₁ʳ)𝔼(y<sub>c</sub>) + k₂ʳ${rn(spR, '−y<sub>c</sub>')} = (1 − r)·(${f(1 + k1)} × ${f(D.mean)} + ${f(k2)} × ${f(rRY)}) = (1 − r)·${f((1 + k1) * D.mean + k2 * rRY)}`) +
+          `La prima de la cartera es lo que la cedente necesita para su propio riesgo más el precio del reaseguro:` +
+          eq(`Π(r) = r·${sp.type === 'WCVaR' ? '(' + rn(sp) + ')' : rn(sp)} − R₀ + Π<sub>r</sub> = ${f(rY - R0)} + (1 − r)·(${f((1 + k1) * D.mean + k2 * rRY)} − ${f(rY)}) = ${f(rY - R0)} ${slope < 0 ? '−' : '+'} ${f(Math.abs(slope))}·(1 − r)`));
+        R.sec('Recargos según la retención').ans('Recargos en función de r.', `Con la prima Π(r) de la cartera, los recargos extremos son k₁,máx = Π(r)/𝔼(y) − 1 y k₂,máx = (Π(r) − 𝔼(y))/${sp.type === 'WCVaR' ? '(' + rn(sp) + ')' : rn(sp)}:` +
+          eq(pts.filter((_, i) => i % 2 === 0 || i === bi).map((p, j) => { const i = pts.indexOf(p); return `r = ${f(p[0])}: Π = ${f(p[PI])}, k₁,máx = ${f(kk[i].k1)}, k₂,máx = ${f(kk[i].k2)}`; }).join('<br>')) +
+          `Al ceder más (r menor) los recargos ${slope < 0 ? 'bajan' : 'suben'}, porque cada euro cedido cuesta ${f((1 + k1) * D.mean + k2 * rRY)}/${f(rY)} = ${f(((1 + k1) * D.mean + k2 * rRY) / rY)} euros de riesgo ahorrado.`);
+        R.sec('Retención óptima').ans('Retención óptima.', `Π(r) es lineal en r, así que el óptimo está en un extremo: ${slope < 0 ? `como el reaseguro es más barato que el riesgo que elimina (${f((1 + k1) * D.mean + k2 * rRY)} < ${f(rY)}), a la cedente le conviene ceder todo, r* = 0 (en la práctica, la menor retención que permita la normativa o el contrato)` : slope > 0 ? `como el reaseguro cuesta más que el riesgo que elimina (${f((1 + k1) * D.mean + k2 * rRY)} > ${f(rY)}), no conviene ceder nada: r* = 1 (sin reaseguro)` : 'el reaseguro cuesta exactamente lo que ahorra: cualquier r da la misma prima'}. ${own ? 'Ojo: la reaseguradora mide el riesgo con su propia medida, por eso su precio no tiene por qué coincidir con el ahorro de la cedente.' : ''} Un stop-loss, en cambio, no es lineal y suele tener un óptimo interior (barrido de U en este mismo apartado).`);
+        R.table('Barrido de la retención r', ['r', '𝔼(y<sub>c</sub>)', rn(sp, '−y<sub>c</sub>'), ...(own ? [rn(spR, '−y<sub>c</sub>')] : []), 'Π<sub>r</sub>', 'Prima de la cartera'], pts, { hl: i => i === bi });
+        return R;
+      }
       R.ans('Planteamiento.', `${src.ex}${src.normal ? `Para la normal estándar, ${P.std01Explain(sp)}, así que ${rn(sp)} = m + s·ρ(−ỹ) = ${f(src.m)} + ${f(src.s)} × ${f(T.rhoStd(sp))} = ${f(rhoY)}. ` : ''}Sin reaseguro la prima de la cartera es ${rn(sp)} − R₀ = ${vv(rhoY - R0)}. Con un stop-loss de prioridad U la cedente cede y<sub>c</sub> = (y − U)<sup>+</sup> y la prima de la cartera pasa a ser` + eq(`Π(U) = ${rn(sp)} − R₀ + Π<sub>r</sub>(U) − ${rn(sp, '−(y − U)<sup>+</sup>')}, &nbsp; Π<sub>r</sub>(U) = (1 + k₁ʳ)𝔼((y − U)<sup>+</sup>) + k₂ʳ${rn(sp, '−(y − U)<sup>+</sup>')}`) +
         `Desde el punto de vista de la cedente, la U óptima es la que hace mínima Π(U). El procedimiento es calcular, para una prioridad U concreta, 𝔼((y − U)<sup>+</sup>), el riesgo cedido, el precio del reaseguro y la prima de la cartera, y repetirlo para una gama amplia de valores de U (aquí ${n} valores entre ${f(U1)} y ${f(U2)}).`);
       R.sec('Prioridad óptima').ans('Cálculo en el óptimo.', `Para U = ${f(Uo)}:` + (src.normal ? eq(P.slFormula(src, Uo)) + eq(P.layerFormula(src, sp, Uo, ro)) : eq(`𝔼((y − ${f(Uo)})<sup>+</sup>) = ${vv(Eo)}; &nbsp; ${rn(sp, '−(y − ' + f(Uo) + ')<sup>+</sup>')} = ${vv(ro)}`)) +
-        eq(`Π<sub>r</sub> = ${f(1 + k1)} × ${f(Eo)} + ${f(k2)} × ${f(ro)} = ${vv(Pro)}`) + eq(`Π(U) = ${f(rhoY)}${R0 ? ' − ' + f(R0) : ''} + ${f(Pro)} − ${f(ro)} = ${vv(pts[bi][4])}`) +
+        (own ? eq(`${rn(spR, '−(y − ' + f(Uo) + ')<sup>+</sup>')} = ${vv(rRo)} (medida de la reaseguradora)`) : '') + eq(`Π<sub>r</sub> = ${f(1 + k1)} × ${f(Eo)} + ${f(k2)} × ${f(rRo)} = ${vv(Pro)}`) + eq(`Π(U) = ${f(rhoY)}${R0 ? ' − ' + f(R0) : ''} + ${f(Pro)} − ${f(ro)} = ${vv(pts[bi][PI])}`) +
         `Es la prima más baja de todo el barrido, así que U* ≈ ${vv(Uo)}, frente a ${f(rhoY - R0)} sin reaseguro.${bi === 0 || bi === n - 1 ? ' (El mínimo está en un extremo del rango: conviene ampliarlo.)' : ''}`);
-      R.step('Procedimiento', `Para cada prioridad U se repite el cálculo del reaseguro y<sub>c</sub> = (y − U)<sup>+</sup>: 𝔼(y<sub>c</sub>), ${rn(sp, '−y<sub>c</sub>')}, Π<sub>r</sub> = (1 + k₁)𝔼(y<sub>c</sub>) + k₂${rn(sp, '−y<sub>c</sub>')} y la prima de la cartera ${rn(sp)} − R₀ + Π<sub>r</sub> − ${rn(sp, '−y<sub>c</sub>')}. La U óptima es la que da la prima mínima (vista de la cedente).` + eq(`U* ≈ ${vv(pts[bi][0])}; &nbsp; prima mínima = ${vv(pts[bi][4])}`) + (bi === 0 || bi === n - 1 ? '<div class="warn">El mínimo está en un extremo del rango: amplía el rango de U.</div>' : 'Afina el resultado estrechando el rango de U alrededor del óptimo.'));
-      R.table('Barrido de U', ['U', '𝔼((y − U)<sup>+</sup>)', rn(sp, '−y<sub>c</sub>'), 'Π<sub>r</sub>', 'Prima de la cartera'], pts, { hl: i => i === bi });
+      R.step('Procedimiento', `Para cada prioridad U se repite el cálculo del reaseguro y<sub>c</sub> = (y − U)<sup>+</sup>: 𝔼(y<sub>c</sub>), ${rn(sp, '−y<sub>c</sub>')}, Π<sub>r</sub> = (1 + k₁)𝔼(y<sub>c</sub>) + k₂${rn(sp, '−y<sub>c</sub>')} y la prima de la cartera ${rn(sp)} − R₀ + Π<sub>r</sub> − ${rn(sp, '−y<sub>c</sub>')}. La U óptima es la que da la prima mínima (vista de la cedente).` + eq(`U* ≈ ${vv(pts[bi][0])}; &nbsp; prima mínima = ${vv(pts[bi][PI])}`) + (bi === 0 || bi === n - 1 ? '<div class="warn">El mínimo está en un extremo del rango: amplía el rango de U.</div>' : 'Afina el resultado estrechando el rango de U alrededor del óptimo.'));
+      R.table('Barrido de U', ['U', '𝔼((y − U)<sup>+</sup>)', rn(sp, '−y<sub>c</sub>'), ...(own ? [rn(spR, '−y<sub>c</sub>')] : []), 'Π<sub>r</sub>', 'Prima de la cartera'], pts, { hl: i => i === bi });
       return R;
     },
     examples: [
+      { id: 'p17cp', label: 'Propuesto 17 i-ii · cartera del 15, cuota-parte: retención r óptima (aceptante SDPT₂, 5 %, 2 %)', values: { y_src: 'cartera', m_rho: 'WCVaR', m_wl: '5; 90; 99', m_wk: '0,1; 0,3; 0,6', R0: '0', k1: '0,05', k2: '0,02', tipo: 'cp', mrOn: true, mr_rho: 'SDPT', mr_a: '2' } },
+      { id: 'p17sl', label: 'Propuesto 17 iii-iv · misma cartera, stop-loss: prioridad U óptima (aceptante SDPT₂)', values: { y_src: 'cartera', m_rho: 'WCVaR', m_wl: '5; 90; 99', m_wk: '0,1; 0,3; 0,6', R0: '0', k1: '0,05', k2: '0,02', tipo: 'sl', mrOn: true, mr_rho: 'SDPT', mr_a: '2' } },
       { id: 'e22-2c', label: 'Enero 2022 · Ej. 2c · k óptimo con CVaR 99 % y k₁ = k₂ = 1 %', values: { y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '1000' }, { n: '2500', E: '100', s: '950' }, { n: '4000', E: '150', s: '1800' }, { n: '3000', E: '200', s: '3000' }], m_rho: 'CVaR', m_lvl: '99', k1: '0,01', k2: '0,01', U1: '900.000', U2: '1.800.000', nU: '91' },
         expect: [{ k: 'Uopt', l: 'k óptimo', v: 1100000, src: 'tanteo con 5 umbrales' }, { k: 'pmin', l: 'Prima mínima', v: 1565624.278 }] },{ id: 'j25-2c', label: 'Junio 2025 · Ej. 2c · k óptimo del stop-loss con SW₁ y PPVE 10 %', values: { y_src: 'cartera', m_rho: 'SW', m_a: '1', k1: '0,1', k2: '0' } }]
   });

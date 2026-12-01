@@ -95,8 +95,9 @@
         ]
       },
       {
-        title: 'Apartados adicionales', optional: true, openIf: v => v.apCuadro || v.apPerdRe, fields: [
+        title: 'Apartados adicionales', optional: true, openIf: v => v.apCuadro || v.apPerdRe || v.apSensR0, fields: [
           { id: 'apCuadro', type: 'check', label: 'Cuadro de primas por póliza con las combinaciones de recargos (k₂ = 0, k₁ = −1, k₁ = 0)', def: false, wide: true, tag: 'clase' },
+          { id: 'apSensR0', type: 'check', label: 'Sensibilidad de primas y recargos frente a las reservas iniciales R₀ (tasas marginales)', def: false, wide: true, tag: 'propuesto' },
           { id: 'apPerdRe', type: 'check', label: 'Probabilidad de que la reaseguradora pierda dinero', def: false, wide: true, tag: 'exámenes antiguos', show: v => v.reOn }
         ]
       },
@@ -213,6 +214,17 @@
         if (rows) rows.forEach((r, i) => R.key('pk1_' + (i + 1), (1 + e0.k1) * r.E).key('pk2_' + (i + 1), r.E + k2p * r.r));
       } else R.note('Para repartir los recargos entre las pólizas hace falta el riesgo ρ(−yᵢ) de cada una (columna «Riesgo»).');
       polTable('Sin reaseguro', P0, '');
+      if (V.b('apSensR0')) {
+        const Rlim = rho - m, RnS = sp.type === 'WCVaR' ? 'ρ(−y)' : Rn;
+        R.key('dk1dR0', -1 / m).key('dk2dR0', -1 / rho);
+        R.sec('Sensibilidad frente a R₀').ans('Sensibilidad frente a las reservas iniciales.', `${sp.type === 'WCVaR' ? `Llamamos ρ(−y) = ${Rn} = ${f(rho)}. ` : ''}Todas las magnitudes dependen de R₀ de forma lineal, así que sus tasas marginales son constantes. La prima de la cartera es Π = ${RnS} − R₀, luego` +
+          eq(`∂Π/∂R₀ = −1`) + `cada euro de reservas iniciales rebaja un euro la prima global. Para los recargos extremos:` +
+          eq(`k₁,máx = (${RnS} − R₀)/𝔼(y) − 1 ⇒ ∂k₁,máx/∂R₀ = −1/𝔼(y) = −1/${f(m)} = ${vv(-1 / m)}`) +
+          eq(`k₂,máx = (${RnS} − R₀ − 𝔼(y))/${RnS} ⇒ ∂k₂,máx/∂R₀ = −1/${RnS} = −1/${f(rho)} = ${vv(-1 / rho)}`) +
+          (rows && c ? `Por póliza, la rebaja se reparte según el criterio elegido: con k₂ = 0, Πᵢ = (1 + k₁)𝔼(yᵢ) y ∂Πᵢ/∂R₀ = −𝔼(yᵢ)/𝔼(y); con el reparto proporcional al riesgo (o con k₁ = 0), ∂Πᵢ/∂R₀ = −ρ(−yᵢ)/Σ nⱼρ(−yⱼ):` +
+            eq(rows.map((r, i) => `Tipo ${i + 1}: −${f(r.E)}/${f(m)} = ${f(-r.E / m)} &nbsp;·&nbsp; −${f(r.r)}/${f(sumR)} = ${f(-r.r / sumR)}`).join('<br>')) : '') +
+          `Las reservas actúan como un colchón que sustituye a los recargos: con R₀ = ${RnS} − 𝔼(y) = ${f(Rlim)} los dos recargos se anulan y la prima es la pura; a partir de ahí, más reservas no pueden rebajar la prima por debajo de 𝔼(y) (recargos negativos).`);
+      }
 
       // ── parámetro desconocido de la medida ──
       if (V.b('parOn')) {
@@ -365,6 +377,7 @@
       return R;
     },
     examples: [
+      { id: 'p15', label: 'Propuesto 15 ii-iv · 4 tipos de póliza, WCVaR = 0,1CVaR₅ + 0,3CVaR₉₀ + 0,6CVaR₉₉: recargos, reparto y sensibilidad a R₀', values: { src: 'tabla', cart: [{ n: '1000', E: '100', s: '1000', r: '2000' }, { n: '500', E: '80', s: '900', r: '1500' }, { n: '2000', E: '150', s: '1200', r: '1600' }, { n: '600', E: '100', s: '600', r: '1000' }], m_rho: 'WCVaR', m_wl: '5; 90; 99', m_wk: '0,1; 0,3; 0,6', R0: '0', apCuadro: true, apSensR0: true } },
       { id: 'clase-reg-f', label: 'Ejercicio de clase (Regresiones) · f) · cartera 1.000/2.000/3.000 obtenida por regresión, CVaR 95 %, k₂ = mitad de su máximo', values: { src: 'tabla', cart: [{ n: '1000', E: '89,02927384', s: '44,43239478', r: '91,08072471' }, { n: '2000', E: '91,04420445', s: '29,58252562', r: '91,5141813' }, { n: '3000', E: '72,43175067', s: '34,45577213', r: '75,93643419' }], m_rho: 'CVaR', m_lvl: '95', R0: '0', r01o: '2,06323586', k2f: '0,5' },
         expect: [{ k: 'm', l: 'Media de la cartera', v: 488412.9348 }, { k: 'prima', l: 'Prima (riesgo) de la cartera', v: 493982.1775, src: 'macro Ind' }, { k: 'k1max', l: 'k₁ máximo', v: 0.011402734 }, { k: 'k2max', l: 'k₂ máximo (cartera)', v: 0.011274177 }, { k: 'k2p', l: 'k₂ máximo (póliza)', v: 0.011095913 }, { k: 'c', l: 'Coeficiente reductor', v: 0.984188241 }, { k: 'k1g', l: 'k₁ con k₂ = máx/2', v: 0.005701367 }, { k: 'c4_1', l: 'Prima grupo 1', v: 90.04217426 }, { k: 'c4_2', l: 'Prima grupo 2', v: 92.07099753 }, { k: 'c4_3', l: 'Prima grupo 3', v: 73.26600266 }],
         note: 'La solución usa ρ(0,1) = CVaR₉₅(N(0,1)) = 2,06323586; el exacto, φ(1,6449)/0,05, es 2,0627128. Este cuadro sale del Caso 4 (botón «Llevar la cartera a Recargos»).' },

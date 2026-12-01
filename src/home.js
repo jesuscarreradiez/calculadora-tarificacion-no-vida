@@ -194,7 +194,8 @@ const VIEWS = (function () {
         ['«Establezca un procedimiento para estimar el k óptimo» del stop-loss — 2022, Jun 2025', 't5-optimo', 'Tabla de pólizas, medida, recargos de la reaseguradora.'],
         ['«Determine μ para que el recargo máximo sea del 10 %» — Jun 2026', 't8-recargos', 'Misma pantalla de Recargos: apartado «Parámetro desconocido de la medida» → objetivo (recargo de seguridad máximo) y su valor (10 %).'],
         ['«Bajo Π = … la prima es …: determine m y s» (normal u otra distribución) — Jun 2025', 't4-normal', 'La familia, los dos principios de prima y sus valores.'],
-        ['Suelto · λ-cuantil: «determine condiciones de F para que VaR = Q<sub>λ</sub>» — Ene 2025', 't4-lambda', 'Los tramos de λ (desde x y valor) y los niveles del VaR; opcionalmente una F concreta.']
+        ['Suelto · λ-cuantil: «determine condiciones de F para que VaR = Q<sub>λ</sub>» — Ene 2025', 't4-lambda', 'Los tramos de λ (desde x y valor) y los niveles del VaR; opcionalmente una F concreta.'],
+        ['<i>Propuesto</i> · sensibilidad de primas y recargos frente a R₀ (Recargos › Apartados adicionales); retención r óptima de un cuota-parte con la medida de la aceptante (Reaseguro óptimo); medidas con g(t) escrita a mano, cota del CVaR con un expectil, PELVE y VaR dada en función de X (Medidas)', 't4-medidas', 'Fila «Distorsión/Espectral con g(t)» con la fórmula en el parámetro; «Dada por su VaR₁₋μ» como siniestralidad.'],
       ]
     },
     {
@@ -212,7 +213,8 @@ const VIEWS = (function () {
         ['Parámetros de la severidad, percentiles, 𝔼((S − d)⁺)', 't1-dist', 'La distribución de la severidad.'],
         ['Distribución de N, Poisson–Gamma → BN, IP(N = x)', 't2-freq', 'La frecuencia.'],
         ['Suma de exponenciales o de normales; suma de frecuencias', 't1-suma', 'Los sumandos.'],
-        ['Severidad mezcla de tipos (leve/grave), índices de mixtura, severidades correlacionadas (sólo momentos) — ejercicios de clase', 't3-momentos', 'Tipos con probabilidad, media y desviación; la frecuencia; la correlación si la hay.']
+        ['Severidad mezcla de tipos (leve/grave), índices de mixtura, severidades correlacionadas (sólo momentos) — ejercicios de clase', 't3-momentos', 'Tipos con probabilidad, media y desviación; la frecuencia; la correlación si la hay.'],
+        ['<i>Propuesto</i> · máximo de n severidades (F<sup>n</sup>, simulación y Gumbel), VaR y CVaR con fórmula explícita (Distribución); modas de y y k₁ que anula el riesgo (Coste agregado › Apartados adicionales)', 't3-agregado', 'Marca «¿Cuántas modas?» y «Recargo k₁ que anula el riesgo».'],
       ]
     },
     {
@@ -227,7 +229,8 @@ const VIEWS = (function () {
         ['Plantilla 3 · Grupos discretos con Bayes (y cuadro por grupo) — 2014, 2015, 2017, 2019, 2022, Jun 2023', 't3-tipos', 'Valores de N (o del coste), una fila por grupo (peso y probabilidades) y las observaciones: Bayes paso a paso.'],
         ['Plantilla 4 · Bühlmann con el índice de mixtura, a menudo comparando con Bayes — por momentos (Ene 2024, Ene 2025), con grupos (2014, 2015, 2017) o con λ continua (2020, Jun 2025, Ene 2026)', 't10-cred', 'Por momentos aquí; con grupos en «Mixtura de tipos» (casilla Bühlmann); con λ continua en «Mixtura con parámetro aleatorio».'],
         ['Bonus-malus con un principio distinto del PPVE (1,1𝔼 + 0,1CVaR…) — Jun 2023, Ene 2025, Ene 2026', 't10-cred', 'Gamma–Poisson o Beta y abre «Prima con severidad…» (con grupos: a y b en «Mixtura de tipos»).'],
-        ['«y|λ es … y λ sigue …»: 𝔼(y), σ²(y), índice de mixtura, simulación, Bühlmann tras h años — 2020, Jun 2025, Ene 2026', 't3-mixtura', 'La condicionada y la distribución de Λ; abre «Credibilidad de Bühlmann» para h, la media y el descuento.']
+        ['«y|λ es … y λ sigue …»: 𝔼(y), σ²(y), índice de mixtura, simulación, Bühlmann tras h años — 2020, Jun 2025, Ene 2026', 't3-mixtura', 'La condicionada y la distribución de Λ; abre «Credibilidad de Bühlmann» para h, la media y el descuento.'],
+        ['<i>Propuesto</i> · beta sobre un parámetro p del que dependen varias probabilidades; grupos dados por peso, media y desviación (Bühlmann y Bayes con prima con riesgo)', 't10-cred', 'Modelo «Beta sobre un parámetro p» o «Grupos dados por peso, media y desviación».'],
       ]
     },
     {
@@ -242,7 +245,8 @@ const VIEWS = (function () {
         ['VaR(−y) por regresión de cuantiles y la prima con ese VaR — Ene 2024, Ene 2025', 't11-reg', 'Marca «Regresión de cuantiles» con el nivel; cliente y prima en los grupos opcionales.'],
         ['CVaR(−y) integrando los tramos de la regresión cuantílica — Ene 2025 y ejercicio de clase', 't11-reg', 'Marca «CVaR por tramos» con el nivel del CVaR.'],
         ['P(A) por regresión logística (MCO sobre logit y máxima verosimilitud), distribución de −P(A) y caso peor — Jun 2023, Ene 2026', 't11-reg', '«Casos favorables» como última columna, MCO y MV; cliente con «Función de distribución» y «Caso peor».'],
-        ['σ(y) por regresión de y² y cuadro (𝔼, σ, CVaR) de una cartera para hallar los recargos — ejercicio de clase', 't11-reg', 'Marca «σ(y) por y²» y pon una fila por grupo de pólizas; el botón lleva la cartera a «Recargos».']
+        ['σ(y) por regresión de y² y cuadro (𝔼, σ, CVaR) de una cartera para hallar los recargos — ejercicio de clase', 't11-reg', 'Marca «σ(y) por y²» y pon una fila por grupo de pólizas; el botón lleva la cartera a «Recargos».'],
+        ['<i>Propuesto</i> · la variable es una proporción dada directamente (logit de p) o vienen casos favorables y desfavorables', 't11-reg', '«Proporción p (o %)» como última columna; con favorables/desfavorables, frecuencia = suma y última columna = favorables.'],
       ]
     }
   ];

@@ -172,8 +172,17 @@ const P = (function () {
     ['SDPT', 'SDPTₐ — DPT espectral'], ['DPT', 'DPTₐ — distorsión potencial'],
     ['SPow', 'Espectral con g(t) = tᵃ  (ρ = 2∫μ·CVaR dμ ⇒ a = 2)'],
     ['WCVaR', 'WCVaR — CVaR ponderado (p. ej. 0,5CVaR80 + 0,5CVaR90)'],
-    ['Expectil', '𝔈μ — expectil'], ['Entropica', 'ℰμ — medida entrópica'], ['SigmaE', 'ρσ = σ + 𝔼 (desviación típica)']
+    ['Expectil', '𝔈μ — expectil'], ['Entropica', 'ℰμ — medida entrópica'], ['SigmaE', 'ρσ = σ + 𝔼 (desviación típica)'],
+    ['GDist', 'Distorsión con g(t) escrita a mano  (ρ = ∫ VaR₁₋ₜ·g′(t) dt)'], ['GSpec', 'Espectral con g(t) escrita a mano  (ρ = ∫ CVaR₁₋ₜ·g′(t) dt)']
   ];
+  const usesG = t => t === 'GDist' || t === 'GSpec';
+  function gSpec(t, txt) {
+    const g = T.compileExpr(txt, ['t']);
+    const chk = [0, 0.25, 0.5, 0.75, 1].map(u => g(u));
+    if (!(Math.abs(chk[0]) < 1e-9 && Math.abs(chk[4] - 1) < 1e-9)) throw new Error(`g(t) debe cumplir g(0) = 0 y g(1) = 1 (da g(0) = ${T.fmt(chk[0], 6)}, g(1) = ${T.fmt(chk[4], 6)}).`);
+    for (let k = 1; k < 5; k++) if (!(chk[k] >= chk[k - 1] - 1e-12)) throw new Error('g(t) debe ser creciente en [0, 1].');
+    return { type: t, g, gtxt: txt };
+  }
   const usesLvl = t => t === 'VaR' || t === 'CVaR', usesA = t => ['SW', 'Wang', 'SDPT', 'DPT', 'SPow'].includes(t), usesMu = t => t === 'Expectil' || t === 'Entropica';
   function measFields(p, def, label) {
     def = Object.assign({ type: 'CVaR', lvl: '95', a: '1', mu: '0,3' }, def || {});
@@ -182,6 +191,7 @@ const P = (function () {
       { id: p + 'lvl', type: 'num', label: 'Nivel de confianza 1 − μ (%)', def: def.lvl, show: v => usesLvl(v[p + 'rho']), help: '95 ⇒ μ = 0,05' },
       { id: p + 'a', type: 'num', label: 'Parámetro a', def: def.a, show: v => usesA(v[p + 'rho']), help: 'SW₁ ⇒ a = 1' },
       { id: p + 'mu', type: 'num', label: 'Parámetro μ', def: def.mu, show: v => usesMu(v[p + 'rho']), help: 'Expectil: 0 < μ ≤ 1/2 (𝔈₀,₃ ⇒ 0,3)' },
+      { id: p + 'g', type: 'text', label: 'g(t)', def: def.g || '1-(1-t)^6', show: v => usesG(v[p + 'rho']), wide: true, help: 'Variable t. Admite ^, exp, log, sqrt, Phi, PhiInv, e, pi. Ej.: 1-(1-t)^6 · Phi(PhiInv(t)+1) · log(3t+1)/log(4) · t^0,25 · (1-exp(-t))/(1-1/e)' },
       { id: p + 'wl', type: 'text', label: 'Niveles de confianza (%)', def: def.wl || '80; 90', show: v => v[p + 'rho'] === 'WCVaR', help: 'Separados por «;»' },
       { id: p + 'wk', type: 'text', label: 'Pesos kᵢ', def: def.wk || '0,5; 0,5', show: v => v[p + 'rho'] === 'WCVaR', help: 'Deben sumar 1' }
     ];
@@ -206,6 +216,7 @@ const P = (function () {
       if (Math.abs(ks.reduce((a, b) => a + b, 0) - 1) > 1e-6) throw new Error('Los pesos del WCVaR deben sumar 1.');
       return { type: t, mus: ls.map(l => specOf('CVaR', l).mu), ks };
     }
+    if (usesG(t)) return gSpec(t, V.s(p + 'g'));
     const par = usesLvl(t) ? V.n(p + 'lvl') : usesA(t) ? V.n(p + 'a') : usesMu(t) ? V.n(p + 'mu') : NaN;
     return specOf(t, par);
   }
@@ -225,6 +236,8 @@ const P = (function () {
       case 'Expectil': { const z = r, c = (1 - 2 * sp.mu) / sp.mu; return `𝔈<sub>${f(sp.mu)}</sub>(−ỹ) es la solución de z = ((1 − 2μ)/μ)·(φ(z) − z(1 − Φ(z))) = ${f(c)}·(φ(z) − z(1 − Φ(z))), que da z = ${vv(z)}`; }
       case 'Entropica': return `ℰ<sub>μ</sub>(−ỹ) = (1/μ)·log 𝔼(e<sup>μỹ</sup>) = μ/2 = ${vv(r)}`;
       case 'SigmaE': return `ρ<sub>σ</sub>(−ỹ) = 𝔼(ỹ) + σ(ỹ) = 1`;
+      case 'GDist': return `ρ<sub>g</sub>(−ỹ) = ∫₀¹ VaR<sub>1−t</sub>(−ỹ)·g′(t) dt = ∫₀¹ Φ<sup>−1</sup>(1 − t)·g′(t) dt ⇒ ${vv(r)} (integral numérica)`;
+      case 'GSpec': return `ρ<sup>esp</sup><sub>g</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·g′(t) dt = ∫₀¹ (φ(Φ<sup>−1</sup>(t))/t)·g′(t) dt ⇒ ${vv(r)} (integral numérica)`;
       case 'WCVaR': return `WCVaR(−ỹ) = Σ kᵢ·φ(Φ<sup>−1</sup>(μᵢ))/μᵢ = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(T.rhoStd({ type: 'CVaR', mu: m }))}`).join(' + ')} = ${vv(r)}`;
     }
     return '';
@@ -248,11 +261,13 @@ const P = (function () {
     if (sp.type === 'Entropica') return `${nm} = (1/μ)·log 𝔼(e<sup>μy</sup>) = ${vv(val)}${D.heavy ? ' (¡cola pesada! en teoría es +∞)' : ''}`;
     if (sp.type === 'WCVaR') return `${nm} = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(D.CVaR(m))}`).join(' + ')} = ${vv(val)} (ec. 34)`;
     if (sp.type === 'SigmaE') return `${nm} = σ(y) + 𝔼(y) = ${f(D.sd)} + ${f(D.mean)} = ${vv(val)}`;
+    if (sp.type === 'GDist') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y)·g′(t) dt (medida de distorsión) = ${vv(val)}`;
+    if (sp.type === 'GSpec') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·g′(t) dt (medida espectral) = ${vv(val)}`;
     return `${nm} = ${vv(val)}`;
   }
 
   /* ───────── Origen de la siniestralidad y (temas 4 y 5) ───────── */
-  const SRC_LAB = { cartera: 'Cartera de pólizas (tabla) → normal', cont: 'Distribución continua (normal, log-normal…)', compuesta: 'Compuesta: frecuencia × severidad', discreta: 'Discreta (valores y probabilidades)' };
+  const SRC_LAB = { cartera: 'Cartera de pólizas (tabla) → normal', cont: 'Distribución continua (normal, log-normal…)', compuesta: 'Compuesta: frecuencia × severidad', discreta: 'Discreta (valores y probabilidades)', qfun: 'Dada por su VaR₁₋μ(−y) como fórmula de μ (y de un factor X)' };
   function srcFields(p, kinds, def, over) {
     over = over || {};
     const out = [{ id: p + 'src', type: 'sel', label: 'Siniestralidad y', def: def || kinds[0], opts: kinds.map(k => [k, SRC_LAB[k]]), wide: true }];
@@ -269,6 +284,10 @@ const P = (function () {
       { id: p + 'F', type: 'num', label: 'Indemnización máx. anual (agregada)', def: '', ph: 'sin límite' }
     ], is('compuesta')));
     if (kinds.includes('discreta')) out.push(...withShow(DF.discreta.fields(p + 'y'), is('discreta')));
+    if (kinds.includes('qfun')) out.push(...withShow([
+      { id: p + 'qf', type: 'text', label: 'VaR₁₋μ(−y) = (fórmula en mu y, si hay factor, X)', def: over.qf || '1 - mu + (2 - mu)X', wide: true, help: 'Escribe mu para μ. Ej.: 1-mu+(2-mu)X · -100log(mu) (exponencial) · 200(mu^(-1/3)-1) (Pareto)' },
+      { id: p + 'qX', type: 'num', label: 'Valor del factor X', def: over.qX || '', ph: 'vacío ⇒ resultado en función de X' }
+    ], is('qfun')));
     return out;
   }
   function buildSrc(V, p) {
@@ -297,6 +316,14 @@ const P = (function () {
       if (d || L !== null || F !== null) ex += `<br>Modificaciones: ${d ? 'franquicia por siniestro ' + f(d) + '; ' : ''}${L !== null ? 'indemnización máxima por siniestro ' + f(L) + '; ' : ''}${F !== null ? 'indemnización máxima anual ' + f(F) : ''}.`;
       ex += `<br>Distribución de y por discretización de la severidad (paso h = ${f(r.h, 4)}) y composición exacta (equivalente al método de Panjer, ec. 65): 𝔼(y) = ${f(r.dist.mean)}, σ(y) = ${f(r.dist.sd)}.`;
       return { D: r.dist, ex, normal: false, m: r.dist.mean, s: r.dist.sd, kind: 'compuesta' };
+    }
+    if (k === 'qfun') {
+      const txt = V.s(p + 'qf'), hasX = /X/.test(txt), Xv = V.nOpt(p + 'qX');
+      const Q = T.compileExpr(txt, ['mu', 'X']);
+      const mk = X => T.fromQuantile(mu => Q(mu, X));
+      const X0 = hasX ? (Xv === null ? 0 : Xv) : 0, D = mk(X0);
+      const ex = `Nos dan directamente la función VaR: VaR<sub>1−μ</sub>(−y${hasX ? '|X' : ''}) = ${T.prettyF(txt)}${hasX && Xv !== null ? `, con X = ${f(Xv)}` : ''}. Como VaR<sub>1−μ</sub>(−y) es el cuantil 1 − μ de y, todas las medidas de distorsión se obtienen integrando esta función: ρ<sub>g</sub>(−y) = ∫₀¹ VaR<sub>1−μ</sub>(−y)·g′(μ) dμ; en particular 𝔼(y) = ∫₀¹ VaR<sub>1−μ</sub>(−y) dμ.` + (hasX && Xv === null ? ' Como no se fija X, el resultado se da en función de X (abajo, con X = 0 en las tablas).' : '');
+      return { D, ex, normal: false, m: D.mean, s: D.sd, kind: 'qfun', qtxt: T.prettyF(txt), hasX, Xfree: hasX && Xv === null, mk, X0 };
     }
     if (k === 'discreta') { const b = DF.discreta.build(V, p + 'y'); return { D: b.D, ex: b.ex, normal: false, m: b.D.mean, s: b.D.sd, kind: 'discreta' }; }
     throw new Error('Origen de y no reconocido.');
@@ -356,5 +383,5 @@ const P = (function () {
     }
     return { ht, z, Eb, red };
   }
-  return { comonoAns, normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
+  return { usesG, gSpec, comonoAns, normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
 })();

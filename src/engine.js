@@ -335,6 +335,22 @@ const TNV = (function () {
       sample: r => { const a = r.gamma(u), b = r.gamma(v); return a / (a + b); }
     });
   }
+  /* Distribución dada por su función VaR: Qmu(μ) = VaR₁₋μ(−y), decreciente en μ ∈ (0, 1) */
+  function fromQuantile(Qmu) {
+    const N = stdNodes();
+    let m = 0, m2 = 0, prev = Infinity;
+    for (let i = 0; i < N.z.length; i++) {
+      const x = Qmu(Math.max(1e-300, Math.min(Phi(-N.z[i]), 1 - 1.2e-16))), w = N.w[i] * phi(N.z[i]);
+      if (!isFinite(x)) throw new Error('La fórmula del VaR no da un valor finito para μ = ' + fmt(Phi(-N.z[i]), 4) + '.');
+      m += w * x; m2 += w * x * x;
+    }
+    const us = [0.999999, 0.99, 0.9, 0.75, 0.5, 0.25, 0.1, 0.01, 1e-6];
+    for (let k = 1; k < us.length; k++) if (Qmu(us[k]) < Qmu(us[k - 1]) - 1e-9 * (1 + Math.abs(Qmu(us[k - 1])))) throw new Error('El VaR₁₋μ debe ser decreciente en μ (mayor cuanto mayor sea el nivel de confianza).');
+    const lo = Qmu(1), hi0 = Qmu(0), hi = isFinite(hi0) ? hi0 : Infinity;
+    const uOf = x => { if (x <= lo) return 1; if (x >= hi) return 0; return bisect(u => Qmu(Math.min(1, Math.max(0, u))) - x, 1e-300, 1, 1e-15, 300); };
+    return makeCont({ fam: 'qfun', mean: m, var: Math.max(0, m2 - m * m), lo: isFinite(lo) ? lo : -Infinity, hi,
+      cdf: x => 1 - uOf(x), sf: x => uOf(x), qp: p => Qmu(1 - p), qs: q => Qmu(q) });
+  }
   function uniform(a, b) {
     return makeCont({
       fam: 'uniforme', a, b, mean: (a + b) / 2, var: (b - a) * (b - a) / 12, lo: a, hi: b,
@@ -585,8 +601,15 @@ const TNV = (function () {
     if (t === 'Expectil') return expectile(D, sp.mu);
     if (t === 'Entropica') return D.entropicClosed ? D.entropicClosed(sp.mu) : D.entropic(sp.mu);
     if (t === 'SigmaE') return D.sd + D.mean;
+    if (t === 'GDist' || t === 'GSpec') {
+      const g = sp.g, dg = sp.dg || (u => { const h = 1e-6 * Math.max(1e-8, Math.min(u, 1 - u)); return (g(Math.min(1, u + h)) - g(Math.max(0, u - h))) / (Math.min(1, u + h) - Math.max(0, u - h)); });
+      if (t === 'GSpec') return spectral(D, s => { const k = dg(Phi(s)) * phi(s); return isFinite(k) ? k : 0; });
+      if (D.kind === 'cont') return D.kernelInt(z => { const k = dg(Phi(-z)) * phi(z); return isFinite(k) ? k : 0; });
+      return D.distortion(u => u <= 0 ? 0 : u >= 1 ? 1 : g(u));
+    }
     throw new Error('Medida desconocida: ' + t);
   }
+  function prettyF(t) { return String(t).replace(/\bmu\b/g, 'μ').replace(/PhiInv/g, 'Φ⁻¹').replace(/Phi/g, 'Φ').replace(/\s*-\s*/g, ' − ').replace(/\s*\+\s*/g, ' + ').replace(/\(\s*−\s*/g, '(−').replace(/\^\s*\(?\s*−\s*/g, m => m.replace(/\s/g, '')).replace(/^\s*−\s*/, '−').trim(); }
   // Notación del temario
   function riskName(sp, arg) {
     arg = arg || '−y';
@@ -604,10 +627,12 @@ const TNV = (function () {
       case 'Expectil': return `𝔈<sub>${fmt(sp.mu, 6)}</sub>(${arg})`;
       case 'Entropica': return `ℰ<sub>${fmt(sp.mu, 6)}</sub>(${arg})`;
       case 'SigmaE': return `ρ<sub>σ</sub>(${arg})`;
+      case 'GDist': return `ρ<sub>g</sub>(${arg})${sp.gtxt ? ` [g(t) = ${prettyF(sp.gtxt)}]` : ''}`;
+      case 'GSpec': return `ρ<sup>esp</sup><sub>g</sub>(${arg})${sp.gtxt ? ` [g(t) = ${prettyF(sp.gtxt)}]` : ''}`;
     }
     return 'ρ(' + arg + ')';
   }
-  function comonotoneAdditive(sp) { return ['VaR', 'CVaR', 'WCVaR', 'Wang', 'DPT', 'SW', 'SDPT', 'SPow', 'Media'].includes(sp.type); }
+  function comonotoneAdditive(sp) { return ['VaR', 'CVaR', 'WCVaR', 'Wang', 'DPT', 'SW', 'SDPT', 'SPow', 'Media', 'GDist', 'GSpec'].includes(sp.type); }
   function translationInvariant(sp) { return sp.type !== 'Media'; }
   // Valor de la medida para la N(0,1): ρ_(0,1)
   function rhoStd(sp) { return risk(normal(0, 1), sp); }
@@ -746,8 +771,9 @@ const TNV = (function () {
       for (let k = 0; k < MF; k++) { const z = N.pgfC(re[k], im[k]); re[k] = z[0]; im[k] = z[1]; }
       fft(re, im, true);
       g = re;
-      topMass = 0; for (let j = MF >> 1; j < MF; j++) topMass += Math.max(0, g[j]);
-      if (topMass < 1e-11) break;
+      topMass = 0; let maxTop = 0; for (let j = MF >> 1; j < MF; j++) if (g[j] > 0) { topMass += g[j]; if (g[j] > maxTop) maxTop = g[j]; }
+      // con frecuencias grandes el redondeo de la FFT deja ~1e-15 en cada celda: si ninguna celda de la mitad alta supera 1e-13, es ruido y la rejilla basta
+      if (topMass < 1e-11 || maxTop < 1e-13) break;
       if (unit) { if (MFv >= (1 << 21)) break; MFv *= 2; } else cover *= 2;
     }
     const MF = MFv;
@@ -835,6 +861,49 @@ const TNV = (function () {
     function expr() { let v = term(); while (peek() === '+' || peek() === '-') { const op = s[i++]; const w = term(); v = op === '+' ? v + w : v - w; } return v; }
     try { const v = expr(); if (i !== s.length) return NaN; return pct ? v / 100 : v; } catch (e) { return NaN; }
   }
+  /* Evaluador seguro de fórmulas con variables: compileExpr('1-(1-t)^6', ['t']) → f(t).
+     Admite + − × / ^, paréntesis, exp, log/ln, sqrt, abs, Phi, phi, PhiInv, min, max (args con «;»), e, pi.
+     Los decimales pueden escribirse con coma (0,25). */
+  function compileExpr(str, vars) {
+    let s = String(str || '').trim().replace(/[−–]/g, '-').replace(/[×·]/g, '*').replace(/\s+/g, '').replace(/μ/g, 'mu').replace(/π/g, 'pi').replace(/Φ⁻¹|Φ\^-1/g, 'PhiInv').replace(/Φ/g, 'Phi').replace(/φ/g, 'phi');
+    if (!s) throw new Error('Fórmula vacía.');
+    s = s.replace(/(\d),(\d)/g, '$1.$2');
+    const FN = { exp: Math.exp, log: Math.log, ln: Math.log, sqrt: Math.sqrt, abs: Math.abs, Phi: x => Phi(x), phi: x => phi(x), PhiInv: x => PhiInv(x), min: Math.min, max: Math.max };
+    const CT = { e: Math.E, pi: Math.PI };
+    let i = 0;
+    const err = m => { throw new Error(`Fórmula no válida «${str}»: ${m}`); };
+    function prim() {
+      const c = s[i];
+      if (c === '(') { i++; const f = sum(); if (s[i] !== ')') err('falta «)»'); i++; return f; }
+      let m = s.slice(i).match(/^(\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/);
+      if (m) { i += m[0].length; const v = parseFloat(m[0]); return () => v; }
+      m = s.slice(i).match(/^[A-Za-z_][A-Za-z_0-9]*/);
+      if (!m) err('carácter inesperado «' + (c || 'fin') + '»');
+      const id = m[0]; i += id.length;
+      if (FN[id] && s[i] === '(') {
+        i++; const args = [sum()];
+        while (s[i] === ';' || s[i] === ',') { i++; args.push(sum()); }
+        if (s[i] !== ')') err('falta «)»'); i++;
+        const fn = FN[id]; return x => fn(...args.map(a => a(x)));
+      }
+      const k = vars.indexOf(id);
+      if (k >= 0) return x => x[k];
+      if (id in CT) { const v = CT[id]; return () => v; }
+      err('variable o función desconocida «' + id + '» (variables: ' + vars.join(', ') + ')');
+    }
+    function pw() { const b = prim(); if (s[i] === '^') { i++; const e = unary(); return x => Math.pow(b(x), e(x)); } return b; }
+    function unary() { if (s[i] === '-') { i++; const f = unary(); return x => -f(x); } if (s[i] === '+') { i++; return unary(); } return pw(); }
+    function implicit() { // 2t, 3(t+1), 0,5Phi(x)
+      let f = unary();
+      while (i < s.length && /[A-Za-z_(]/.test(s[i])) { const a = f, b = unary(); f = x => a(x) * b(x); }
+      return f;
+    }
+    function prod() { let f = implicit(); while (s[i] === '*' || s[i] === '/') { const op = s[i++]; const a = f, b = implicit(); f = op === '*' ? x => a(x) * b(x) : x => a(x) / b(x); } return f; }
+    function sum() { let f = prod(); while (s[i] === '+' || s[i] === '-') { const op = s[i++]; const a = f, b = prod(); f = op === '+' ? x => a(x) + b(x) : x => a(x) - b(x); } return f; }
+    const f = sum();
+    if (i !== s.length) err('sobra «' + s.slice(i) + '»');
+    return (...a) => f(a);
+  }
   // Interpreta "0,8y − 0,7(y − 2.450.000)+", "min(y; 3000)", "(y-U)^+", "max(y-U; 0)"
   function parseTreaty(str) {
     const tm = String(str).trim().match(/^tramos?\s*:?(.*)$/i);
@@ -899,12 +968,12 @@ const TNV = (function () {
 
   return {
     phi, Phi, PhiInv, logPhi, lgamma, gammaFn, gammaP, gammaQ, betaI, bisect, solveIncreasing, glNodes,
-    makeDisc, makeCont, normal, lognormal, lognormalMoments, gammaD, wald, betaD, uniform, gumbel, frechet, weibull, pareto, gpd, student, constant, discreteTable,
+    makeDisc, makeCont, fromQuantile, normal, lognormal, lognormalMoments, gammaD, wald, betaD, uniform, gumbel, frechet, weibull, pareto, gpd, student, constant, discreteTable,
     poisson, negbin, binomial, freqTable, rng, mixtureDist, sumIID, setProfPi, profPi: () => PROF_PI,
     risk, riskName, rhoStd, expectile, spectral, wangG, comonotoneAdditive, translationInvariant,
     plEval, plSlopes, plComplement, transformDist, layerRisk,
     paymentMoments, compound, fft,
-    parseNum, parseTreaty, treatyToString, fmt, fmtPlain, fmtPct, fmtPctLevel, EULER
+    parseNum, compileExpr, prettyF, parseTreaty, treatyToString, fmt, fmtPlain, fmtPct, fmtPctLevel, EULER
   };
 })();
 if (typeof module !== 'undefined') module.exports = TNV;
