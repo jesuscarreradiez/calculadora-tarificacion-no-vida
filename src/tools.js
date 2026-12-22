@@ -1805,8 +1805,28 @@
         R.tile(rn(sp) + ' sin reaseguro', rhoY);
         const best = res.reduce((b, x, i) => x.prima < res[b].prima ? i : b, 0);
         R.tile('Tratado más eficiente para la cedente', `Nº ${best + 1}`, { main: true, hint: 'el que da la prima de cartera más baja' });
-        R.sec('Conclusión');
-        R.ans('Conclusión.', `A la vista de los resultados, para la cedente el tratado más eficiente es el nº ${best + 1} (${res[best].lab}), con una prima de cartera de ${vv(res[best].prima)} frente a ${f(rhoY - R0)} sin reaseguro.`);
+      }
+      // Apreciación final: reasegurar o no (corta, para cerrar el ejercicio)
+      {
+        const P0 = rhoY - R0, pc = x => (Math.abs(x) * 100).toFixed(1).replace('.', ',') + ' %';
+        const info = res.map((x, i) => ({ i, x, ah: P0 - x.prima, ef: x.Eyc > 0 ? (P0 - x.prima) / x.Eyc : 0 }));
+        const best = info.reduce((b, z) => z.x.prima < b.x.prima ? z : b), worst = info.reduce((b, z) => z.x.prima > b.x.prima ? z : b);
+        const effB = info.reduce((b, z) => z.ef > b.ef ? z : b);
+        const kind = x => { const t = x.lab; return /\(y − [^)]*\)/.test(t) ? (/\d,?\d*y(?![^<]*\))/.test(t.replace(/\(y − [^)]*\)<sup>\+<\/sup>/g, '')) ? 'mixto' : 'stop-loss') : 'cuota-parte'; };
+        R.sec('Apreciación');
+        if (res.length === 1) {
+          const z = info[0];
+          R.ans('¿Reasegurar o no?', z.ah > 0
+            ? `<b>Conviene reasegurar.</b> La prima de la cartera baja de ${f(P0)} a ${vv(z.x.prima)} (un ${pc(z.ah / P0)} menos), porque la reaseguradora cobra Π<sub>r</sub> = ${f(z.x.Pr)}, menos que el riesgo que asume, ${rn(sp, '−y<sub>c</sub>')} = ${f(z.x.rhoc)}.`
+            : `<b>No conviene reasegurar.</b> La prima de la cartera sube de ${f(P0)} a ${vv(z.x.prima)} (un ${pc(z.ah / P0)} más), porque la reaseguradora cobra Π<sub>r</sub> = ${f(z.x.Pr)}, más que el riesgo que asume, ${rn(sp, '−y<sub>c</sub>')} = ${f(z.x.rhoc)}.`);
+        } else {
+          R.ans('¿Reasegurar o no? ¿Con qué tratado?', `Sin reaseguro la prima de la cartera es ${f(P0)}. Con cada tratado:<br>` +
+            info.map(z => `• Tratado ${z.i + 1} (${kind(z.x)}): prima ${f(z.x.prima)}, ${z.ah >= 0 ? 'ahorro' : 'sobrecoste'} de ${f(Math.abs(z.ah))} (${pc(z.ah / P0)}), cediendo ${f(z.x.Eyc)} de coste esperado ⇒ ${f(z.ef, 4)} de ahorro por euro cedido`).join('<br>') + '<br>' +
+            `<b>Apreciación:</b> ${info.every(z => z.ah > 0) ? 'reasegurar conviene con cualquiera de los tratados.' : info.some(z => z.ah > 0) ? 'reasegurar solo conviene con algunos tratados.' : 'ningún tratado compensa: es mejor no reasegurar.'} ` +
+            `La prima más baja la da el tratado ${best.i + 1} (${kind(best.x)}); ${effB.i === best.i ? 'además es el más eficiente por euro cedido.' : `pero el más eficiente por euro cedido es el ${effB.i + 1} (${kind(effB.x)}), que consigue el ${pc(effB.ah / best.ah)} de esa rebaja cediendo solo ${f(effB.x.Eyc)} frente a ${f(best.x.Eyc)}.`} ` +
+            `${worst.i !== best.i ? `El peor es el ${worst.i + 1} (${kind(worst.x)}).` : ''} El reaseguro no proporcional protege la cola, que es lo que penaliza la medida de riesgo; la parte proporcional solo compensa si la reaseguradora cobra poco recargo.`);
+          R.key('bestT', best.i + 1).key('effT', effB.i + 1);
+        }
       }
       if (res.length === 1) R.tile('IP(pérdida de la reaseguradora)', R.__plr[0]);
       (R.__plr || []).forEach((x, i) => R.key('plr' + (res.length > 1 ? String(i + 1) : ''), x));

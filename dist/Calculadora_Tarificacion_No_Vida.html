@@ -343,6 +343,19 @@ button.ex-row:hover{background:var(--accent-ll)}
 .src-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;font-size:10.5px;font-weight:600;letter-spacing:0;text-transform:none;vertical-align:middle;background:color-mix(in srgb,var(--tc,#888) 16%,transparent);color:var(--tc,inherit)}
 .src-tag.src-cl{background:transparent;border:1px dashed currentColor;opacity:.85}
 
+/* Respuesta de examen más aireada */
+.caja-examen-body{line-height:1.75}
+.ce-p{margin:12px 0 16px;padding-bottom:4px}
+.ce-p + .ce-p{border-top:1px dashed var(--border);padding-top:12px}
+.ce-lab{display:block;font-family:var(--sans);font-weight:700;font-size:13px;letter-spacing:.02em;color:var(--accent);margin:0 0 4px}
+.ce-t .brk{display:block;height:8px}
+.ce-t .eq{margin:9px 0 9px 6px!important;padding:8px 14px!important;line-height:1.9}
+.ce-ul{margin:6px 0 6px 2px;padding-left:20px}
+.ce-ul li{margin:4px 0}
+.caja-examen-body .v{background:var(--accent-ll);padding:1px 5px;border-radius:4px}
+.ce-sec-h{font-size:12.5px;padding:6px 10px;background:var(--surface-2);border-left:4px solid var(--tc,var(--accent));border-radius:0 6px 6px 0}
+.ce-sec{margin-top:20px}
+
 </style>
 </head>
 <body>
@@ -1659,10 +1672,8 @@ const UI = (function () {
     }
     if (r.exam.length) {
       const cp = () => h('button', { class: 'ce-cp', type: 'button', title: 'Copiar sólo este apartado', onclick: e => copyText(e.target.closest('.ce-p'), e.target) }, '⧉');
-      const para = p => p.f && p.f.length
-        ? h('div', { class: 'ce-p' }, cp(), p.lab ? h('div', { class: 'ce-lab', html: p.lab }) : null,
-          h('div', { class: 'ce-f' }, p.f.map(k => h('div', { html: FORMULAS[k] }))), h('div', { html: p.html }))
-        : h('div', { class: 'ce-p' }, cp(), p.lab ? h('span', { class: 'ce-lab', html: p.lab }) : null, p.lab ? ' ' : null, h('span', { html: p.html }));
+      const para = p => h('div', { class: 'ce-p' }, cp(), p.lab ? h('div', { class: 'ce-lab', html: p.lab }) : null,
+          p.f && p.f.length ? h('div', { class: 'ce-f' }, p.f.map(k => h('div', { html: FORMULAS[k] }))) : null, airy(h('div', { class: 'ce-t', html: p.html })));
       const body = h('div', { class: 'caja-examen-body' });
       let cur = body;
       if (r.exam.length && !r.exam[0].sec) r.exam.unshift({ sec: t.base || 'Resolución' });
@@ -1711,6 +1722,38 @@ const UI = (function () {
     }
     return h('div');
   }
+  // Respuestas más legibles: viñetas «<br>• …» → lista; párrafos largos partidos entre frases (sin tocar fórmulas ni números)
+  function airy(el) {
+    // 1) viñetas
+    el.innerHTML = el.innerHTML.replace(/(?:(?:<br>\s*)?•\s*[\s\S]*?(?=<br>\s*•|<br>(?!\s*•)|$))+/g, m => {
+      const items = m.split(/(?:<br>\s*)?•\s*/).map(x => x.trim()).filter(Boolean);
+      return items.length >= 2 ? '<ul class="ce-ul">' + items.map(x => `<li>${x.replace(/<br>\s*$/, '')}</li>`).join('') + '</ul>' : m;
+    });
+    // 2) cortes de párrafo en frases largas
+    let run = 0;
+    const walk = node => {
+      for (const ch of Array.from(node.childNodes)) {
+        if (ch.nodeType === 1) {
+          if (/^(DIV|UL|OL|TABLE|BR)$/.test(ch.tagName)) { run = 0; continue; }
+          run += (ch.textContent || '').length; continue;
+        }
+        if (ch.nodeType !== 3) continue;
+        const txt = ch.nodeValue, re = /([.:])\s+(?=(?:Por tanto|Así|Además|Como|Con esa|Con este|Con estos|Entonces|Luego|Esto|Es decir|En todos|En cada|Por otra parte|Por otro lado|Para |Intuición|Comprobación|Ojo|Cada|Sin |Si |Cuanto|Al |La |El |Los |Las |Su |De ahí|A la vista|Equivalentemente|Despejando|Sustituyendo|Igualando)[^\d])/g;
+        let last = 0, m, out = [];
+        while ((m = re.exec(txt))) {
+          const cut = m.index + 1;
+          if (run + (cut - last) > 170) { out.push(txt.slice(last, cut)); out.push(null); run = 0; last = re.lastIndex; }
+        }
+        if (!out.length) { run += txt.length; continue; }
+        out.push(txt.slice(last)); run = txt.length - last;
+        const frag = document.createDocumentFragment();
+        out.forEach(x => frag.append(x === null ? h('span', { class: 'brk' }) : document.createTextNode(x)));
+        ch.replaceWith(frag);
+      }
+    };
+    walk(el);
+    return el;
+  }
   // Copia la respuesta: con formato (Word/Docs conservan superíndices y subíndices) y en texto plano,
   // donde los superíndices se escriben con ^ para que las fórmulas no queden ambiguas (θ^α, e^(m+s²/2)).
   function answerPlain(box) {
@@ -1718,7 +1761,10 @@ const UI = (function () {
     cl.querySelectorAll('button').forEach(b => b.remove());
     const html = cl.innerHTML;
     cl.querySelectorAll('sup').forEach(e => { const t = e.textContent; e.replaceWith(document.createTextNode(t.length > 1 ? `^(${t})` : '^' + t)); });
-    cl.querySelectorAll('.ce-lab').forEach(e => { e.textContent = e.textContent.trim() + ' '; });
+    cl.querySelectorAll('.ce-lab').forEach(e => { e.textContent = e.textContent.trim() + '\n'; });
+    cl.querySelectorAll('.brk').forEach(e => e.replaceWith(document.createTextNode('\n')));
+    cl.querySelectorAll('.ce-ul li').forEach(e => { e.prepend(document.createTextNode('• ')); e.append(document.createTextNode('\n')); });
+    cl.querySelectorAll('.eq').forEach(e => { e.prepend(document.createTextNode('\n    ')); e.append(document.createTextNode('\n')); });
     cl.querySelectorAll('.ce-p').forEach(e => e.append(document.createTextNode('\n')));
     cl.querySelectorAll('.ce-sec-h').forEach(e => { e.append(document.createTextNode('\n')); e.prepend(document.createTextNode('\n')); });
     const tmp = h('div', { style: { position: 'fixed', left: '-9999px', top: '0', whiteSpace: 'pre-wrap' } }); tmp.append(cl); document.body.append(tmp);
@@ -4148,8 +4194,28 @@ const P = (function () {
         R.tile(rn(sp) + ' sin reaseguro', rhoY);
         const best = res.reduce((b, x, i) => x.prima < res[b].prima ? i : b, 0);
         R.tile('Tratado más eficiente para la cedente', `Nº ${best + 1}`, { main: true, hint: 'el que da la prima de cartera más baja' });
-        R.sec('Conclusión');
-        R.ans('Conclusión.', `A la vista de los resultados, para la cedente el tratado más eficiente es el nº ${best + 1} (${res[best].lab}), con una prima de cartera de ${vv(res[best].prima)} frente a ${f(rhoY - R0)} sin reaseguro.`);
+      }
+      // Apreciación final: reasegurar o no (corta, para cerrar el ejercicio)
+      {
+        const P0 = rhoY - R0, pc = x => (Math.abs(x) * 100).toFixed(1).replace('.', ',') + ' %';
+        const info = res.map((x, i) => ({ i, x, ah: P0 - x.prima, ef: x.Eyc > 0 ? (P0 - x.prima) / x.Eyc : 0 }));
+        const best = info.reduce((b, z) => z.x.prima < b.x.prima ? z : b), worst = info.reduce((b, z) => z.x.prima > b.x.prima ? z : b);
+        const effB = info.reduce((b, z) => z.ef > b.ef ? z : b);
+        const kind = x => { const t = x.lab; return /\(y − [^)]*\)/.test(t) ? (/\d,?\d*y(?![^<]*\))/.test(t.replace(/\(y − [^)]*\)<sup>\+<\/sup>/g, '')) ? 'mixto' : 'stop-loss') : 'cuota-parte'; };
+        R.sec('Apreciación');
+        if (res.length === 1) {
+          const z = info[0];
+          R.ans('¿Reasegurar o no?', z.ah > 0
+            ? `<b>Conviene reasegurar.</b> La prima de la cartera baja de ${f(P0)} a ${vv(z.x.prima)} (un ${pc(z.ah / P0)} menos), porque la reaseguradora cobra Π<sub>r</sub> = ${f(z.x.Pr)}, menos que el riesgo que asume, ${rn(sp, '−y<sub>c</sub>')} = ${f(z.x.rhoc)}.`
+            : `<b>No conviene reasegurar.</b> La prima de la cartera sube de ${f(P0)} a ${vv(z.x.prima)} (un ${pc(z.ah / P0)} más), porque la reaseguradora cobra Π<sub>r</sub> = ${f(z.x.Pr)}, más que el riesgo que asume, ${rn(sp, '−y<sub>c</sub>')} = ${f(z.x.rhoc)}.`);
+        } else {
+          R.ans('¿Reasegurar o no? ¿Con qué tratado?', `Sin reaseguro la prima de la cartera es ${f(P0)}. Con cada tratado:<br>` +
+            info.map(z => `• Tratado ${z.i + 1} (${kind(z.x)}): prima ${f(z.x.prima)}, ${z.ah >= 0 ? 'ahorro' : 'sobrecoste'} de ${f(Math.abs(z.ah))} (${pc(z.ah / P0)}), cediendo ${f(z.x.Eyc)} de coste esperado ⇒ ${f(z.ef, 4)} de ahorro por euro cedido`).join('<br>') + '<br>' +
+            `<b>Apreciación:</b> ${info.every(z => z.ah > 0) ? 'reasegurar conviene con cualquiera de los tratados.' : info.some(z => z.ah > 0) ? 'reasegurar solo conviene con algunos tratados.' : 'ningún tratado compensa: es mejor no reasegurar.'} ` +
+            `La prima más baja la da el tratado ${best.i + 1} (${kind(best.x)}); ${effB.i === best.i ? 'además es el más eficiente por euro cedido.' : `pero el más eficiente por euro cedido es el ${effB.i + 1} (${kind(effB.x)}), que consigue el ${pc(effB.ah / best.ah)} de esa rebaja cediendo solo ${f(effB.x.Eyc)} frente a ${f(best.x.Eyc)}.`} ` +
+            `${worst.i !== best.i ? `El peor es el ${worst.i + 1} (${kind(worst.x)}).` : ''} El reaseguro no proporcional protege la cola, que es lo que penaliza la medida de riesgo; la parte proporcional solo compensa si la reaseguradora cobra poco recargo.`);
+          R.key('bestT', best.i + 1).key('effT', effB.i + 1);
+        }
       }
       if (res.length === 1) R.tile('IP(pérdida de la reaseguradora)', R.__plr[0]);
       (R.__plr || []).forEach((x, i) => R.key('plr' + (res.length > 1 ? String(i + 1) : ''), x));
@@ -4628,6 +4694,9 @@ const P = (function () {
             `• k₂ = 0 ⇒ k₁,máx = Π/𝔼(y) − 1 = ${f(Pt)}/${f(m)} − 1 = ${vv(e1.k1)}<br>• k₁ = 0 ⇒ k₂,máx = (Π − 𝔼(y))/${Rn} = (${f(Pt)} − ${f(m)})/${f(rho)} = ${vv(e1.k2)}${c ? `; para cada póliza, k₂ = ${f(e1.k2)} × ${f(c)} = ${vv(e1.k2 * c)}` : ''}<br>• k₁ = −1 ⇒ k₂ = Π/${Rn} = ${f(Pt)}/${f(rho)} = ${vv(e1.k2m1)}${c ? `; para cada póliza, k₂ = ${f(e1.k2m1)} × ${f(c)} = ${vv(e1.k2m1 * c)}` : ''}.<br>${conv ? 'Ambos recargos bajan respecto de la situación sin reaseguro.' : 'Ambos recargos suben respecto de la situación sin reaseguro.'}`);
           if (c) R.key('k2Rep', e1.k2 * c).key('k2m1Re', e1.k2m1).key('k2m1Rep', e1.k2m1 * c);
           polTable('Con reaseguro', Pt, 're');
+          R.sec('Apreciación').ans('¿Reasegurar o no?', conv
+            ? `<b>Conviene reasegurar.</b> La prima de la cartera baja de ${f(P0)} a ${vv(Pt)} (un ${((P0 - Pt) / P0 * 100).toFixed(1).replace('.', ',')} % menos) y los recargos máximos pasan de k₁ = ${f(e0.k1)} y k₂ = ${f(e0.k2)} a k₁ = ${f(e1.k1)} y k₂ = ${f(e1.k2)}, porque la reaseguradora cobra Π<sub>R</sub> = ${f(PR)}, menos que el riesgo que se lleva, ${rn(sp, '−y<sub>c</sub>')} = ${f(rhoc)}.`
+            : `<b>No conviene reasegurar.</b> La prima de la cartera sube de ${f(P0)} a ${vv(Pt)} (un ${((Pt - P0) / P0 * 100).toFixed(1).replace('.', ',')} % más), porque la reaseguradora cobra Π<sub>R</sub> = ${f(PR)}, más que el riesgo que se lleva, ${rn(sp, '−y<sub>c</sub>')} = ${f(rhoc)}.`);
           const plr = C.sf(PR); R.key('plr', plr);
           R.step('Probabilidad de pérdidas para la reaseguradora', eq(`IP(y<sub>c</sub> > Π<sub>R</sub>) = ${vv(plr)}`));
           let lo = m - 12 * s, hi = m + 40 * s; for (let it = 0; it < 200; it++) { const md = (lo + hi) / 2; if (T.plEval(yc, md) < PR) lo = md; else hi = md; }

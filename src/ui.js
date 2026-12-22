@@ -304,10 +304,8 @@ const UI = (function () {
     }
     if (r.exam.length) {
       const cp = () => h('button', { class: 'ce-cp', type: 'button', title: 'Copiar sólo este apartado', onclick: e => copyText(e.target.closest('.ce-p'), e.target) }, '⧉');
-      const para = p => p.f && p.f.length
-        ? h('div', { class: 'ce-p' }, cp(), p.lab ? h('div', { class: 'ce-lab', html: p.lab }) : null,
-          h('div', { class: 'ce-f' }, p.f.map(k => h('div', { html: FORMULAS[k] }))), h('div', { html: p.html }))
-        : h('div', { class: 'ce-p' }, cp(), p.lab ? h('span', { class: 'ce-lab', html: p.lab }) : null, p.lab ? ' ' : null, h('span', { html: p.html }));
+      const para = p => h('div', { class: 'ce-p' }, cp(), p.lab ? h('div', { class: 'ce-lab', html: p.lab }) : null,
+          p.f && p.f.length ? h('div', { class: 'ce-f' }, p.f.map(k => h('div', { html: FORMULAS[k] }))) : null, airy(h('div', { class: 'ce-t', html: p.html })));
       const body = h('div', { class: 'caja-examen-body' });
       let cur = body;
       if (r.exam.length && !r.exam[0].sec) r.exam.unshift({ sec: t.base || 'Resolución' });
@@ -356,6 +354,38 @@ const UI = (function () {
     }
     return h('div');
   }
+  // Respuestas más legibles: viñetas «<br>• …» → lista; párrafos largos partidos entre frases (sin tocar fórmulas ni números)
+  function airy(el) {
+    // 1) viñetas
+    el.innerHTML = el.innerHTML.replace(/(?:(?:<br>\s*)?•\s*[\s\S]*?(?=<br>\s*•|<br>(?!\s*•)|$))+/g, m => {
+      const items = m.split(/(?:<br>\s*)?•\s*/).map(x => x.trim()).filter(Boolean);
+      return items.length >= 2 ? '<ul class="ce-ul">' + items.map(x => `<li>${x.replace(/<br>\s*$/, '')}</li>`).join('') + '</ul>' : m;
+    });
+    // 2) cortes de párrafo en frases largas
+    let run = 0;
+    const walk = node => {
+      for (const ch of Array.from(node.childNodes)) {
+        if (ch.nodeType === 1) {
+          if (/^(DIV|UL|OL|TABLE|BR)$/.test(ch.tagName)) { run = 0; continue; }
+          run += (ch.textContent || '').length; continue;
+        }
+        if (ch.nodeType !== 3) continue;
+        const txt = ch.nodeValue, re = /([.:])\s+(?=(?:Por tanto|Así|Además|Como|Con esa|Con este|Con estos|Entonces|Luego|Esto|Es decir|En todos|En cada|Por otra parte|Por otro lado|Para |Intuición|Comprobación|Ojo|Cada|Sin |Si |Cuanto|Al |La |El |Los |Las |Su |De ahí|A la vista|Equivalentemente|Despejando|Sustituyendo|Igualando)[^\d])/g;
+        let last = 0, m, out = [];
+        while ((m = re.exec(txt))) {
+          const cut = m.index + 1;
+          if (run + (cut - last) > 170) { out.push(txt.slice(last, cut)); out.push(null); run = 0; last = re.lastIndex; }
+        }
+        if (!out.length) { run += txt.length; continue; }
+        out.push(txt.slice(last)); run = txt.length - last;
+        const frag = document.createDocumentFragment();
+        out.forEach(x => frag.append(x === null ? h('span', { class: 'brk' }) : document.createTextNode(x)));
+        ch.replaceWith(frag);
+      }
+    };
+    walk(el);
+    return el;
+  }
   // Copia la respuesta: con formato (Word/Docs conservan superíndices y subíndices) y en texto plano,
   // donde los superíndices se escriben con ^ para que las fórmulas no queden ambiguas (θ^α, e^(m+s²/2)).
   function answerPlain(box) {
@@ -363,7 +393,10 @@ const UI = (function () {
     cl.querySelectorAll('button').forEach(b => b.remove());
     const html = cl.innerHTML;
     cl.querySelectorAll('sup').forEach(e => { const t = e.textContent; e.replaceWith(document.createTextNode(t.length > 1 ? `^(${t})` : '^' + t)); });
-    cl.querySelectorAll('.ce-lab').forEach(e => { e.textContent = e.textContent.trim() + ' '; });
+    cl.querySelectorAll('.ce-lab').forEach(e => { e.textContent = e.textContent.trim() + '\n'; });
+    cl.querySelectorAll('.brk').forEach(e => e.replaceWith(document.createTextNode('\n')));
+    cl.querySelectorAll('.ce-ul li').forEach(e => { e.prepend(document.createTextNode('• ')); e.append(document.createTextNode('\n')); });
+    cl.querySelectorAll('.eq').forEach(e => { e.prepend(document.createTextNode('\n    ')); e.append(document.createTextNode('\n')); });
     cl.querySelectorAll('.ce-p').forEach(e => e.append(document.createTextNode('\n')));
     cl.querySelectorAll('.ce-sec-h').forEach(e => { e.append(document.createTextNode('\n')); e.prepend(document.createTextNode('\n')); });
     const tmp = h('div', { style: { position: 'fixed', left: '-9999px', top: '0', whiteSpace: 'pre-wrap' } }); tmp.append(cl); document.body.append(tmp);
