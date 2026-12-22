@@ -4507,7 +4507,7 @@ const P = (function () {
           { id: 'invOn', type: 'check', label: 'Se invierte lo recaudado', def: false },
           { id: 'r0', type: 'num', label: 'Rentabilidad sin riesgo r₀', def: '0', show: v => v.invOn, help: '0,5 % ⇒ 0,005' },
           { id: 'act', type: 'rows', label: 'Activos arriesgados (normales)', cols: [{ id: 'mu', label: 'Rentab. esperada' }, { id: 'sd', label: 'Desviación' }], def: [{ mu: '4%', sd: '10%' }, { mu: '5%', sd: '12%' }], show: v => v.invOn },
-          { id: 'corr', type: 'text', label: 'Correlaciones', def: '1-2: 0,5', wide: true, show: v => v.invOn, help: 'Formato «1-2: 0,8; 1-3: 0». Las no indicadas son 0 (independientes).' },
+          { id: 'corr', type: 'text', label: 'Correlaciones', def: '1-2: 0,5', wide: true, show: v => v.invOn, help: 'Formato «1-2: 0,8; 1-3: 0». Las no indicadas son 0 (independientes). Con un solo activo arriesgado (p. ej. un índice bursátil) se ignora.' },
           { id: 'iter', type: 'check', label: 'Repetir el cálculo con la nueva prima hasta riesgo nulo', def: false, show: v => v.invOn }
         ]
       }
@@ -4757,7 +4757,8 @@ const P = (function () {
           const mm = part.trim().match(/^(\d+)\s*-\s*(\d+)\s*:\s*(.+)$/);
           if (!mm) throw new Error('Correlaciones: usa el formato «1-2: 0,5».');
           const i = +mm[1] - 1, j = +mm[2] - 1, rv = T.parseNum(mm[3]);
-          if (!(i >= 0 && j >= 0 && i < n && j < n) || isNaN(rv)) throw new Error('Correlación fuera de rango: ' + part);
+          if (isNaN(rv)) throw new Error('Correlación no válida: ' + part);
+          if (!(i >= 0 && j >= 0 && i < n && j < n) || i === j) { if (n > 1) R.warn(`Se ignora la correlación «${part.trim()}»: no hay activo ${Math.max(i, j) + 1}.`); continue; }
           A[i][j] = A[j][i] = rv * act[i].sd * act[j].sd;
         }
         const ex = act.map(a => a.mu - r0), Ai = inv(A), B = mv(Ai, ex).map(v => v / r01);
@@ -4789,7 +4790,7 @@ const P = (function () {
         R.table('Estrategia de inversión con la prima cobrada', ['Destino', 'Peso', 'Importe = Π·peso'],
           [...first.x.map((v, i) => [`Activo ${i + 1}`, v, P0 * v]), ['Activo sin riesgo', first.x0, P0 * first.x0], ['Total', 1, P0]]);
         const Am = A.map(r => '(' + r.map(v => f(v)).join('; ') + ')').join(', '), xs = first.x, xAx = dot(xs, mv(A, xs)), Erx = dot(act.map(a => a.mu), xs);
-        R.ans('Inversión de las primas: cartera óptima.', `Lo recaudado se invierte en un activo sin riesgo (rentabilidad r₀ = ${f(r0)}) y en ${n} activos arriesgados normales. Su matriz de covarianzas (σᵢσⱼρᵢⱼ) y sus rentabilidades en exceso sobre r₀ son` +
+        R.ans('Inversión de las primas: cartera óptima.', `Lo recaudado se invierte en un activo sin riesgo (rentabilidad r₀ = ${f(r0)}) y en ${n === 1 ? `un activo arriesgado normal (p. ej. un índice bursátil) de media ${f(act[0].mu)} y desviación ${f(act[0].sd)}. Con un solo activo, A = σ² y la matriz de co` : `${n} activos arriesgados normales. Su matriz de co`}varianzas (σᵢσⱼρᵢⱼ) y sus rentabilidades en exceso sobre r₀ son` +
           eq(`A = [${Am}]; &nbsp; 𝔼(r − r₀) = (${ex.map(v => f(v)).join('; ')})`) +
           `La estrategia que minimiza el riesgo conjunto (actuarial y financiero) se obtiene con` +
           eq(`A<sup>−1</sup>𝔼(r − r₀) = (${Ai0.map(v => f(v)).join('; ')}) ⇒ B = A<sup>−1</sup>𝔼(r − r₀)/ρ<sub>(0,1)</sub> = (${B.map(v => f(v)).join('; ')})`) +
