@@ -1902,26 +1902,13 @@
     ]
   });
 
-  /* ═════════ T5 · Prioridad óptima ═════════ */
-  UI.tool({
-    id: 't5-optimo', tema: 5, title: 'Reaseguro óptimo: prioridad U o retención r', tag: 'avance tema 9',
-    short: 'Barrido de U en y<sub>c</sub> = (y − U)<sup>+</sup> (o de la retención r de un cuota-parte): el valor que minimiza la prima de la cartera.',
-    cuando: '«Considere un stop-loss genérico (y − k)<sup>+</sup> y establezca un procedimiento para estimar el k óptimo».',
-    que: 'Repite el cálculo del reaseguro stop-loss para muchas prioridades U y se queda con la que deja la prima de cartera más baja desde el punto de vista de la cedente (avance del reaseguro óptimo, tema 9).',
-    groups: [
-      { title: 'Siniestralidad global y', fields: P.srcFields('y_', ['cartera', 'cont', 'compuesta'], 'cartera', { cart: [{ n: '1000', E: '100', s: '1000' }, { n: '500', E: '80', s: '900' }, { n: '2000', E: '150', s: '1200' }, { n: '600', E: '100', s: '600' }] }) },
-      { title: 'Medida de la cedente', fields: [...P.measFields('m_', { type: 'SW', a: '1' }), { id: 'R0', type: 'num', label: 'Reservas iniciales R₀', def: '0' }] },
-      { title: 'Reaseguradora', fields: [{ id: 'k1', type: 'num', label: 'k₁ʳ', def: '0,1' }, { id: 'k2', type: 'num', label: 'k₂ʳ', def: '0' }] },
-      { title: 'Cuota-parte: barrido de la retención r', optional: true, openIf: v => v.tipo === 'cp', tag: 'propuesto', fields: [{ id: 'tipo', type: 'sel', label: 'Tratado a optimizar', def: 'sl', wide: true, opts: [['sl', 'Stop-loss (y − U)⁺: barrido de U'], ['cp', 'Cuota-parte y_c = (1 − r)·y: barrido de la retención r ∈ [0, 1]']] }] },
-      { title: 'La reaseguradora usa otra medida', optional: true, openIf: v => v.mrOn, tag: 'propuesto', fields: [{ id: 'mrOn', type: 'check', label: 'La aceptante tarifica con su propia medida de riesgo', def: false, wide: true }, ...P.withShow(P.measFields('mr_', { type: 'SDPT', a: '2' }, 'Medida de la reaseguradora'), v => v.mrOn)] },
-      { title: 'Rango de U (opcional)', optional: true, fields: [{ id: 'U1', type: 'num', label: 'U desde', def: '', ph: 'automático' }, { id: 'U2', type: 'num', label: 'U hasta', def: '', ph: 'automático' }, { id: 'nU', type: 'num', label: 'Nº de puntos', def: '41' }] }
-    ],
-    solve(V, { result }) {
-      const R = result();
-      const src = P.buildSrc(V, 'y_'), D = src.D, sp = P.buildMeas(V, 'm_'), R0 = V.n('R0'), k1 = V.n('k1'), k2 = V.n('k2');
-      const rhoY = T.risk(D, sp);
-      const cp = V.s('tipo') === 'cp', spR = V.b('mrOn') ? P.buildMeas(V, 'mr_') : sp, own = V.b('mrOn');
-      let U1 = V.nOpt('U1'), U2 = V.nOpt('U2'); const n = cp ? 11 : Math.max(3, Math.min(400, Math.round(V.n('nU'))));
+  /* ═════════ Reaseguro óptimo (se usa desde «Recargos») ═════════
+     o = { src (normal: D, m, s), sp, spR, own, rhoY, R0, k1, k2 (recargos de la reaseguradora), cp, U1, U2, n, inline, c } */
+  P.reaOptimo = function (R, o) {
+      const { src, sp, R0, k1, k2, cp, own } = o, D = src.D, spR = own ? o.spR : sp, rhoY = o.rhoY;
+      const sec = x => R.sec(o.inline ? 'Reaseguro óptimo · ' + x : x);
+      if (o.inline) sec(cp ? 'retención r' : 'prioridad U');
+      let U1 = o.U1, U2 = o.U2; const n = cp ? 11 : Math.max(3, Math.min(400, Math.round(o.n || 41)));
       if (U1 === null) U1 = Math.max(0, D.mean - 3 * D.sd);
       if (U2 === null) U2 = D.VaR(0.001);
       const pts = [], kk = [];
@@ -1943,19 +1930,20 @@
         R.tile('Retención r óptima', r, { main: true }).tile('Prima mínima de la cartera', pts[bi][PI], { main: true });
         R.key('ropt', r).key('pmin', pts[bi][PI]);
         const rY = rhoY, rRY = own ? T.risk(D, spR) : rhoY, slope = (1 + k1) * D.mean + k2 * rRY - rY;
-        R.ans('Planteamiento.', `${src.ex}Con un cuota-parte de retención r la cedente se queda y<sub>r</sub> = r·y y cede y<sub>c</sub> = (1 − r)·y. Como las medidas son homogéneas, todo es proporcional a (1 − r):` +
+        R.ans('Planteamiento.', `${o.inline ? '' : src.ex}Con un cuota-parte de retención r la cedente se queda y<sub>r</sub> = r·y y cede y<sub>c</sub> = (1 − r)·y. Como las medidas son homogéneas, todo es proporcional a (1 − r):` +
           eq(`𝔼(y<sub>c</sub>) = (1 − r)·${f(D.mean)}, &nbsp; ${rn(sp, '−y<sub>c</sub>')} = (1 − r)·${f(rY)}${own ? `, &nbsp; ${rn(spR, '−y<sub>c</sub>')} = (1 − r)·${f(rRY)}` : ''}`) +
           eq(`Π<sub>r</sub> = (1 + k₁ʳ)𝔼(y<sub>c</sub>) + k₂ʳ${rn(spR, '−y<sub>c</sub>')} = (1 − r)·(${f(1 + k1)} × ${f(D.mean)} + ${f(k2)} × ${f(rRY)}) = (1 − r)·${f((1 + k1) * D.mean + k2 * rRY)}`) +
           `La prima de la cartera es lo que la cedente necesita para su propio riesgo más el precio del reaseguro:` +
           eq(`Π(r) = r·${sp.type === 'WCVaR' ? '(' + rn(sp) + ')' : rn(sp)} − R₀ + Π<sub>r</sub> = ${f(rY - R0)} + (1 − r)·(${f((1 + k1) * D.mean + k2 * rRY)} − ${f(rY)}) = ${f(rY - R0)} ${slope < 0 ? '−' : '+'} ${f(Math.abs(slope))}·(1 − r)`));
-        R.sec('Recargos según la retención').ans('Recargos en función de r.', `Con la prima Π(r) de la cartera, los recargos extremos son k₁,máx = Π(r)/𝔼(y) − 1 y k₂,máx = (Π(r) − 𝔼(y))/${sp.type === 'WCVaR' ? '(' + rn(sp) + ')' : rn(sp)}:` +
+        sec('Recargos según la retención').ans('Recargos en función de r.', `Con la prima Π(r) de la cartera, los recargos extremos son k₁,máx = Π(r)/𝔼(y) − 1 y k₂,máx = (Π(r) − 𝔼(y))/${sp.type === 'WCVaR' ? '(' + rn(sp) + ')' : rn(sp)}:` +
           eq(pts.filter((_, i) => i % 2 === 0 || i === bi).map((p, j) => { const i = pts.indexOf(p); return `r = ${f(p[0])}: Π = ${f(p[PI])}, k₁,máx = ${f(kk[i].k1)}, k₂,máx = ${f(kk[i].k2)}, k₂(k₁ = −1) = ${f(p[PI] / rhoY)}`; }).join('<br>')) +
           `Al ceder más (r menor) los recargos ${slope < 0 ? 'bajan' : 'suben'}, porque cada euro cedido cuesta ${f((1 + k1) * D.mean + k2 * rRY)}/${f(rY)} = ${f(((1 + k1) * D.mean + k2 * rRY) / rY)} euros de riesgo ahorrado.`);
-        R.sec('Retención óptima').ans('Retención óptima.', `Π(r) es lineal en r, así que el óptimo está en un extremo: ${slope < 0 ? `como el reaseguro es más barato que el riesgo que elimina (${f((1 + k1) * D.mean + k2 * rRY)} < ${f(rY)}), a la cedente le conviene ceder todo, r* = 0 (en la práctica, la menor retención que permita la normativa o el contrato)` : slope > 0 ? `como el reaseguro cuesta más que el riesgo que elimina (${f((1 + k1) * D.mean + k2 * rRY)} > ${f(rY)}), no conviene ceder nada: r* = 1 (sin reaseguro)` : 'el reaseguro cuesta exactamente lo que ahorra: cualquier r da la misma prima'}. ${own ? 'Ojo: la reaseguradora mide el riesgo con su propia medida, por eso su precio no tiene por qué coincidir con el ahorro de la cedente.' : ''} Un stop-loss, en cambio, no es lineal y suele tener un óptimo interior (barrido de U en este mismo apartado).`);
+        sec('Retención óptima').ans('Retención óptima.', `Π(r) es lineal en r, así que el óptimo está en un extremo: ${slope < 0 ? `como el reaseguro es más barato que el riesgo que elimina (${f((1 + k1) * D.mean + k2 * rRY)} < ${f(rY)}), a la cedente le conviene ceder todo, r* = 0 (en la práctica, la menor retención que permita la normativa o el contrato)` : slope > 0 ? `como el reaseguro cuesta más que el riesgo que elimina (${f((1 + k1) * D.mean + k2 * rRY)} > ${f(rY)}), no conviene ceder nada: r* = 1 (sin reaseguro)` : 'el reaseguro cuesta exactamente lo que ahorra: cualquier r da la misma prima'}. ${own ? 'Ojo: la reaseguradora mide el riesgo con su propia medida, por eso su precio no tiene por qué coincidir con el ahorro de la cedente.' : ''} Un stop-loss, en cambio, no es lineal y suele tener un óptimo interior (barrido de U en este mismo apartado).`);
+        if (o.inline) R.key('k1Opt', kk[bi].k1).key('k2Opt', kk[bi].k2);
         R.table('Barrido de la retención r', ['r', '𝔼(y<sub>c</sub>)', rn(sp, '−y<sub>c</sub>'), ...(own ? [rn(spR, '−y<sub>c</sub>')] : []), 'Π<sub>r</sub>', 'Prima de la cartera'], pts, { hl: i => i === bi });
         return R;
       }
-      R.ans('Planteamiento.', `${src.ex}${src.normal ? `Para la normal estándar, ${P.std01Explain(sp)}, así que ${rn(sp)} = m + s·ρ(−ỹ) = ${f(src.m)} + ${f(src.s)} × ${f(T.rhoStd(sp))} = ${f(rhoY)}. ` : ''}Sin reaseguro la prima de la cartera es ${rn(sp)} − R₀ = ${vv(rhoY - R0)}. Con un stop-loss de prioridad U la cedente cede y<sub>c</sub> = (y − U)<sup>+</sup> y la prima de la cartera pasa a ser` + eq(`Π(U) = ${rn(sp)} − R₀ + Π<sub>r</sub>(U) − ${rn(sp, '−(y − U)<sup>+</sup>')}, &nbsp; Π<sub>r</sub>(U) = (1 + k₁ʳ)𝔼((y − U)<sup>+</sup>) + k₂ʳ${rn(sp, '−(y − U)<sup>+</sup>')}`) +
+      R.ans('Planteamiento.', `${o.inline ? '' : src.ex}${src.normal && !o.inline ? `Para la normal estándar, ${P.std01Explain(sp)}, así que ${rn(sp)} = m + s·ρ(−ỹ) = ${f(src.m)} + ${f(src.s)} × ${f(T.rhoStd(sp))} = ${f(rhoY)}. ` : ''}Sin reaseguro la prima de la cartera es ${rn(sp)} − R₀ = ${vv(rhoY - R0)}. Con un stop-loss de prioridad U la cedente cede y<sub>c</sub> = (y − U)<sup>+</sup> y la prima de la cartera pasa a ser` + eq(`Π(U) = ${rn(sp)} − R₀ + Π<sub>r</sub>(U) − ${rn(sp, '−(y − U)<sup>+</sup>')}, &nbsp; Π<sub>r</sub>(U) = (1 + k₁ʳ)𝔼((y − U)<sup>+</sup>) + k₂ʳ${rn(sp, '−(y − U)<sup>+</sup>')}`) +
         `Desde el punto de vista de la cedente, la U óptima es la que hace mínima Π(U). El procedimiento es calcular, para una prioridad U concreta, 𝔼((y − U)<sup>+</sup>), el riesgo cedido, el precio del reaseguro y la prima de la cartera, y repetirlo para una gama amplia de valores de U (aquí ${n} valores entre ${f(U1)} y ${f(U2)}).`);
       // Afinado: búsqueda de sección áurea entre los vecinos del mínimo de la rejilla
       const primaAt = U => { const C = T.transformDist(D, { a0: 0, layers: [{ a: 1, U }] }), E = C.mean, rc = T.risk(C, sp), rR = own ? T.risk(C, spR) : rc; return rhoY - R0 + (1 + k1) * E + k2 * rR - rc; };
@@ -1966,7 +1954,7 @@
       R.key('Uopt', Us).key('pmin', Ps);
       R.tiles = R.tiles.filter(t => !/U óptima|Prima mínima/.test(t.l)); R.tile('U* óptima', Us, { main: true }).tile('Prima mínima de la cartera', Ps, { main: true });
       const cv = !own && sp.type === 'CVaR', Sstar = (1 - k2) / (1 + k1);
-      R.sec('Algoritmo').ans('Algoritmo para la prioridad óptima.', `Para cada prioridad U, la prima de la cartera con el stop-loss es Π(U) = ${rn(sp)} − R₀ + Π<sub>r</sub>(U) − ${rn(sp, '−(y − U)<sup>+</sup>')}, con Π<sub>r</sub>(U) = (1 + k₁ʳ)𝔼((y − U)<sup>+</sup>) + k₂ʳ${rn(spR, '−(y − U)<sup>+</sup>')}. El algoritmo:<br>` +
+      sec('Algoritmo').ans('Algoritmo para la prioridad óptima.', `Para cada prioridad U, la prima de la cartera con el stop-loss es Π(U) = ${rn(sp)} − R₀ + Π<sub>r</sub>(U) − ${rn(sp, '−(y − U)<sup>+</sup>')}, con Π<sub>r</sub>(U) = (1 + k₁ʳ)𝔼((y − U)<sup>+</sup>) + k₂ʳ${rn(spR, '−(y − U)<sup>+</sup>')}. El algoritmo:<br>` +
         `• Paso 1: elegir una rejilla de valores de U (aquí ${n} valores entre ${f(U1)} y ${f(U2)}).<br>` +
         `• Paso 2: para cada U, calcular 𝔼((y − U)<sup>+</sup>)${src.normal ? ' con la fórmula cerrada de la normal' : ''} y ${rn(sp, '−(y − U)<sup>+</sup>')}${cv ? ` (mientras U ≤ VaR, CVaR(−(y − U)<sup>+</sup>) = CVaR(−y) − U)` : ''}.<br>` +
         `• Paso 3: calcular Π<sub>r</sub>(U) y Π(U).<br>` +
@@ -1979,18 +1967,17 @@
           eq(`Π′(U) = −(1 + k₁ʳ)·IP(y > U) + (1 − k₂ʳ) = 0 ⇒ IP(y > U*) = (1 − k₂ʳ)/(1 + k₁ʳ) = ${f(1 - k2)}/${f(1 + k1)} = ${f(Sstar, 8)}`) +
           (ok ? (src.normal ? eq(`U* = m + s·Φ<sup>−1</sup>(1 − ${f(Sstar, 8)}) = ${f(src.m)} + ${f(src.s)} × (${f(T.PhiInv(1 - Sstar), 8)}) = ${vv(Ucf)}`) : eq(`U* = F<sup>−1</sup>(${f(1 - Sstar, 8)}) = ${vv(Ucf)}`)) + `que coincide con la búsqueda numérica.` : `Como ${f(Sstar, 6)} < μ = ${f(sp.mu)}, esa condición no se alcanza con U ≤ VaR: el óptimo sale de la búsqueda numérica.`));
       }
-      R.sec('Prioridad óptima').ans('Cálculo en el óptimo.', `Para U* = ${f(Us)}:` + (src.normal ? eq(P.slFormula(src, Us)) + eq(P.layerFormula(src, sp, Us, rs)) : eq(`𝔼((y − ${f(Us)})<sup>+</sup>) = ${vv(Es)}; &nbsp; ${rn(sp, '−(y − ' + f(Us) + ')<sup>+</sup>')} = ${vv(rs)}`)) +
+      sec('Prioridad óptima').ans('Cálculo en el óptimo.', `Para U* = ${f(Us)}:` + (src.normal ? eq(P.slFormula(src, Us)) + eq(P.layerFormula(src, sp, Us, rs)) : eq(`𝔼((y − ${f(Us)})<sup>+</sup>) = ${vv(Es)}; &nbsp; ${rn(sp, '−(y − ' + f(Us) + ')<sup>+</sup>')} = ${vv(rs)}`)) +
         (own ? eq(`${rn(spR, '−(y − ' + f(Us) + ')<sup>+</sup>')} = ${vv(rRs)} (medida de la reaseguradora)`) : '') + eq(`Π<sub>r</sub> = ${f(1 + k1)} × ${f(Es)} + ${f(k2)} × ${f(rRs)} = ${vv(Prs)}`) + eq(`Π(U*) = ${f(rhoY)}${R0 ? ' − ' + f(R0) : ''} + ${f(Prs)} − ${f(rs)} = ${vv(Ps)}`) +
         `${bi === 0 || bi === n - 1 ? 'El mínimo está en un extremo del rango: conviene ampliarlo. ' : ''}`)
         .ans('Apreciación.', `Con la prioridad óptima U* ≈ ${f(Us)} la prima de la cartera baja de ${f(rhoY - R0)} a ${vv(Ps)} (un ${((rhoY - R0 - Ps) / (rhoY - R0) * 100).toFixed(1).replace('.', ',')} % menos). Con prioridades más bajas se cede demasiado coste esperado y el recargo de la reaseguradora pesa más; con prioridades más altas se cede poca cola y apenas baja el riesgo.`);
+      if (o.inline) {
+        const ka = Ps / D.mean - 1, kb = (Ps - D.mean) / rhoY, kc = Ps / rhoY;
+        R.key('k1Opt', ka).key('k2Opt', kb);
+        R.ans('Recargos en el óptimo.', `Con la prima de la cartera Π(U*) = ${f(Ps)}:<br>• k₂ = 0 ⇒ k₁,máx = Π/𝔼(y) − 1 = ${f(Ps)}/${f(D.mean)} − 1 = ${vv(ka)}<br>• k₁ = 0 ⇒ k₂,máx = (Π − 𝔼(y))/${rn(sp)} = (${f(Ps)} − ${f(D.mean)})/${f(rhoY)} = ${vv(kb)}${o.c ? `; por póliza, ${f(kb)} × ${f(o.c)} = ${vv(kb * o.c)}` : ''}<br>• k₁ = −1 ⇒ k₂ = Π/${rn(sp)} = ${vv(kc)}${o.c ? `; por póliza, ${vv(kc * o.c)}` : ''}`);
+      }
       R.step('Procedimiento', `Para cada prioridad U se repite el cálculo del reaseguro y<sub>c</sub> = (y − U)<sup>+</sup>: 𝔼(y<sub>c</sub>), ${rn(sp, '−y<sub>c</sub>')}, Π<sub>r</sub> = (1 + k₁)𝔼(y<sub>c</sub>) + k₂${rn(sp, '−y<sub>c</sub>')} y la prima de la cartera ${rn(sp)} − R₀ + Π<sub>r</sub> − ${rn(sp, '−y<sub>c</sub>')}. La U óptima es la que da la prima mínima (vista de la cedente).` + eq(`U* ≈ ${vv(pts[bi][0])}; &nbsp; prima mínima = ${vv(pts[bi][PI])}`) + (bi === 0 || bi === n - 1 ? '<div class="warn">El mínimo está en un extremo del rango: amplía el rango de U.</div>' : 'Afina el resultado estrechando el rango de U alrededor del óptimo.'));
       R.table('Barrido de U', ['U', '𝔼((y − U)<sup>+</sup>)', rn(sp, '−y<sub>c</sub>'), ...(own ? [rn(spR, '−y<sub>c</sub>')] : []), 'Π<sub>r</sub>', 'Prima de la cartera'], pts, { hl: i => i === bi });
       return R;
-    },
-    examples: [
-      { id: 'p17cp', label: 'Propuesto 17 i-ii · cartera del 15, cuota-parte: retención r óptima (aceptante SDPT₂, 5 %, 2 %)', values: { y_src: 'cartera', m_rho: 'WCVaR', m_wl: '5; 90; 99', m_wk: '0,1; 0,3; 0,6', R0: '0', k1: '0,05', k2: '0,02', tipo: 'cp', mrOn: true, mr_rho: 'SDPT', mr_a: '2' } },
-      { id: 'p17sl', label: 'Propuesto 17 iii-iv · misma cartera, stop-loss: prioridad U óptima (aceptante SDPT₂)', values: { y_src: 'cartera', m_rho: 'WCVaR', m_wl: '5; 90; 99', m_wk: '0,1; 0,3; 0,6', R0: '0', k1: '0,05', k2: '0,02', tipo: 'sl', mrOn: true, mr_rho: 'SDPT', mr_a: '2' } },
-      { id: 'e22-2c', label: 'Enero 2022 · Ej. 2c · k óptimo con CVaR 99 % y k₁ = k₂ = 1 %', values: { y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '1000' }, { n: '2500', E: '100', s: '950' }, { n: '4000', E: '150', s: '1800' }, { n: '3000', E: '200', s: '3000' }], m_rho: 'CVaR', m_lvl: '99', k1: '0,01', k2: '0,01', U1: '900.000', U2: '1.800.000', nU: '91' },
-        expect: [{ k: 'Uopt', l: 'k óptimo', v: 1100000, src: 'tanteo con 5 umbrales' }, { k: 'pmin', l: 'Prima mínima', v: 1565624.278 }] },{ id: 'j25-2c', label: 'Junio 2025 · Ej. 2c · k óptimo del stop-loss con SW₁ y PPVE 10 %', values: { y_src: 'cartera', m_rho: 'SW', m_a: '1', k1: '0,1', k2: '0' } }]
-  });
+  };
 })();

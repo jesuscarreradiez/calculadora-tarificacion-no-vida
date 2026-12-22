@@ -153,3 +153,8 @@ engine.js (numérica, distribuciones, medidas, FFT/Panjer, MC) · ui.js (formula
   - t10: modos «Beta sobre un parámetro p» (IP(N = n) como fórmula de p; ej. 26) y «Grupos por peso, media y desviación» (Bühlmann + Bayes con log-normal/gamma/normal y prima con riesgo; ej. 27). t11: respuesta «proporción directa» (ej. 32); favorables/desfavorables = «Casos favorables» (ej. 35).
 - Arreglo del motor: en `compound`, con frecuencias grandes (BN(800; 0,2)) el ruido de la FFT (~1e-15 por celda) hacía crecer la rejilla hasta perder la distribución. Ahora se acepta la rejilla si ninguna celda de la mitad alta supera 1e-13.
 - Guías (PRAC) con una línea «Propuesto» por caso práctico.
+
+## Reaseguro óptimo dentro de Recargos (dic. 2026)
+- Se elimina la herramienta t5-optimo. Su lógica es `P.reaOptimo(R, o)` (tools.js) y se usa desde t8-recargos, apartado «Reaseguro óptimo: prioridad U del stop-loss o retención r del cuota-parte» (optOn, optTipo, optU1, optU2, optN; usa k1r, k2r y mr_ de la reaseguradora). Secciones «Reaseguro óptimo · …». Ejemplos e22-2c, j25-2c, p17cp, p17sl movidos a t8.
+- Stop-loss: rejilla + afinado por sección áurea, condición de primer orden con CVaR (IP(y > U*) = (1 − k₂ʳ)/(1 + k₁ʳ)), recargos en el óptimo y apreciación.
+- Respuestas: `airy()` en ui.js parte párrafos largos, convierte «•» en listas; CSS más aireado. Apreciación final «¿Reasegurar o no?» en t5-reaseguro y t8.

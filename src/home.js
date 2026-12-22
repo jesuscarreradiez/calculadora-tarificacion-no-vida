@@ -14,7 +14,7 @@ const VIEWS = (function () {
     { q: 'Grupos de asegurados con su cuadro de probabilidades', a: 'Asegurado genérico, cuadro por grupo, Bayes tras observar años sin siniestros', tema: 3, tool: 't3-tipos' },
     { q: 'Dos primas dadas: hallar m y s (normal u otra distribución)', a: 'Π = 1,05𝔼 + 0,1VaR90 = 11,88 y …', tema: 4, tool: 't4-normal' },
     { q: 'Hallar μ o a para un riesgo o recargo dado', a: '«Determine μ para que el recargo máximo sea del 10 %»', tema: 4, tool: 't4-param' },
-    { q: 'Prioridad óptima de un stop-loss', a: 'Barrido de U: la que minimiza la prima de la cartera', tema: 5, tool: 't5-optimo' },
+    { q: 'Prioridad óptima de un stop-loss', a: 'Barrido de U: la que minimiza la prima de la cartera', tema: 8, tool: 't8-recargos' },
     { q: 'Mixtura e índice de mixtura', a: 'y|λ … y λ ∼ …: 𝔼(y), σ²(y), I', tema: 3, tool: 't3-mixtura' },
     { q: 'Parámetros, percentiles o exceso de una severidad', a: 'Log-normal ↔ media y desviación, Pareto, gamma…', tema: 1, tool: 't1-dist' },
     { q: 'Distribución de la frecuencia', a: 'Poisson, binomial negativa, Poisson–Gamma, tabla de probabilidades', tema: 2, tool: 't2-freq' }
@@ -36,7 +36,7 @@ const VIEWS = (function () {
     ['Junio 2025', '1', 'Normal: m y s a partir de dos primas; prima con 𝔈₀,₁₅', 4, 't4-normal', 'j25-1'],
     ['Junio 2025', '2a', 'Recargos de la cartera y primas por póliza con SW₁', 8, 't8-recargos', 'j25-2a'],
     ['Junio 2025', '2b', 'Stop-loss (y − 500.000)⁺ con SW₁', 5, 't5-reaseguro', 'j25-2b'],
-    ['Junio 2025', '2c', 'k óptimo del stop-loss', 5, 't5-optimo', 'j25-2c'],
+    ['Junio 2025', '2c', 'k óptimo del stop-loss', 5, 't8-recargos', 'j25-2c'],
     ['Junio 2025', '3a', 'Poisson + exponencial, CVaR99', 3, 't3-agregado', 'j25-3a'],
     ['Junio 2025', '3b', 'Franquicia 95: probabilidad de no perder', 3, 't3-agregado', 'j25-3b'],
     ['Junio 2025', '4a-b', 'Mixtura exponencial–normal, índice de mixtura', 3, 't3-mixtura', 'j25-4'],
@@ -69,7 +69,7 @@ const VIEWS = (function () {
     ['Enero 2023', '4b', 'Bonus-malus Gamma–Poisson', 10, 't10-cred', 'e23-4b'], ['Enero 2023', '4c', 'IP(N = 0) beta y resto proporcional', 10, 't10-cred', 'e23-4c'],
     ['Enero 2022', '2a-b', 'Recargos con CVaR99 y con stop-loss', 8, 't8-recargos', 'e22-2'],
     ['Enero 2022', '2b', 'Stop-loss (y − 1.550.000)⁺, k₁ = k₂ = 1 %', 5, 't5-reaseguro', 'e22-2b'],
-    ['Enero 2022', '2c', 'Algoritmo para el k óptimo del stop-loss', 5, 't5-optimo', 'e22-2c'],
+    ['Enero 2022', '2c', 'Algoritmo para el k óptimo del stop-loss', 5, 't8-recargos', 'e22-2c'],
     ['Enero 2022', '3a', 'N ∈ {0,1,2} y severidad normal: distribución del coste', 3, 't3-agregado', 'e22-3a'],
     ['Enero 2022', '3b', 'N ∈ {0,1,2} y severidad exponencial: distribución del coste', 3, 't3-agregado', 'e22-3b'],
     ['Enero 2022', '4a', 'Dos grupos, Bayes tras dos años sin siniestros', 3, 't3-tipos', 'e22-4a'],
@@ -175,7 +175,7 @@ const VIEWS = (function () {
 
   /* ───────── Ejercicios prácticos del examen ─────────
      Revisadas las 16 convocatorias (2014–2026): los prácticos siempre agrupan los mismos temas. */
-  const P1T = ['t8-recargos', 't5-reaseguro', 't4-medidas', 't5-optimo', 't4-normal', 't4-param', 't4-lambda'];
+  const P1T = ['t8-recargos', 't5-reaseguro', 't4-medidas', 't4-normal', 't4-param', 't4-lambda'];
   const P3T = ['t10-cred', 't3-tipos', 't3-mixtura'];
   const pracOfRow = r => P1T.includes(r[4]) ? 'p1' : (P3T.includes(r[4]) || r[3] === 10) ? 'p3' : (r[3] === 11 || r[3] === 12) ? 'p4' : 'p2';
   const PRAC = [
@@ -191,7 +191,7 @@ const VIEWS = (function () {
         ['Comonotonía, riesgo cedido y retenido, comparar tratados, precio como suma de capas, IP(pérdida de la reaseguradora) — 2014, 2015, 2016, 2019, 2020, 2022, 2023, 2024', 't5-reaseguro', 'Tabla de pólizas o normal, medida y uno o varios tratados.'],
         ['«Lo recaudado se diversifica entre un activo sin riesgo y …» — 2015 a 2020', 't8-recargos', 'Misma pantalla: apartado «Inversión de las primas» → r₀, activos y correlaciones.'],
         ['ρ(0,1) de la N(0,1) (SW, SDPT, expectil, ∫2μ·CVaR dμ), CVaR(μ) y sensibilidad, PELVE — 2014, 2016, Jun 2024, Ene 2025, 2026', 't4-medidas', 'Siniestralidad, medidas (una por fila) y, si procede, el deducible U.'],
-        ['«Establezca un procedimiento para estimar el k óptimo» del stop-loss — 2022, Jun 2025', 't5-optimo', 'Tabla de pólizas, medida, recargos de la reaseguradora.'],
+        ['«Establezca un procedimiento para estimar el k óptimo» del stop-loss — 2022, Jun 2025', 't8-recargos', 'En Recargos, apartado «Reaseguro óptimo»: stop-loss (k óptimo) o cuota-parte (retención r óptima).'],
         ['«Determine μ para que el recargo máximo sea del 10 %» — Jun 2026', 't8-recargos', 'Misma pantalla de Recargos: apartado «Parámetro desconocido de la medida» → objetivo (recargo de seguridad máximo) y su valor (10 %).'],
         ['«Bajo Π = … la prima es …: determine m y s» (normal u otra distribución) — Jun 2025', 't4-normal', 'La familia, los dos principios de prima y sus valores.'],
         ['Suelto · λ-cuantil: «determine condiciones de F para que VaR = Q<sub>λ</sub>» — Ene 2025', 't4-lambda', 'Los tramos de λ (desde x y valor) y los niveles del VaR; opcionalmente una F concreta.'],
@@ -259,7 +259,7 @@ const VIEWS = (function () {
     't2-freq': { srcTag: 'apoyo', base: 'Distribución de N' }, 't2-suma': { srcTag: 'apoyo', base: 'Distribución de la suma' },
     't3-momentos': { srcTag: 'clase', base: 'Severidad y coste agregado' }, 't4-param': { srcTag: 'apoyo', base: 'Parámetro de la medida' },
     't3-mixtura': { base: 'Esperanza, varianza e índice de mixtura' }, 't4-normal': { base: 'Parámetros de la distribución' },
-    't4-lambda': { base: 'λ-cuantil' }, 't5-optimo': { base: 'Prioridad óptima' }, 't4-medidas': { base: 'Medidas de riesgo' }
+    't4-lambda': { base: 'λ-cuantil' }, 't4-medidas': { base: 'Medidas de riesgo' }
   };
   const GTAG = {
     't8-recargos': { 'Reaseguro: tratado y comonotonía (§8.3)': '15/16 exámenes', 'Reaseguro: precio y recargos con reaseguro': '15/16 exámenes', 'Inversión de las primas (§8.4)': '6/16 exámenes', 'Recargos con k₁ o k₂ fijado y reparto mixto': 'clase', 'Parámetro desconocido de la medida (nivel, mu o a)': '1/16 exámenes', 'Apartados adicionales': 'clase · exámenes antiguos' },
@@ -270,14 +270,13 @@ const VIEWS = (function () {
     't4-medidas': { 'Riesgos de un stop-loss (y − U)⁺': 'clase', 'Prima (opcional)': '1/16 exámenes', 'Apartados adicionales': '1/16 exámenes' },
     't4-lambda': { 'Distribución F de y (opcional, para calcular Q<sub>λ</sub>)': 'complemento' },
     't5-reaseguro': { 'Apartados adicionales': 'exámenes 2014–2016 · clase' },
-    't5-optimo': { 'Rango de U (opcional)': 'ajuste' },
     't10-cred': { 'Años sin siniestros para un descuento': '3/16 exámenes', 'Prima con severidad y medida de riesgo (opcional)': '3/16 exámenes · clase', 'Apartados adicionales': 'exámenes · poco frecuente' },
     't11-reg': { 'Clientes / pólizas a evaluar (opcional)': '4/4 exámenes de regresión', 'Prima para ese cliente (opcional)': '2/4 exámenes de regresión' }
   };
   for (const [id, m] of Object.entries(META)) { const t = UI.toolById(id); if (t) Object.assign(t, m); }
   const ORD = {
     't3-agregado': ['Franquicia anual', 'Probabilidad de ganar', 'Condicionando al número de siniestros', 'Recargo mínimo', 'Pérdidas superiores', 'Cartera de n pólizas', 'Número mínimo de pólizas', 'Cartera con parte', 'Riesgo colectivo', 'Segunda prima', 'Distribución del coste global', 'Distribución exacta por Panjer', 'Otras medidas de riesgo', 'Relación entre recargos', 'Contraste por Monte Carlo'],
-    't8-recargos': ['Recargos de cada póliza', 'Recargos con k₁ o k₂ fijado', 'Reaseguro: comonotonía', 'Recargos con reaseguro', 'Inversión de las primas', 'Parámetro de la medida'],
+    't8-recargos': ['Recargos de cada póliza', 'Recargos con k₁ o k₂ fijado', 'Reaseguro: comonotonía', 'Recargos con reaseguro', 'Reaseguro óptimo', 'Inversión de las primas', 'Parámetro de la medida', 'Apreciación'],
     't10-cred': ['Bonus-malus', 'Años sin siniestros', 'Prima con severidad', 'Peso de la información', 'Comparación con Bühlmann', '¿Qué observación'],
     't3-tipos': ['Asegurado genérico', 'Asegurado observado', 'Credibilidad de Bühlmann', 'Cuadro por grupo'],
     't3-mixtura': ['Credibilidad de Bühlmann', 'Años sin siniestros', 'Simulación']

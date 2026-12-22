@@ -89,10 +89,19 @@
         title: 'Reaseguro: precio y recargos con reaseguro', optional: true, openIf: v => v.reOn, fields: [
           { id: 'reInfo2', type: 'info', html: 'Principio de la reaseguradora: Π<sub>R</sub> = (1 + k₁ʳ)𝔼(y<sub>c</sub>) + k₂ʳρ(−y<sub>c</sub>). «PPVE con recargo del 10 %» ⇒ k₁ʳ = 0,1 y k₂ʳ = 0. (Necesita «Hay reaseguro» marcado arriba.)' },
           { id: 'piSym', type: 'check', label: 'El precio π de la reaseguradora no se da: resolver en función de π', def: false, wide: true, show: v => v.reOn, tag: '1/16 exámenes' },
-          { id: 'k1r', type: 'num', label: 'k₁ʳ de la reaseguradora', def: '0', show: v => v.reOn && !v.piSym },
-          { id: 'k2r', type: 'num', label: 'k₂ʳ de la reaseguradora', def: '0,04', show: v => v.reOn && !v.piSym },
-          { id: 'mrOn', type: 'check', label: 'La reaseguradora usa otra medida (p. ej. 1,01𝔼 + 0,01·VaR₉₅)', def: false, wide: true, show: v => v.reOn },
-          ...P.withShow(P.measFields('mr_', { type: 'VaR', lvl: '95' }, 'Medida de la reaseguradora'), v => v.reOn && v.mrOn)
+          { id: 'k1r', type: 'num', label: 'k₁ʳ de la reaseguradora', def: '0', show: v => (v.reOn && !v.piSym) || v.optOn },
+          { id: 'k2r', type: 'num', label: 'k₂ʳ de la reaseguradora', def: '0,04', show: v => (v.reOn && !v.piSym) || v.optOn },
+          { id: 'mrOn', type: 'check', label: 'La reaseguradora usa otra medida (p. ej. 1,01𝔼 + 0,01·VaR₉₅)', def: false, wide: true, show: v => v.reOn || v.optOn },
+          ...P.withShow(P.measFields('mr_', { type: 'VaR', lvl: '95' }, 'Medida de la reaseguradora'), v => (v.reOn || v.optOn) && v.mrOn)
+        ]
+      },
+      {
+        title: 'Reaseguro óptimo: prioridad U del stop-loss o retención r del cuota-parte', optional: true, openIf: v => v.optOn, tag: '2/16 exámenes · propuesto', fields: [
+          { id: 'optOn', type: 'check', label: 'Buscar el tratado óptimo por barrido (usa los recargos de la reaseguradora de arriba)', def: false, wide: true },
+          { id: 'optTipo', type: 'sel', label: 'Tratado a optimizar', def: 'sl', wide: true, show: v => v.optOn, opts: [['sl', 'Stop-loss (y − U)⁺: prioridad U óptima («k óptimo»)'], ['cp', 'Cuota-parte y_c = (1 − r)·y: retención r óptima']] },
+          { id: 'optU1', type: 'num', label: 'U desde', def: '', ph: 'automático', show: v => v.optOn && v.optTipo !== 'cp' },
+          { id: 'optU2', type: 'num', label: 'U hasta', def: '', ph: 'automático', show: v => v.optOn && v.optTipo !== 'cp' },
+          { id: 'optN', type: 'num', label: 'Nº de puntos de la rejilla', def: '41', show: v => v.optOn && v.optTipo !== 'cp' }
         ]
       },
       {
@@ -342,6 +351,11 @@
         }
       }
 
+      // ── reaseguro óptimo (barrido) ──
+      if (V.b('optOn')) {
+        const D0 = T.normal(m, s);
+        P.reaOptimo(R, { src: { D: D0, normal: true, m, s, ex: '', kind: 'normal' }, sp, spR: V.b('mrOn') ? P.buildMeas(V, 'mr_') : sp, own: V.b('mrOn'), rhoY: rho, R0, k1: V.n('k1r'), k2: V.n('k2r'), cp: V.s('optTipo') === 'cp', U1: V.nOpt('optU1') ?? Math.max(0, m - 3 * s), U2: V.nOpt('optU2') ?? D0.VaR(0.001), n: V.nOpt('optN') || 41, inline: true, c });
+      }
       // ── inversión ──
       if (V.b('invOn')) {
         R.sec('Inversión de las primas');
@@ -402,6 +416,11 @@
       return R;
     },
     examples: [
+      { id: 'j25-2c', label: 'Junio 2025 · Ej. 2c · k óptimo del stop-loss con SW₁ y PPVE 10 %', values: { m_rho: 'SW', m_a: '1', R0: '0', k1r: '0,1', k2r: '0', optOn: true, optTipo: 'sl' } },
+      { id: 'e22-2c', label: 'Enero 2022 · Ej. 2c · k óptimo del stop-loss (y − k)⁺ con CVaR 99 % y k₁ʳ = k₂ʳ = 1 %', values: { src: 'tabla', cart: [{ n: '1000', E: '100', s: '1000', r: '10000' }, { n: '2500', E: '100', s: '950', r: '9000' }, { n: '4000', E: '150', s: '1800', r: '20000' }, { n: '3000', E: '200', s: '3000', r: '35000' }], m_rho: 'CVaR', m_lvl: '99', R0: '0', k1r: '0,01', k2r: '0,01', optOn: true, optTipo: 'sl', optU1: '900.000', optU2: '1.800.000', optN: '91' },
+        expect: [{ k: 'Uopt', l: 'k óptimo', v: 1100000, src: 'tanteo con 5 umbrales' }, { k: 'pmin', l: 'Prima mínima', v: 1565624.278 }] },
+      { id: 'p17cp', label: 'Propuesto 17 i-ii · cartera del 15, cuota-parte: retención r óptima (aceptante SDPT₂, 5 %, 2 %)', values: { src: 'tabla', cart: [{ n: '1000', E: '100', s: '1000', r: '2000' }, { n: '500', E: '80', s: '900', r: '1500' }, { n: '2000', E: '150', s: '1200', r: '1600' }, { n: '600', E: '100', s: '600', r: '1000' }], m_rho: 'WCVaR', m_wl: '5; 90; 99', m_wk: '0,1; 0,3; 0,6', R0: '0', k1r: '0,05', k2r: '0,02', optOn: true, optTipo: 'cp', mrOn: true, mr_rho: 'SDPT', mr_a: '2' } },
+      { id: 'p17sl', label: 'Propuesto 17 iii-iv · misma cartera, stop-loss: prioridad U óptima (aceptante SDPT₂)', values: { src: 'tabla', cart: [{ n: '1000', E: '100', s: '1000', r: '2000' }, { n: '500', E: '80', s: '900', r: '1500' }, { n: '2000', E: '150', s: '1200', r: '1600' }, { n: '600', E: '100', s: '600', r: '1000' }], m_rho: 'WCVaR', m_wl: '5; 90; 99', m_wk: '0,1; 0,3; 0,6', R0: '0', k1r: '0,05', k2r: '0,02', optOn: true, optTipo: 'sl', mrOn: true, mr_rho: 'SDPT', mr_a: '2' } },
       { id: 'p15', label: 'Propuesto 15 ii-iv · 4 tipos de póliza, WCVaR = 0,1CVaR₅ + 0,3CVaR₉₀ + 0,6CVaR₉₉: recargos, reparto y sensibilidad a R₀', values: { src: 'tabla', cart: [{ n: '1000', E: '100', s: '1000', r: '2000' }, { n: '500', E: '80', s: '900', r: '1500' }, { n: '2000', E: '150', s: '1200', r: '1600' }, { n: '600', E: '100', s: '600', r: '1000' }], m_rho: 'WCVaR', m_wl: '5; 90; 99', m_wk: '0,1; 0,3; 0,6', R0: '0', apCuadro: true, apSensR0: true } },
       { id: 'clase-reg-f', label: 'Ejercicio de clase (Regresiones) · f) · cartera 1.000/2.000/3.000 obtenida por regresión, CVaR 95 %, k₂ = mitad de su máximo', values: { src: 'tabla', cart: [{ n: '1000', E: '89,02927384', s: '44,43239478', r: '91,08072471' }, { n: '2000', E: '91,04420445', s: '29,58252562', r: '91,5141813' }, { n: '3000', E: '72,43175067', s: '34,45577213', r: '75,93643419' }], m_rho: 'CVaR', m_lvl: '95', R0: '0', r01o: '2,06323586', k2f: '0,5' },
         expect: [{ k: 'm', l: 'Media de la cartera', v: 488412.9348 }, { k: 'prima', l: 'Prima (riesgo) de la cartera', v: 493982.1775, src: 'macro Ind' }, { k: 'k1max', l: 'k₁ máximo', v: 0.011402734 }, { k: 'k2max', l: 'k₂ máximo (cartera)', v: 0.011274177 }, { k: 'k2p', l: 'k₂ máximo (póliza)', v: 0.011095913 }, { k: 'c', l: 'Coeficiente reductor', v: 0.984188241 }, { k: 'k1g', l: 'k₁ con k₂ = máx/2', v: 0.005701367 }, { k: 'c4_1', l: 'Prima grupo 1', v: 90.04217426 }, { k: 'c4_2', l: 'Prima grupo 2', v: 92.07099753 }, { k: 'c4_3', l: 'Prima grupo 3', v: 73.26600266 }],
