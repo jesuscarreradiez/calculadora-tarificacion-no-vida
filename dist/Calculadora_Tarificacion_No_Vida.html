@@ -2325,6 +2325,22 @@ const P = (function () {
     const one = sl.length === 1;
     return `Las pendientes de y<sub>c</sub> son ${sl.map(x => `${f(x.slope)}${one ? '' : ` (${tr(x)})`}`).join(' y ')}, y las del retenido y<sub>r</sub> = y − y<sub>c</sub> son ${sl.map(x => f(1 - x.slope)).join(' y ')}. ${ok ? `Todas están en [0, 1], así que y, y<sub>c</sub> e y<sub>r</sub> son comonótonos (funciones no decrecientes de y) y ${rn(sp)}, que es comonótona aditiva y homogénea, se reparte entre sus partes:` : 'Alguna está fuera de [0, 1]: no son comonótonos y no se puede sumar el riesgo por partes.'}`;
   }
+  /* y* con y_c(y*) = objetivo: se busca el tramo (y_c es lineal a trozos) y se despeja con su pendiente y ordenada */
+  function invTreaty(yc, target) {
+    const sl = T.plSlopes(yc), g = x => T.plEval(yc, x);
+    const tr = x => `${x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`;
+    const kinks = sl.filter(x => x.from > 0).map(x => `y<sub>c</sub>(${f(x.from)}) = ${f(g(x.from))}`);
+    for (const x of sl) {
+      const v0 = g(x.from), v1 = isFinite(x.to) ? g(x.to) : (x.slope > 0 ? Infinity : v0);
+      if (x.slope > 1e-15 && target >= v0 - 1e-9 && target <= v1 + 1e-9) {
+        const b = v0 - x.slope * x.from, y = (target - b) / x.slope;
+        const txt = `${kinks.length ? `Evaluando y<sub>c</sub> en los cambios de pendiente, ${kinks.join(', ')}, el valor ${f(target)} cae en el tramo ${tr(x)}. ` : ''}Ahí y<sub>c</sub> = ${f(x.slope)}y ${b < 0 ? '− ' + f(-b) : '+ ' + f(b)}, así que` +
+          UI.eq(`${f(x.slope)}·y* ${b < 0 ? '− ' + f(-b) : '+ ' + f(b)} = ${f(target)} ⇒ y* = (${f(target)} ${b < 0 ? '+ ' + f(-b) : '− ' + f(b)})/${f(x.slope)} = ${vv(y)}`);
+        return { y, txt };
+      }
+    }
+    return { y: Infinity, txt: `y<sub>c</sub> nunca llega a ${f(target)} (en el último tramo es constante), así que la reaseguradora no puede perder: y* = +∞.` };
+  }
   function comonoAns(yc, yr, dada) {
     const sl = T.plSlopes(yc), ok = sl.every(x => x.slope >= -1e-12 && x.slope <= 1 + 1e-12), c0 = T.plEval(yc, 0);
     const tr = x => !(x.from > 0) && !isFinite(x.to) ? 'para todo y ≥ 0' : `${isFinite(x.from) && x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`;
@@ -2384,7 +2400,7 @@ const P = (function () {
     }
     return { ht, z, Eb, red };
   }
-  return { usesG, gSpec, comonoLine, comonoAns, normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
+  return { usesG, gSpec, invTreaty, comonoLine, comonoAns, normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
 })();
 
 /* ════════════════════════════════════════════════════════════════
@@ -4079,9 +4095,8 @@ const P = (function () {
       if (addAns && R.__ap.adit) { R.uses('aditiv'); addAns(); }
       let ptxt = eq(`IP(y<sub>c</sub> > Π<sub>r</sub>) = IP(y<sub>c</sub> > ${f(Pr)}) = ${vv(plr)}`);
       if (src.normal && slopes.every(x => x.slope >= 0)) {
-        let lo = src.m - 12 * src.s, hi = src.m + 40 * src.s; for (let it = 0; it < 200; it++) { const md = (lo + hi) / 2; if (T.plEval(yc, md) < Pr) lo = md; else hi = md; }
-        const ys = (lo + hi) / 2;
-        ptxt = `Como y<sub>c</sub> es no decreciente en y, y<sub>c</sub> > Π<sub>r</sub> equivale a y > y*, donde y<sub>c</sub>(y*) = ${f(Pr)} ⇒ y* = ${f(ys)}:` + eq(`IP(y<sub>c</sub> > Π<sub>r</sub>) = IP(y > ${f(ys)}) = 1 − Φ((${f(ys)} − ${f(src.m)})/${f(src.s)}) = 1 − Φ(${f((ys - src.m) / src.s, 6)}) = ${vv(plr)}`);
+        const iv = P.invTreaty(yc, Pr), ys = iv.y;
+        ptxt = `Como y<sub>c</sub> es no decreciente en y, y<sub>c</sub> > Π<sub>r</sub> equivale a y > y*, donde y<sub>c</sub>(y*) = Π<sub>r</sub> = ${f(Pr)}. ` + iv.txt + (isFinite(ys) ? eq(`IP(y<sub>c</sub> > Π<sub>r</sub>) = IP(y > ${f(ys)}) = 1 − Φ((${f(ys)} − ${f(src.m)})/${f(src.s)}) = 1 − Φ(${f((ys - src.m) / src.s, 6)}) ${plr < 1e-12 ? '≈ 0' : '= ' + vv(plr)}`) : '');
       }
       if (R.__ap.perd) R.ans(pre + 'Pérdidas de la reaseguradora.', `La reaseguradora pierde dinero si lo que paga supera lo que cobra. ` + ptxt);
       if (R.__ap.rec) R.ans(pre + 'Recargos máximos.', `Escribiendo la prima como Π = (1 + k₁)𝔼(y) + k₂${rn(sp)}:<br>• Recargo de seguridad máximo (k₂ = 0): k₁ = Π/𝔼(y) − 1 = ${f(prima)}/${f(EY)} − 1 = ${vv(prima / EY - 1)}.<br>• Recargo por riesgo máximo (k₁ = 0): k₂ = (Π − 𝔼(y))/${rn(sp)} = (${f(prima)} − ${f(EY)})/${f(rhoY)} = ${vv((prima - EY) / rhoY)}.<br>• Con k₁ = −1 (prima proporcional al riesgo): k₂ = Π/${rn(sp)} = ${f(prima)}/${f(rhoY)} = ${vv(prima / rhoY)}.`);
@@ -4718,9 +4733,8 @@ const P = (function () {
             : `<b>No conviene reasegurar.</b> La prima de la cartera sube de ${f(P0)} a ${vv(Pt)} (un ${((Pt - P0) / P0 * 100).toFixed(1).replace('.', ',')} % más), porque la reaseguradora cobra Π<sub>R</sub> = ${f(PR)}, más que el riesgo que se lleva, ${rn(sp, '−y<sub>c</sub>')} = ${f(rhoc)}.`);
           const plr = C.sf(PR); R.key('plr', plr);
           R.step('Probabilidad de pérdidas para la reaseguradora', eq(`IP(y<sub>c</sub> > Π<sub>R</sub>) = ${vv(plr)}`));
-          let lo = m - 12 * s, hi = m + 40 * s; for (let it = 0; it < 200; it++) { const md = (lo + hi) / 2; if (T.plEval(yc, md) < PR) lo = md; else hi = md; }
-          const ys = (lo + hi) / 2, zs = (ys - m) / s;
-          if (V.b('apPerdRe')) R.ans('Pérdidas de la reaseguradora.', `La reaseguradora pierde dinero cuando lo que paga supera lo que cobra, y<sub>c</sub> > Π<sub>R</sub>. Como y<sub>c</sub> = ${ycs} es creciente en y, esto equivale a y > y*, con y* tal que y<sub>c</sub>(y*) = ${f(PR)} ⇒ y* = ${f(ys)}. Por tanto` + eq(`IP(y<sub>c</sub> > Π<sub>R</sub>) = IP(y > ${f(ys)}) = 1 − Φ((${f(ys)} − ${f(m)})/${f(s)}) = 1 − Φ(${f(zs, 6)}) = ${vv(plr)}`));
+          const iv = P.invTreaty(yc, PR), ys = iv.y, zs = (ys - m) / s;
+          if (V.b('apPerdRe')) R.ans('Pérdidas de la reaseguradora.', `La reaseguradora pierde dinero cuando lo que paga supera lo que cobra, y<sub>c</sub> > Π<sub>R</sub> = ${f(PR)}. Como y<sub>c</sub> = ${ycs} es creciente en y, esto equivale a y > y*, con y<sub>c</sub>(y*) = Π<sub>R</sub>. ` + iv.txt + (isFinite(ys) ? `Por tanto` + eq(`IP(y<sub>c</sub> > Π<sub>R</sub>) = IP(y > ${f(ys)}) = 1 − Φ((${f(ys)} − ${f(m)})/${f(s)}) = 1 − Φ(${f(zs, 6)}) ${plr < 1e-12 ? '≈ 0' : '= ' + vv(plr)}`) + (plr < 1e-6 ? 'Es prácticamente imposible que la reaseguradora pierda: cobra mucho más de lo que se espera que pague.' : '') : ''));
         }
       }
 
@@ -4837,7 +4851,7 @@ const P = (function () {
         expect: [{ k: 'rho', l: 'SW<sub>2</sub>(−y)', v: 1960647.987 }, { k: 'PR', l: 'Precio del reaseguro', v: 1188932.911 }, { k: 'k2Re', l: 'k₂ con reaseguro', v: 0.194719443 }, { k: 'k1Re', l: 'k₁ con reaseguro', v: 0.24630728 }, { k: 'rhoR', l: 'ρ(R)', v: -12937.57273 }, { k: 'k2Inv', l: 'k₂ con inversión', v: 0.202846414 }, { k: 'k1Inv', l: 'k₁ con inversión', v: 0.256587364 }],
         note: 'La solución usa SW₂ de la N(0,1) simulado (2,444668919, frente al exacto 2,406553681); se pone en «ρ(0,1) a usar». Las capas (y − U)<sup>+</sup> también están simuladas en la solución, de ahí las pequeñas diferencias restantes.'
       },
-      { id: 'e17-2', label: 'Enero 2017 · Ej. 2 · SW₁, 0,7y − 0,4(y − 9M)+ con k₂ʳ = 90 %, inversión', values: { cart: [{ n: '10000', E: '100', s: '1000', r: '1500' }, { n: '2500', E: '100', s: '900', r: '1000' }, { n: '10000', E: '150', s: '1200', r: '1800' }, { n: '4000', E: '150', s: '1100', r: '1500' }, { n: '30000', E: '200', s: '1400', r: '2000' }], m_rho: 'SW', m_a: '1', reOn: true, re: '0,7y − 0,4(y − 9.000.000)+', reT: 'c', k1r: '0', k2r: '0,9', invOn: true, r0: '0,5%', act: [{ mu: '2%', sd: '5%' }, { mu: '3%', sd: '6%' }], corr: '1-2: 0,8' } },
+      { id: 'e17-2', label: 'Enero 2017 · Ej. 2 · SW₁, 0,7y − 0,4(y − 9M)+ con k₂ʳ = 90 %, inversión', values: { apPerdRe: true, cart: [{ n: '10000', E: '100', s: '1000', r: '1500' }, { n: '2500', E: '100', s: '900', r: '1000' }, { n: '10000', E: '150', s: '1200', r: '1800' }, { n: '4000', E: '150', s: '1100', r: '1500' }, { n: '30000', E: '200', s: '1400', r: '2000' }], m_rho: 'SW', m_a: '1', reOn: true, re: '0,7y − 0,4(y − 9.000.000)+', reT: 'c', k1r: '0', k2r: '0,9', invOn: true, r0: '0,5%', act: [{ mu: '2%', sd: '5%' }, { mu: '3%', sd: '6%' }], corr: '1-2: 0,8' } },
       { id: 'e16-2', label: 'Enero 2016 · Ej. 2 · SW₁, 0,7y − 0,2(y − 2M)+ con k = 2 %, inversión', values: { cart: [{ n: '1000', E: '100', s: '1000', r: '1500' }, { n: '2000', E: '100', s: '900', r: '1000' }, { n: '3000', E: '150', s: '1200', r: '1800' }, { n: '4000', E: '100', s: '800', r: '1200' }, { n: '3000', E: '150', s: '1200', r: '1600' }, { n: '2000', E: '200', s: '1400', r: '2000' }], m_rho: 'SW', m_a: '1', reOn: true, re: '0,7y − 0,2(y − 2.000.000)+', reT: 'c', k1r: '0,02', k2r: '0,02', invOn: true, r0: '0,5%', act: [{ mu: '2%', sd: '4%' }], corr: '' } },
       { id: 'e15-3', label: 'Enero 2015 · Ej. 3 · SW₁, cuota-parte 80 % retenido, inversión', values: { cart: [{ n: '1000', E: '100', s: '800', r: '1500' }, { n: '2000', E: '100', s: '700', r: '1000' }, { n: '3000', E: '150', s: '1000', r: '1600' }, { n: '4000', E: '100', s: '600', r: '1000' }, { n: '5000', E: '250', s: '1100', r: '1800' }], m_rho: 'SW', m_a: '1', reOn: true, re: '0,2y', reT: 'c', k1r: '0,04', k2r: '0,02', invOn: true, r0: '1%', act: [{ mu: '5%', sd: '10%' }], corr: '' } },
       { id: 'e14-2', label: 'Enero 2014 · Ej. 2 · CVaR 70 %, cuota-parte 80 % retenido', values: { cart: [{ n: '1000', E: '100', s: '1000', r: '1500' }, { n: '2000', E: '100', s: '900', r: '1000' }, { n: '3000', E: '150', s: '1200', r: '1600' }, { n: '2000', E: '100', s: '800', r: '1000' }, { n: '1000', E: '150', s: '1200', r: '1500' }, { n: '1000', E: '200', s: '1400', r: '1800' }], m_rho: 'CVaR', m_lvl: '70', reOn: true, re: '0,2y', reT: 'c', k1r: '0,02', k2r: '0,02' } },

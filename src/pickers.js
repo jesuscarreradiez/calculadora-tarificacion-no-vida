@@ -347,6 +347,22 @@ const P = (function () {
     const one = sl.length === 1;
     return `Las pendientes de y<sub>c</sub> son ${sl.map(x => `${f(x.slope)}${one ? '' : ` (${tr(x)})`}`).join(' y ')}, y las del retenido y<sub>r</sub> = y − y<sub>c</sub> son ${sl.map(x => f(1 - x.slope)).join(' y ')}. ${ok ? `Todas están en [0, 1], así que y, y<sub>c</sub> e y<sub>r</sub> son comonótonos (funciones no decrecientes de y) y ${rn(sp)}, que es comonótona aditiva y homogénea, se reparte entre sus partes:` : 'Alguna está fuera de [0, 1]: no son comonótonos y no se puede sumar el riesgo por partes.'}`;
   }
+  /* y* con y_c(y*) = objetivo: se busca el tramo (y_c es lineal a trozos) y se despeja con su pendiente y ordenada */
+  function invTreaty(yc, target) {
+    const sl = T.plSlopes(yc), g = x => T.plEval(yc, x);
+    const tr = x => `${x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`;
+    const kinks = sl.filter(x => x.from > 0).map(x => `y<sub>c</sub>(${f(x.from)}) = ${f(g(x.from))}`);
+    for (const x of sl) {
+      const v0 = g(x.from), v1 = isFinite(x.to) ? g(x.to) : (x.slope > 0 ? Infinity : v0);
+      if (x.slope > 1e-15 && target >= v0 - 1e-9 && target <= v1 + 1e-9) {
+        const b = v0 - x.slope * x.from, y = (target - b) / x.slope;
+        const txt = `${kinks.length ? `Evaluando y<sub>c</sub> en los cambios de pendiente, ${kinks.join(', ')}, el valor ${f(target)} cae en el tramo ${tr(x)}. ` : ''}Ahí y<sub>c</sub> = ${f(x.slope)}y ${b < 0 ? '− ' + f(-b) : '+ ' + f(b)}, así que` +
+          UI.eq(`${f(x.slope)}·y* ${b < 0 ? '− ' + f(-b) : '+ ' + f(b)} = ${f(target)} ⇒ y* = (${f(target)} ${b < 0 ? '+ ' + f(-b) : '− ' + f(b)})/${f(x.slope)} = ${vv(y)}`);
+        return { y, txt };
+      }
+    }
+    return { y: Infinity, txt: `y<sub>c</sub> nunca llega a ${f(target)} (en el último tramo es constante), así que la reaseguradora no puede perder: y* = +∞.` };
+  }
   function comonoAns(yc, yr, dada) {
     const sl = T.plSlopes(yc), ok = sl.every(x => x.slope >= -1e-12 && x.slope <= 1 + 1e-12), c0 = T.plEval(yc, 0);
     const tr = x => !(x.from > 0) && !isFinite(x.to) ? 'para todo y ≥ 0' : `${isFinite(x.from) && x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`;
@@ -406,5 +422,5 @@ const P = (function () {
     }
     return { ht, z, Eb, red };
   }
-  return { usesG, gSpec, comonoLine, comonoAns, normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
+  return { usesG, gSpec, invTreaty, comonoLine, comonoAns, normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
 })();

@@ -1690,9 +1690,8 @@
       if (addAns && R.__ap.adit) { R.uses('aditiv'); addAns(); }
       let ptxt = eq(`IP(y<sub>c</sub> > Π<sub>r</sub>) = IP(y<sub>c</sub> > ${f(Pr)}) = ${vv(plr)}`);
       if (src.normal && slopes.every(x => x.slope >= 0)) {
-        let lo = src.m - 12 * src.s, hi = src.m + 40 * src.s; for (let it = 0; it < 200; it++) { const md = (lo + hi) / 2; if (T.plEval(yc, md) < Pr) lo = md; else hi = md; }
-        const ys = (lo + hi) / 2;
-        ptxt = `Como y<sub>c</sub> es no decreciente en y, y<sub>c</sub> > Π<sub>r</sub> equivale a y > y*, donde y<sub>c</sub>(y*) = ${f(Pr)} ⇒ y* = ${f(ys)}:` + eq(`IP(y<sub>c</sub> > Π<sub>r</sub>) = IP(y > ${f(ys)}) = 1 − Φ((${f(ys)} − ${f(src.m)})/${f(src.s)}) = 1 − Φ(${f((ys - src.m) / src.s, 6)}) = ${vv(plr)}`);
+        const iv = P.invTreaty(yc, Pr), ys = iv.y;
+        ptxt = `Como y<sub>c</sub> es no decreciente en y, y<sub>c</sub> > Π<sub>r</sub> equivale a y > y*, donde y<sub>c</sub>(y*) = Π<sub>r</sub> = ${f(Pr)}. ` + iv.txt + (isFinite(ys) ? eq(`IP(y<sub>c</sub> > Π<sub>r</sub>) = IP(y > ${f(ys)}) = 1 − Φ((${f(ys)} − ${f(src.m)})/${f(src.s)}) = 1 − Φ(${f((ys - src.m) / src.s, 6)}) ${plr < 1e-12 ? '≈ 0' : '= ' + vv(plr)}`) : '');
       }
       if (R.__ap.perd) R.ans(pre + 'Pérdidas de la reaseguradora.', `La reaseguradora pierde dinero si lo que paga supera lo que cobra. ` + ptxt);
       if (R.__ap.rec) R.ans(pre + 'Recargos máximos.', `Escribiendo la prima como Π = (1 + k₁)𝔼(y) + k₂${rn(sp)}:<br>• Recargo de seguridad máximo (k₂ = 0): k₁ = Π/𝔼(y) − 1 = ${f(prima)}/${f(EY)} − 1 = ${vv(prima / EY - 1)}.<br>• Recargo por riesgo máximo (k₁ = 0): k₂ = (Π − 𝔼(y))/${rn(sp)} = (${f(prima)} − ${f(EY)})/${f(rhoY)} = ${vv((prima - EY) / rhoY)}.<br>• Con k₁ = −1 (prima proporcional al riesgo): k₂ = Π/${rn(sp)} = ${f(prima)}/${f(rhoY)} = ${vv(prima / rhoY)}.`);
