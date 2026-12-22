@@ -906,6 +906,8 @@ const TNV = (function () {
   }
   // Interpreta "0,8y − 0,7(y − 2.450.000)+", "min(y; 3000)", "(y-U)^+", "max(y-U; 0)"
   function parseTreaty(str) {
+    const qp = String(str).trim().match(/^(?:cuota[\s-]*parte\s*(?:con\s*)?)?(?:(?:índice|indice|porcentaje)\s*(?:de\s*)?)?(retenci[oó]n|retenido|r|cesi[oó]n|cedido|c)\s*(?:de|del)?\s*=?\s*([\d.,]+)\s*(%?)$/i);
+    if (qp) { let v = parseNum(qp[2]); if (qp[3] || v > 1) v /= 100; if (!(v >= 0 && v <= 1)) throw new Error('Porcentaje de cuota-parte no válido.'); const ced = /^c/i.test(qp[1]); return { a0: ced ? v : 1 - v, layers: [], c: 0, fixedC: true }; }
     const tm = String(str).trim().match(/^tramos?\s*:?(.*)$/i);
     if (tm) { // "tramos: 0:0,2; 425.000:0,6"  (desde : pendiente de y_c)
       const pairs = tm[1].split(/[;|]/).map(t => t.trim()).filter(Boolean).map(t => { const k = t.lastIndexOf(':'); if (k < 0) throw new Error('Formato de tramos: desde:pendiente; desde:pendiente …'); return [parseNum(t.slice(0, k)), parseNum(t.slice(k + 1))]; });

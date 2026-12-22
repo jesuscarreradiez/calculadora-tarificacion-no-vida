@@ -80,7 +80,7 @@
       {
         title: 'Reaseguro: tratado y comonotonía (§8.3)', optional: true, openIf: v => v.reOn, fields: [
           { id: 'reOn', type: 'check', label: 'Hay reaseguro', def: false },
-          { id: 're', type: 'text', label: 'Tratado (cópialo tal cual del enunciado)', def: '0,5(y − 1.600.000)+', wide: true, show: v => v.reOn, help: 'Ej.: 0,2y (cuota-parte con retención del 80 %) · (y − U)+ · 0,9y − 0,5(y − 1.700.000)+ · tramos: 0:0,2; 425.000:0,6' },
+          { id: 're', type: 'text', label: 'Tratado (cópialo tal cual del enunciado)', def: '0,5(y − 1.600.000)+', wide: true, show: v => v.reOn, help: 'Ej.: retención 80 % (o 0,2y: cuota-parte con retención del 80 %) · (y − U)+ · 0,9y − 0,5(y − 1.700.000)+ · tramos: 0:0,2; 425.000:0,6' },
           { id: 'reT', type: 'sel', label: 'La expresión del enunciado es', def: 'c', opts: [['c', 'el riesgo cedido y_c'], ['r', 'el riesgo retenido y_r']], show: v => v.reOn },
           { id: 'reInfo', type: 'info', html: 'Con esto sale el apartado de <b>comonotonía</b> (pendientes por tramos en [0, 1]). Para los recargos con reaseguro, rellena el grupo siguiente.' }
         ]
@@ -274,7 +274,7 @@
       // ── reaseguro ──
       if (V.b('reOn')) {
         let tr; try { tr = T.parseTreaty(V.s('re')); } catch (e) { throw new Error('Reaseguro: ' + e.message); }
-        const yc = V.s('reT') === 'r' ? T.plComplement(tr) : tr, yr = T.plComplement(yc);
+        const yc = V.s('reT') === 'r' && !tr.fixedC ? T.plComplement(tr) : tr, yr = T.plComplement(yc);
         const k1r = V.n('k1r'), k2r = V.n('k2r');
         const C = T.transformDist(D, yc), Rr = T.transformDist(D, yr);
         // Con medida comonótona aditiva y tratado comonótono: ρ(−y_c) = a₀ρ(−y) + Σ aᵢρ(−(y − Uᵢ)⁺), usando el ρ(0,1) indicado para la parte proporcional

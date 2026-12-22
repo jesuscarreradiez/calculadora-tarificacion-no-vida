@@ -1618,6 +1618,7 @@
   function treatyAnalysis(src, sp, tr0, tipo, k1r, k2r, R0, idx, R, spR0) {
     const spR = spR0 || sp, otraR = !!spR0;
     const D = src.D, EY = D.mean, rhoY = T.risk(D, sp);
+    if (tr0.fixedC) tipo = 'c';
     const yr = tipo === 'r' ? tr0 : T.plComplement(tr0), yc = tipo === 'r' ? T.plComplement(tr0) : tr0;
     const slopes = T.plSlopes(yc);
     const como = slopes.every(s => s.slope >= -1e-12 && s.slope <= 1 + 1e-12);
