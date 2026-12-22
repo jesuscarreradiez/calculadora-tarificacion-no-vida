@@ -363,6 +363,15 @@ const P = (function () {
     }
     return { y: Infinity, txt: `y<sub>c</sub> nunca llega a ${f(target)} (en el último tramo es constante), así que la reaseguradora no puede perder: y* = +∞.` };
   }
+  /* Umbrales escritos en función de la media: (y − 1,05𝔼(y))+, (y − 105 %·E)+, (y − E(y))+ → número */
+  function subE(str, m) {
+    let used = null;
+    const out = String(str).replace(/(\(\s*y\s*[−–-]\s*)([\d.,]*\s*%?)\s*[·*×]?\s*(?:I?E|𝔼|IE)\s*(?:\(\s*y\s*\))?(\s*\))/g, (all, a, c, b) => {
+      let k = c.trim() === '' ? 1 : T.parseNum(c.replace('%', '')); if (/%/.test(c) || k > 5) k /= 100;
+      const U = k * m; used = { k, U }; return a + T.fmt(U).replace(/\s/g, '') + b;
+    });
+    return { s: out, used };
+  }
   function comonoAns(yc, yr, dada) {
     const sl = T.plSlopes(yc), ok = sl.every(x => x.slope >= -1e-12 && x.slope <= 1 + 1e-12), c0 = T.plEval(yc, 0);
     const tr = x => !(x.from > 0) && !isFinite(x.to) ? 'para todo y ≥ 0' : `${isFinite(x.from) && x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`;
@@ -422,5 +431,5 @@ const P = (function () {
     }
     return { ht, z, Eb, red };
   }
-  return { usesG, gSpec, invTreaty, comonoLine, comonoAns, normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
+  return { usesG, gSpec, subE, invTreaty, comonoLine, comonoAns, normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
 })();

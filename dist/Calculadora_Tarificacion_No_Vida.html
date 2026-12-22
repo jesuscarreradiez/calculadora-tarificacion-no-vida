@@ -2343,6 +2343,15 @@ const P = (function () {
     }
     return { y: Infinity, txt: `y<sub>c</sub> nunca llega a ${f(target)} (en el último tramo es constante), así que la reaseguradora no puede perder: y* = +∞.` };
   }
+  /* Umbrales escritos en función de la media: (y − 1,05𝔼(y))+, (y − 105 %·E)+, (y − E(y))+ → número */
+  function subE(str, m) {
+    let used = null;
+    const out = String(str).replace(/(\(\s*y\s*[−–-]\s*)([\d.,]*\s*%?)\s*[·*×]?\s*(?:I?E|𝔼|IE)\s*(?:\(\s*y\s*\))?(\s*\))/g, (all, a, c, b) => {
+      let k = c.trim() === '' ? 1 : T.parseNum(c.replace('%', '')); if (/%/.test(c) || k > 5) k /= 100;
+      const U = k * m; used = { k, U }; return a + T.fmt(U).replace(/\s/g, '') + b;
+    });
+    return { s: out, used };
+  }
   function comonoAns(yc, yr, dada) {
     const sl = T.plSlopes(yc), ok = sl.every(x => x.slope >= -1e-12 && x.slope <= 1 + 1e-12), c0 = T.plEval(yc, 0);
     const tr = x => !(x.from > 0) && !isFinite(x.to) ? 'para todo y ≥ 0' : `${isFinite(x.from) && x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`;
@@ -2402,7 +2411,7 @@ const P = (function () {
     }
     return { ht, z, Eb, red };
   }
-  return { usesG, gSpec, invTreaty, comonoLine, comonoAns, normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
+  return { usesG, gSpec, subE, invTreaty, comonoLine, comonoAns, normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
 })();
 
 /* ════════════════════════════════════════════════════════════════
@@ -4165,7 +4174,7 @@ const P = (function () {
       R.ans('Cartera.', src.ex + (src.normal ? ` Para la normal estándar ỹ ∼ N(0,1), ${P.std01Explain(sp)}. Como la medida es invariante por traslaciones y homogénea,` + eq(`${rn(sp)} = m + s·ρ(N(0,1)) = ${f(src.m)} + ${f(T.rhoStd(sp))} × ${f(src.s)} = ${vv(rhoY)}`) : eq(P.genExplain(sp, D, rhoY, src.kind))) +
         (R.__solo ? '' : `Sin reaseguro, la prima de la cartera es Π = ${rn(sp)} − R₀ = ${f(rhoY)} − ${f(R0)} = ${vv(rhoY - R0)}.`));
       const res = trs.map((t, i) => {
-        let tr; try { tr = T.parseTreaty(t.e); } catch (e) { throw new Error(`Tratado ${i + 1}: ${e.message}`); }
+        let tr; try { tr = T.parseTreaty(P.subE(t.e, src.D.mean).s); } catch (e) { throw new Error(`Tratado ${i + 1}: ${e.message}`); }
         return treatyAnalysis(src, sp, tr, t.t || 'c', k1, k2, R0, i + 1, R, V.b('mrOn') ? P.buildMeas(V, 'mr_') : null);
       });
       if (V.b('dsOn')) {
@@ -4664,7 +4673,8 @@ const P = (function () {
 
       // ── reaseguro ──
       if (V.b('reOn')) {
-        let tr; try { tr = T.parseTreaty(V.s('re')); } catch (e) { throw new Error('Reaseguro: ' + e.message); }
+        const sE = P.subE(V.s('re'), m); let tr; try { tr = T.parseTreaty(sE.s); } catch (e) { throw new Error('Reaseguro: ' + e.message); }
+        if (sE.used) R.note(`Umbral en función de la media: ${T.fmt(sE.used.k)}·𝔼(y) = ${T.fmt(sE.used.k)} × ${T.fmt(m)} = ${T.fmt(sE.used.U)}.`);
         const yc = V.s('reT') === 'r' && !tr.fixedC ? T.plComplement(tr) : tr, yr = T.plComplement(yc);
         const k1r = V.n('k1r'), k2r = V.n('k2r');
         const C = T.transformDist(D, yc), Rr = T.transformDist(D, yr);
@@ -4702,7 +4712,7 @@ const P = (function () {
         const rhocTxt = addv ? P.comonoLine(yc, sp) + eq(`${rn(sp, '−y<sub>c</sub>')} = ${sj([yc.a0 ? `${cf(yc.a0)}${Rn}` : '', ...lay.map(l => `${cf(l.a)}${rn(sp, '−(y − ' + f(l.U) + ')<sup>+</sup>')}`)])} = ${sj([yc.a0 ? `${cf(yc.a0)} × ${f(rho)}` : '', ...lay.map(l => `${cf(l.a)} × ${f(T.layerRisk(D, sp, l.U))}`)])} = ${vv(rhoc)}`) + lay.map(l => eq(P.layerFormula(src, sp, l.U, T.layerRisk(D, sp, l.U)))).join('')
           : sp.type === 'Expectil' ? (() => { const cc = (1 - 2 * sp.mu) / sp.mu, sl = C.SL(rhoc); return `${Rn} no es comonótona aditiva, así que el riesgo cedido no es la suma de los riesgos de sus partes y se calcula directamente sobre la distribución de y<sub>c</sub>: el expectil es el valor z que cumple` + eq(`z = 𝔼(y<sub>c</sub>) + ((1 − 2μ)/μ)·𝔼((y<sub>c</sub> − z)<sup>+</sup>) = ${f(Eyc)} + ${f(cc)}·𝔼((y<sub>c</sub> − z)<sup>+</sup>)`) + `Resolviendo numéricamente, ${rn(sp, '−y<sub>c</sub>')} = z = ${vv(rhoc)} (comprobación: ${f(Eyc)} + ${f(cc)} × ${f(sl)} = ${f(Eyc + cc * sl)}).`; })()
           : `${Rn} no es comonótona aditiva, así que se calcula directamente sobre la distribución de y<sub>c</sub>:` + eq(P.genExplain(sp, C, rhoc, 'otra').replace(/\(−y\)/g, '(−y<sub>c</sub>)').replace(/ \(ec\. [\d, ]+\)/g, ''));
-        R.ans('Riesgo cedido.', `Como se ha visto, el riesgo cedido es y<sub>c</sub> = ${ycs}. Su esperanza es` + eq(EycTxt) +
+        R.ans('Riesgo cedido.', `${sE.used ? `El umbral del stop-loss es un ${T.fmt((sE.used.k - 1) * 100)} % por encima del coste esperado: U = ${T.fmt(sE.used.k)}·𝔼(y) = ${T.fmt(sE.used.k)} × ${f(m)} = ${f(sE.used.U)}. ` : ''}Como se ha visto, el riesgo cedido es y<sub>c</sub> = ${ycs}. Su esperanza es` + eq(EycTxt) +
           (lay.length ? `donde, para y normal,` + lay.map(l => eq(P.slFormula(src, l.U))).join('') : '') + rhocTxt);
         if (V.b('piSym')) {
           const base = rho - R0 - rhoc, A1 = base / m - 1, A2 = (base - m) / rho, A3 = base / rho;

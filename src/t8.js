@@ -273,7 +273,8 @@
 
       // ── reaseguro ──
       if (V.b('reOn')) {
-        let tr; try { tr = T.parseTreaty(V.s('re')); } catch (e) { throw new Error('Reaseguro: ' + e.message); }
+        const sE = P.subE(V.s('re'), m); let tr; try { tr = T.parseTreaty(sE.s); } catch (e) { throw new Error('Reaseguro: ' + e.message); }
+        if (sE.used) R.note(`Umbral en función de la media: ${T.fmt(sE.used.k)}·𝔼(y) = ${T.fmt(sE.used.k)} × ${T.fmt(m)} = ${T.fmt(sE.used.U)}.`);
         const yc = V.s('reT') === 'r' && !tr.fixedC ? T.plComplement(tr) : tr, yr = T.plComplement(yc);
         const k1r = V.n('k1r'), k2r = V.n('k2r');
         const C = T.transformDist(D, yc), Rr = T.transformDist(D, yr);
@@ -311,7 +312,7 @@
         const rhocTxt = addv ? P.comonoLine(yc, sp) + eq(`${rn(sp, '−y<sub>c</sub>')} = ${sj([yc.a0 ? `${cf(yc.a0)}${Rn}` : '', ...lay.map(l => `${cf(l.a)}${rn(sp, '−(y − ' + f(l.U) + ')<sup>+</sup>')}`)])} = ${sj([yc.a0 ? `${cf(yc.a0)} × ${f(rho)}` : '', ...lay.map(l => `${cf(l.a)} × ${f(T.layerRisk(D, sp, l.U))}`)])} = ${vv(rhoc)}`) + lay.map(l => eq(P.layerFormula(src, sp, l.U, T.layerRisk(D, sp, l.U)))).join('')
           : sp.type === 'Expectil' ? (() => { const cc = (1 - 2 * sp.mu) / sp.mu, sl = C.SL(rhoc); return `${Rn} no es comonótona aditiva, así que el riesgo cedido no es la suma de los riesgos de sus partes y se calcula directamente sobre la distribución de y<sub>c</sub>: el expectil es el valor z que cumple` + eq(`z = 𝔼(y<sub>c</sub>) + ((1 − 2μ)/μ)·𝔼((y<sub>c</sub> − z)<sup>+</sup>) = ${f(Eyc)} + ${f(cc)}·𝔼((y<sub>c</sub> − z)<sup>+</sup>)`) + `Resolviendo numéricamente, ${rn(sp, '−y<sub>c</sub>')} = z = ${vv(rhoc)} (comprobación: ${f(Eyc)} + ${f(cc)} × ${f(sl)} = ${f(Eyc + cc * sl)}).`; })()
           : `${Rn} no es comonótona aditiva, así que se calcula directamente sobre la distribución de y<sub>c</sub>:` + eq(P.genExplain(sp, C, rhoc, 'otra').replace(/\(−y\)/g, '(−y<sub>c</sub>)').replace(/ \(ec\. [\d, ]+\)/g, ''));
-        R.ans('Riesgo cedido.', `Como se ha visto, el riesgo cedido es y<sub>c</sub> = ${ycs}. Su esperanza es` + eq(EycTxt) +
+        R.ans('Riesgo cedido.', `${sE.used ? `El umbral del stop-loss es un ${T.fmt((sE.used.k - 1) * 100)} % por encima del coste esperado: U = ${T.fmt(sE.used.k)}·𝔼(y) = ${T.fmt(sE.used.k)} × ${f(m)} = ${f(sE.used.U)}. ` : ''}Como se ha visto, el riesgo cedido es y<sub>c</sub> = ${ycs}. Su esperanza es` + eq(EycTxt) +
           (lay.length ? `donde, para y normal,` + lay.map(l => eq(P.slFormula(src, l.U))).join('') : '') + rhocTxt);
         if (V.b('piSym')) {
           const base = rho - R0 - rhoc, A1 = base / m - 1, A2 = (base - m) / rho, A3 = base / rho;
