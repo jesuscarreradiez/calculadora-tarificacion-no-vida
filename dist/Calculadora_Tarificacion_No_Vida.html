@@ -3882,12 +3882,23 @@ const P = (function () {
       const tramo = g => `${isFinite(g.a) ? xs(g.a) + ' ≤ ' : ''}x${isFinite(g.b) ? ' < ' + xs(g.b) : ''}`;
       R.step('Función λ', eq(segs.map(g => `λ(x) = ${f(g.v)} si ${tramo(g)}`).join('<br>')));
       R.uses('lam42');
-      R.ans('Planteamiento.', `Por definición, el λ-cuantil es Q<sub>λ</sub>(y) = inf{x : F(x) > λ(x)}, mientras que VaR<sub>1−μ</sub>(y) = inf{x : F(x) > μ} es el caso con λ constante. Aquí λ toma los valores ${segs.map(g => `${f(g.v)} (si ${tramo(g)})`).join(' y ')}. Como F es continua y estrictamente creciente, el λ-cuantil Q<sub>λ</sub>(y) es el punto en el que F alcanza a λ: F(Q<sub>λ</sub>(y)) = λ(Q<sub>λ</sub>(y)) (si el corte no cae en un salto de λ). Por otro lado, F(VaR<sub>1−μ</sub>(y)) = μ. Por tanto, Q<sub>λ</sub>(y) = VaR<sub>1−μ</sub>(y) si y sólo si F(Q<sub>λ</sub>(y)) = μ.`);
+      const incr = segs.every((g, i) => i === 0 || g.v >= segs[i - 1].v);
+      const qn = j => `q<sub>${j + 1}</sub>`;
+      const justif = incr ? `Como F es continua y creciente y λ es escalonada creciente, dentro de cada tramo F(x) > λ(x) equivale a x > ${qn(0).replace('1', 'j')} = F<sup>−1</sup>(valor de λ en ese tramo). Así:` +
+        eq(segs.map((g, j) => {
+          const prevC = segs.slice(0, j).map((p, k) => `${qn(k)} ≥ ${xs(p.b)}`).join(' y ');
+          const here = isFinite(g.b) ? `${qn(j)} = F<sup>−1</sup>(${f(g.v)}) < ${xs(g.b)}` : `${qn(j)} = F<sup>−1</sup>(${f(g.v)})`;
+          const pos = j > 0 ? ` (y entonces ${qn(j)} > ${xs(g.a)}, porque F(${xs(g.a)}) ≤ ${f(segs[j - 1].v)}${segs[j - 1].v < g.v ? ' < ' + f(g.v) : ''})` : '';
+          return isFinite(g.b) ? `${j === 0 ? 'si' : 'si ' + prevC + ' y'} ${here} ⇒ Q<sub>λ</sub>(y) = ${qn(j)}${pos}` : `${j === 0 ? 'siempre' : 'si ' + prevC} ⇒ Q<sub>λ</sub>(y) = ${qn(j)} = F<sup>−1</sup>(${f(g.v)})${pos}`;
+        }).join('<br>')) +
+        `El corte nunca cae en un salto: al llegar a un umbral, F está por debajo del valor anterior de λ y, por tanto, también del nuevo, que es mayor. En todos los casos F(Q<sub>λ</sub>(y)) ∈ {${segs.map(g => f(g.v)).join('; ')}}.`
+        : `Como F es continua y estrictamente creciente, dentro de cada tramo F alcanza a λ en F<sup>−1</sup>(valor de λ), y Q<sub>λ</sub>(y) es el primero de esos cortes. Ojo: aquí λ baja en algún umbral, así que el corte puede caer justo en ese salto (si F ya supera allí el nuevo valor de λ); entonces Q<sub>λ</sub>(y) es el umbral y F(Q<sub>λ</sub>) no es ningún valor de λ.`;
+      R.ans('Planteamiento.', `Por definición, el λ-cuantil es Q<sub>λ</sub>(y) = inf{x : F(x) > λ(x)}, mientras que VaR<sub>1−μ</sub>(y) = inf{x : F(x) > μ} es el caso con λ constante. Aquí λ toma los valores ${segs.map(g => `${f(g.v)} (si ${tramo(g)})`).join(' y ')}. ${justif} Por otro lado, F(VaR<sub>1−μ</sub>(y)) = μ. Por tanto, Q<sub>λ</sub>(y) = VaR<sub>1−μ</sub>(y) si y sólo si F(Q<sub>λ</sub>(y)) = μ.`);
       const lv = V.list('niv', { opt: true });
       lv.forEach(L => {
         const lvl = L >= 1 ? L / 100 : L, mu = Math.round((1 - lvl) * 1e12) / 1e12, js = segs.map((g, j) => j).filter(j => Math.abs(segs[j].v - mu) < 1e-12);
         const nm = `VaR<sub>${T.fmtPctLevel(lvl)}</sub>(y)`;
-        if (!js.length) { R.tile(`¿${nm} = Q<sub>λ</sub>?`, 'Imposible', { main: true, hint: `λ nunca vale ${f(mu)}` }); R.sec(`¿${nm} = Q<sub>λ</sub>(y)?`).ans(`¿${nm} = Q<sub>λ</sub>(y)?`, `Debería ser F(Q<sub>λ</sub>(y)) = ${f(mu)}, pero λ nunca toma el valor ${f(mu)} (sólo ${segs.map(g => f(g.v)).join(' y ')}). Por tanto, la igualdad ${nm} = Q<sub>λ</sub>(y) es imposible, cualquiera que sea F.`); return; }
+        if (!js.length) { R.tile(`¿${nm} = Q<sub>λ</sub>?`, 'Imposible', { main: true, hint: `λ nunca vale ${f(mu)}` }); R.sec(`¿${nm} = Q<sub>λ</sub>(y)?`).ans(`¿${nm} = Q<sub>λ</sub>(y)?`, `Debería ser F(Q<sub>λ</sub>(y)) = ${f(mu)}, pero ${incr ? `acabamos de ver que F(Q<sub>λ</sub>(y)) solo puede valer ${segs.map(g => f(g.v)).join(' o ')}` : `λ nunca toma el valor ${f(mu)} (sólo ${segs.map(g => f(g.v)).join(' y ')})`}. Por tanto, la igualdad ${nm} = Q<sub>λ</sub>(y) es imposible, cualquiera que sea F.`); return; }
         const conds = js.map(j => {
           const g = segs[j], prev = segs.slice(0, j);
           const le = new Map(), gt = new Map();   // cotas de F en cada punto (se queda la más restrictiva)
