@@ -1957,9 +1957,32 @@
       }
       R.ans('Planteamiento.', `${src.ex}${src.normal ? `Para la normal estándar, ${P.std01Explain(sp)}, así que ${rn(sp)} = m + s·ρ(−ỹ) = ${f(src.m)} + ${f(src.s)} × ${f(T.rhoStd(sp))} = ${f(rhoY)}. ` : ''}Sin reaseguro la prima de la cartera es ${rn(sp)} − R₀ = ${vv(rhoY - R0)}. Con un stop-loss de prioridad U la cedente cede y<sub>c</sub> = (y − U)<sup>+</sup> y la prima de la cartera pasa a ser` + eq(`Π(U) = ${rn(sp)} − R₀ + Π<sub>r</sub>(U) − ${rn(sp, '−(y − U)<sup>+</sup>')}, &nbsp; Π<sub>r</sub>(U) = (1 + k₁ʳ)𝔼((y − U)<sup>+</sup>) + k₂ʳ${rn(sp, '−(y − U)<sup>+</sup>')}`) +
         `Desde el punto de vista de la cedente, la U óptima es la que hace mínima Π(U). El procedimiento es calcular, para una prioridad U concreta, 𝔼((y − U)<sup>+</sup>), el riesgo cedido, el precio del reaseguro y la prima de la cartera, y repetirlo para una gama amplia de valores de U (aquí ${n} valores entre ${f(U1)} y ${f(U2)}).`);
-      R.sec('Prioridad óptima').ans('Cálculo en el óptimo.', `Para U = ${f(Uo)}:` + (src.normal ? eq(P.slFormula(src, Uo)) + eq(P.layerFormula(src, sp, Uo, ro)) : eq(`𝔼((y − ${f(Uo)})<sup>+</sup>) = ${vv(Eo)}; &nbsp; ${rn(sp, '−(y − ' + f(Uo) + ')<sup>+</sup>')} = ${vv(ro)}`)) +
-        (own ? eq(`${rn(spR, '−(y − ' + f(Uo) + ')<sup>+</sup>')} = ${vv(rRo)} (medida de la reaseguradora)`) : '') + eq(`Π<sub>r</sub> = ${f(1 + k1)} × ${f(Eo)} + ${f(k2)} × ${f(rRo)} = ${vv(Pro)}`) + eq(`Π(U) = ${f(rhoY)}${R0 ? ' − ' + f(R0) : ''} + ${f(Pro)} − ${f(ro)} = ${vv(pts[bi][PI])}`) +
-        `Es la prima más baja de todo el barrido, así que U* ≈ ${vv(Uo)}, frente a ${f(rhoY - R0)} sin reaseguro.${bi === 0 || bi === n - 1 ? ' (El mínimo está en un extremo del rango: conviene ampliarlo.)' : ''}`);
+      // Afinado: búsqueda de sección áurea entre los vecinos del mínimo de la rejilla
+      const primaAt = U => { const C = T.transformDist(D, { a0: 0, layers: [{ a: 1, U }] }), E = C.mean, rc = T.risk(C, sp), rR = own ? T.risk(C, spR) : rc; return rhoY - R0 + (1 + k1) * E + k2 * rR - rc; };
+      let lo = pts[Math.max(0, bi - 1)][0], hi = pts[Math.min(n - 1, bi + 1)][0];
+      const gr = (Math.sqrt(5) - 1) / 2;
+      for (let it = 0; it < 60 && hi - lo > 1e-9 * Math.max(1, Math.abs(hi)); it++) { const c1 = hi - gr * (hi - lo), c2 = lo + gr * (hi - lo); if (primaAt(c1) <= primaAt(c2)) hi = c2; else lo = c1; }
+      const Us = (lo + hi) / 2, Ps = primaAt(Us), Cs = T.transformDist(D, { a0: 0, layers: [{ a: 1, U: Us }] }), Es = Cs.mean, rs = T.risk(Cs, sp), rRs = own ? T.risk(Cs, spR) : rs, Prs = (1 + k1) * Es + k2 * rRs;
+      R.key('Uopt', Us).key('pmin', Ps);
+      R.tiles = R.tiles.filter(t => !/U óptima|Prima mínima/.test(t.l)); R.tile('U* óptima', Us, { main: true }).tile('Prima mínima de la cartera', Ps, { main: true });
+      const cv = !own && sp.type === 'CVaR', Sstar = (1 - k2) / (1 + k1);
+      R.sec('Algoritmo').ans('Algoritmo para la prioridad óptima.', `Para cada prioridad U, la prima de la cartera con el stop-loss es Π(U) = ${rn(sp)} − R₀ + Π<sub>r</sub>(U) − ${rn(sp, '−(y − U)<sup>+</sup>')}, con Π<sub>r</sub>(U) = (1 + k₁ʳ)𝔼((y − U)<sup>+</sup>) + k₂ʳ${rn(spR, '−(y − U)<sup>+</sup>')}. El algoritmo:<br>` +
+        `• Paso 1: elegir una rejilla de valores de U (aquí ${n} valores entre ${f(U1)} y ${f(U2)}).<br>` +
+        `• Paso 2: para cada U, calcular 𝔼((y − U)<sup>+</sup>)${src.normal ? ' con la fórmula cerrada de la normal' : ''} y ${rn(sp, '−(y − U)<sup>+</sup>')}${cv ? ` (mientras U ≤ VaR, CVaR(−(y − U)<sup>+</sup>) = CVaR(−y) − U)` : ''}.<br>` +
+        `• Paso 3: calcular Π<sub>r</sub>(U) y Π(U).<br>` +
+        `• Paso 4: quedarse con la U de menor Π(U) y repetir con una rejilla más fina alrededor de ella hasta la precisión deseada.<br>` +
+        `• Paso 5: comprobar que el mínimo no está en un extremo del rango (si lo está, ampliarlo).`)
+        .ans('Valores del barrido.', eq(pts.filter((_, i) => i === bi || i % Math.max(1, Math.round(n / 6)) === 0).map(p => `U = ${f(p[0])}: Π(U) = ${f(p[PI])}`).join('<br>')) + `El mínimo de la rejilla está en U = ${f(Uo)}; afinando entre sus vecinos ${f(pts[Math.max(0, bi - 1)][0])} y ${f(pts[Math.min(n - 1, bi + 1)][0])} se llega a U* ≈ ${vv(Us)}.`);
+      if (cv) {
+        const Ucf = D.q(1 - Sstar), ok = Sstar >= sp.mu;
+        R.ans('Condición de primer orden (CVaR).', `Derivando Π(U): d𝔼((y − U)<sup>+</sup>)/dU = −IP(y > U) y, mientras U ≤ VaR, d${rn(sp, '−(y − U)<sup>+</sup>')}/dU = −1. Por tanto` +
+          eq(`Π′(U) = −(1 + k₁ʳ)·IP(y > U) + (1 − k₂ʳ) = 0 ⇒ IP(y > U*) = (1 − k₂ʳ)/(1 + k₁ʳ) = ${f(1 - k2)}/${f(1 + k1)} = ${f(Sstar, 8)}`) +
+          (ok ? (src.normal ? eq(`U* = m + s·Φ<sup>−1</sup>(1 − ${f(Sstar, 8)}) = ${f(src.m)} + ${f(src.s)} × (${f(T.PhiInv(1 - Sstar), 8)}) = ${vv(Ucf)}`) : eq(`U* = F<sup>−1</sup>(${f(1 - Sstar, 8)}) = ${vv(Ucf)}`)) + `que coincide con la búsqueda numérica.` : `Como ${f(Sstar, 6)} < μ = ${f(sp.mu)}, esa condición no se alcanza con U ≤ VaR: el óptimo sale de la búsqueda numérica.`));
+      }
+      R.sec('Prioridad óptima').ans('Cálculo en el óptimo.', `Para U* = ${f(Us)}:` + (src.normal ? eq(P.slFormula(src, Us)) + eq(P.layerFormula(src, sp, Us, rs)) : eq(`𝔼((y − ${f(Us)})<sup>+</sup>) = ${vv(Es)}; &nbsp; ${rn(sp, '−(y − ' + f(Us) + ')<sup>+</sup>')} = ${vv(rs)}`)) +
+        (own ? eq(`${rn(spR, '−(y − ' + f(Us) + ')<sup>+</sup>')} = ${vv(rRs)} (medida de la reaseguradora)`) : '') + eq(`Π<sub>r</sub> = ${f(1 + k1)} × ${f(Es)} + ${f(k2)} × ${f(rRs)} = ${vv(Prs)}`) + eq(`Π(U*) = ${f(rhoY)}${R0 ? ' − ' + f(R0) : ''} + ${f(Prs)} − ${f(rs)} = ${vv(Ps)}`) +
+        `${bi === 0 || bi === n - 1 ? 'El mínimo está en un extremo del rango: conviene ampliarlo. ' : ''}`)
+        .ans('Apreciación.', `Con la prioridad óptima U* ≈ ${f(Us)} la prima de la cartera baja de ${f(rhoY - R0)} a ${vv(Ps)} (un ${((rhoY - R0 - Ps) / (rhoY - R0) * 100).toFixed(1).replace('.', ',')} % menos). Con prioridades más bajas se cede demasiado coste esperado y el recargo de la reaseguradora pesa más; con prioridades más altas se cede poca cola y apenas baja el riesgo.`);
       R.step('Procedimiento', `Para cada prioridad U se repite el cálculo del reaseguro y<sub>c</sub> = (y − U)<sup>+</sup>: 𝔼(y<sub>c</sub>), ${rn(sp, '−y<sub>c</sub>')}, Π<sub>r</sub> = (1 + k₁)𝔼(y<sub>c</sub>) + k₂${rn(sp, '−y<sub>c</sub>')} y la prima de la cartera ${rn(sp)} − R₀ + Π<sub>r</sub> − ${rn(sp, '−y<sub>c</sub>')}. La U óptima es la que da la prima mínima (vista de la cedente).` + eq(`U* ≈ ${vv(pts[bi][0])}; &nbsp; prima mínima = ${vv(pts[bi][PI])}`) + (bi === 0 || bi === n - 1 ? '<div class="warn">El mínimo está en un extremo del rango: amplía el rango de U.</div>' : 'Afina el resultado estrechando el rango de U alrededor del óptimo.'));
       R.table('Barrido de U', ['U', '𝔼((y − U)<sup>+</sup>)', rn(sp, '−y<sub>c</sub>'), ...(own ? [rn(spR, '−y<sub>c</sub>')] : []), 'Π<sub>r</sub>', 'Prima de la cartera'], pts, { hl: i => i === bi });
       return R;
