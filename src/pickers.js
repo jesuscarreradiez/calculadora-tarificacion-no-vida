@@ -223,21 +223,30 @@ const P = (function () {
   const rn = (sp, arg) => T.riskName(sp, arg);
 
   /* Explicación del riesgo de la N(0,1) (ec. 44–48) */
+  let MC01 = null; const MCC = {};
+  function mc01(sp) {   // estimación por simulación (100.000 normales, semilla fija), para citarla junto a la integral numérica
+    const k = JSON.stringify(sp, (kk, v) => typeof v === 'function' ? undefined : v);
+    if (MCC[k] !== undefined) return MCC[k];
+    if (!MC01) { const g = T.rng(20240601), n = 100000, xs = new Array(n); for (let i = 0; i < n; i++) xs[i] = g.norm(); MC01 = T.makeDisc(xs, new Array(n).fill(1)); }
+    let v; try { v = T.risk(MC01, sp); } catch (e) { v = NaN; }
+    return (MCC[k] = v);
+  }
+  const numTxt = sp => { const v = mc01(sp); return isFinite(v) ? `(integral numérica; por simulación de Monte Carlo, con 100.000 normales, se obtiene ≈ ${f(v, 4)}, igual salvo el error de simulación)` : '(integral numérica)'; };
   function std01Explain(sp) {
     const r = T.rhoStd(sp), L = sp.mu !== undefined ? T.fmtPctLevel(1 - sp.mu) : '';
     switch (sp.type) {
       case 'VaR': return `VaR<sub>${L}</sub>(−ỹ) = Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${vv(r)}`;
       case 'CVaR': { const z = T.PhiInv(sp.mu); return `CVaR<sub>${L}</sub>(−ỹ) = φ(Φ<sup>−1</sup>(μ))/μ = φ(${f(z)})/${f(sp.mu)} = ${f(T.phi(z))}/${f(sp.mu)} = ${vv(r)}`; }
       case 'Wang': return `W<sub>${f(sp.a)}</sub>(−ỹ) = a = ${vv(r)}, porque la distorsión de Wang convierte la N(0,1) en una N(a; 1)`;
-      case 'SW': return `SW<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·exp(−aΦ<sup>−1</sup>(t) − a²/2) dt = ${vv(r)} (integral numérica)`;
-      case 'SDPT': return `SDPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} (integral numérica)`;
-      case 'DPT': return `DPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ VaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} (integral numérica)`;
-      case 'SPow': return `ρ(−ỹ) = ${Math.abs(sp.a - 2) < 1e-12 ? '2∫₀¹ μ·CVaR<sub>1−μ</sub>(−ỹ) dμ' : `∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a t<sup>a−1</sup> dt`} = ${vv(r)}${Math.abs(sp.a - 2) < 1e-12 ? ' = 1/√π' : ' (integral numérica)'}`;
+      case 'SW': return `SW<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·exp(−aΦ<sup>−1</sup>(t) − a²/2) dt = ${vv(r)} ${numTxt(sp)}`;
+      case 'SDPT': return `SDPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} ${numTxt(sp)}`;
+      case 'DPT': return `DPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ VaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} ${numTxt(sp)}`;
+      case 'SPow': return `ρ(−ỹ) = ${Math.abs(sp.a - 2) < 1e-12 ? '2∫₀¹ μ·CVaR<sub>1−μ</sub>(−ỹ) dμ' : `∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a t<sup>a−1</sup> dt`} = ${vv(r)}${Math.abs(sp.a - 2) < 1e-12 ? ' = 1/√π' : ' ' + numTxt(sp)}`;
       case 'Expectil': { const z = r, c = (1 - 2 * sp.mu) / sp.mu; return `𝔈<sub>${f(sp.mu)}</sub>(−ỹ) es la solución de z = ((1 − 2μ)/μ)·(φ(z) − z(1 − Φ(z))) = ${f(c)}·(φ(z) − z(1 − Φ(z))), que da z = ${vv(z)}`; }
       case 'Entropica': return `ℰ<sub>μ</sub>(−ỹ) = (1/μ)·log 𝔼(e<sup>μỹ</sup>) = μ/2 = ${vv(r)}`;
       case 'SigmaE': return `ρ<sub>σ</sub>(−ỹ) = 𝔼(ỹ) + σ(ỹ) = 1`;
-      case 'GDist': return `ρ<sub>g</sub>(−ỹ) = ∫₀¹ VaR<sub>1−t</sub>(−ỹ)·g′(t) dt = ∫₀¹ Φ<sup>−1</sup>(1 − t)·g′(t) dt ⇒ ${vv(r)} (integral numérica)`;
-      case 'GSpec': return `ρ<sup>esp</sup><sub>g</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·g′(t) dt = ∫₀¹ (φ(Φ<sup>−1</sup>(t))/t)·g′(t) dt ⇒ ${vv(r)} (integral numérica)`;
+      case 'GDist': return `ρ<sub>g</sub>(−ỹ) = ∫₀¹ VaR<sub>1−t</sub>(−ỹ)·g′(t) dt = ∫₀¹ Φ<sup>−1</sup>(1 − t)·g′(t) dt ⇒ ${vv(r)} ${numTxt(sp)}`;
+      case 'GSpec': return `ρ<sup>esp</sup><sub>g</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·g′(t) dt = ∫₀¹ (φ(Φ<sup>−1</sup>(t))/t)·g′(t) dt ⇒ ${vv(r)} ${numTxt(sp)}`;
       case 'WCVaR': return `WCVaR(−ỹ) = Σ kᵢ·φ(Φ<sup>−1</sup>(μᵢ))/μᵢ = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(T.rhoStd({ type: 'CVaR', mu: m }))}`).join(' + ')} = ${vv(r)}`;
     }
     return '';
@@ -331,6 +340,13 @@ const P = (function () {
 
   /* ───────── Reaseguro: prueba de la comonotonía a partir de la expresión del tratado ───────── */
   // yc, yr: tratados lineales a trozos (y_c cedido, y_r = y − y_c); dada: 'c' o 'r' (lo que da el enunciado)
+  /* Una línea que justifica la aditividad comonótona a partir de las pendientes del tratado */
+  function comonoLine(yc, sp) {
+    const sl = T.plSlopes(yc), tr = x => `${x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`;
+    const ok = sl.every(x => x.slope >= -1e-12 && x.slope <= 1 + 1e-12);
+    const one = sl.length === 1;
+    return `Las pendientes de y<sub>c</sub> son ${sl.map(x => `${f(x.slope)}${one ? '' : ` (${tr(x)})`}`).join(' y ')}, y las del retenido y<sub>r</sub> = y − y<sub>c</sub> son ${sl.map(x => f(1 - x.slope)).join(' y ')}. ${ok ? `Todas están en [0, 1], así que y, y<sub>c</sub> e y<sub>r</sub> son comonótonos (funciones no decrecientes de y) y ${rn(sp)}, que es comonótona aditiva y homogénea, se reparte entre sus partes:` : 'Alguna está fuera de [0, 1]: no son comonótonos y no se puede sumar el riesgo por partes.'}`;
+  }
   function comonoAns(yc, yr, dada) {
     const sl = T.plSlopes(yc), ok = sl.every(x => x.slope >= -1e-12 && x.slope <= 1 + 1e-12), c0 = T.plEval(yc, 0);
     const tr = x => !(x.from > 0) && !isFinite(x.to) ? 'para todo y ≥ 0' : `${isFinite(x.from) && x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`;
@@ -383,5 +399,5 @@ const P = (function () {
     }
     return { ht, z, Eb, red };
   }
-  return { usesG, gSpec, comonoAns, normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
+  return { usesG, gSpec, comonoLine, comonoAns, normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
 })();

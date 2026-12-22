@@ -1635,7 +1635,7 @@
     R.step(`Tratado ${idx}: siniestralidad cedida esperada`, e);
     if (add) {
       const parts = yc.layers.map(l => ({ l, v: T.layerRisk(D, sp, l.U) }));
-      let t = `${rn(sp)} es comonótona aditiva y homogénea y las capas son comonótonas, así que (tema 8):` +
+      let t = P.comonoLine(yc, sp) +
         eq(`${rn(sp, '−y<sub>c</sub>')} = ${[Math.abs(yc.a0) > 1e-15 ? `${f(yc.a0)}·${rn(sp)}` : '', ...parts.map(p => `${p.l.a < 0 ? '− ' + f(-p.l.a) : f(p.l.a)}·${rn(sp, '−(y − ' + f(p.l.U) + ')<sup>+</sup>')}`)].filter(Boolean).join(' + ').replace(/\+ −/g, '−')} = ${vv(rhoc)}`) +
         (Math.abs(yc.a0) > 1e-15 ? eq(`${rn(sp)} = ${f(rhoY)}`) : '') + parts.map(p => eq(P.layerFormula(src, sp, p.l.U, p.v))).join('');
       R.step(`Tratado ${idx}: riesgo cedido`, t);
@@ -1673,7 +1673,7 @@
       let t = `Su esperanza, por la linealidad de la esperanza, es` + e;
       if (add) {
         const parts = yc.layers.map(l => ({ l, v: T.layerRisk(D, sp, l.U) }));
-        t += `Como y<sub>c</sub> es una función no decreciente de y (comonótona) y ${rn(sp)} es comonótona aditiva y homogénea, el riesgo cedido es la suma de los riesgos de sus partes:` +
+        t += P.comonoLine(yc, sp) +
           eq(`${rn(sp, '−y<sub>c</sub>')} = ${[Math.abs(yc.a0) > 1e-15 ? `${f(yc.a0)}${rn(sp)}` : '', ...parts.map(p => `${p.l.a < 0 ? '− ' + f(-p.l.a) : f(p.l.a)}${rn(sp, '−(y − ' + f(p.l.U) + ')<sup>+</sup>')}`)].filter(Boolean).join(' + ').replace(/\+ −/g, '−')} = ${[Math.abs(yc.a0) > 1e-15 ? `${f(yc.a0)} × ${f(rhoY)}` : '', ...parts.map(p => `${p.l.a < 0 ? '− ' + f(-p.l.a) : f(p.l.a)} × ${f(p.v)}`)].filter(Boolean).join(' + ').replace(/\+ −/g, '−')} = ${vv(rhoc)}`) +
           parts.map(p => eq(P.layerFormula(src, sp, p.l.U, p.v))).join('');
       } else if (sp.type === 'Expectil') { const cc = (1 - 2 * sp.mu) / sp.mu, sl = C.SL(rhoc);
