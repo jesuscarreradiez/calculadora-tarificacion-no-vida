@@ -55,7 +55,7 @@ const VIEWS = (function () {
     ['Junio 2024', '4', 'Bonus-malus gamma-Poisson; años para un 50 %', 10, 't10-cred', 'j24-4'],
     ['Enero 2024', '2a-b', 'Recargos con SDPT₁ y con reaseguro', 8, 't8-recargos', 'e24-2'],
     ['Enero 2024', '2b', 'Reaseguro 0,8y − 0,7(y − 2.450.000)⁺', 5, 't5-reaseguro', 'e24-2b'],
-    ['Enero 2024', '2c', 'SDPT₁ de un stop-loss sobre dos carteras', 5, 't5-reaseguro', 'e24-2c'],
+    ['Enero 2024', '2c-d', 'SDPT₁ de un stop-loss sobre dos carteras: global o por separado', 5, 't5-reaseguro', 'e24-2d'],
     ['Enero 2024', '3', 'BN + suma de exponenciales, franquicia 100, 1.800 pólizas', 3, 't3-agregado', 'e24-3'],
     ['Enero 2024', '4', 'Credibilidad de Bühlmann por momentos', 10, 't10-cred', 'e24-4'],
     ['Enero 2024', '5', 'log(y) con dos factores: lineal, cuantílica 90 % y prima', 11, 't11-reg', 'e24-5'],

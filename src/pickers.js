@@ -376,6 +376,12 @@ const P = (function () {
       if (va >= U) return `Como VaR<sub>${lv}</sub>(−y) = ${f(va)} ≥ ${f(U)}, en el ${T.fmtPctLevel(sp.mu)} de peores casos (y − ${f(U)})<sup>+</sup> = y − ${f(U)}, luego CVaR<sub>${lv}</sub>(−(y − ${f(U)})<sup>+</sup>) = CVaR<sub>${lv}</sub>(−y) − ${f(U)} = ${f(cv)} − ${f(U)} = ${vv(val)}`;
       return `Como VaR<sub>${lv}</sub>(−y) = ${f(va)} < ${f(U)}, CVaR<sub>${lv}</sub>(−(y − ${f(U)})<sup>+</sup>) = 𝔼((y − ${f(U)})<sup>+</sup>)/μ = ${f(src.D.SL(U))}/${f(sp.mu)} = ${vv(val)}`;
     }
+    if (src.normal && T.translationInvariant(sp) && sp.type !== 'Entropica') {
+      const z = (U - src.m) / src.s, Zp = val / src.s;
+      const nm = rn(sp, '−(y − ' + f(U) + ')<sup>+</sup>');
+      if (Math.abs(z) < 1e-12) return `Como la prioridad es la media, (y − ${f(U)})<sup>+</sup> = (m + sZ − m)<sup>+</sup> = s·Z<sup>+</sup> con Z ∼ N(0,1), y la medida es homogénea: ${nm} = s·${rn(sp, '−Z<sup>+</sup>')} = ${f(src.s)} × ${f(Zp, 8)} = ${vv(val)}`;
+      return `Con y = m + sZ, (y − ${f(U)})<sup>+</sup> = s·(Z − z)<sup>+</sup> con z = (U − m)/s = ${f(z, 6)}; por homogeneidad, ${nm} = s·${rn(sp, '−(Z − z)<sup>+</sup>')} = ${f(src.s)} × ${f(Zp, 8)} = ${vv(val)}`;
+    }
     return `${rn(sp, '−(y − ' + f(U) + ')<sup>+</sup>')} = ${vv(val)}`;
   }
 
