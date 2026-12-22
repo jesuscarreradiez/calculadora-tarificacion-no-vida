@@ -365,6 +365,7 @@ const P = (function () {
     const D = src.D;
     if (src.normal) {
       const z = (U - src.m) / src.s;
+      if (Math.abs(U - src.m) <= 1e-9 * Math.max(1, Math.abs(src.m))) return `La prioridad es justo la media, U = 𝔼(y) = ${f(src.m)}: la reaseguradora paga todo lo que la siniestralidad supere a lo esperado. Entonces (U − m)/s = 0 y la fórmula se simplifica: 𝔼((y − ${f(U)})<sup>+</sup>) = s·φ(0) = s/√(2π) = ${f(src.s)}/√(2π) = ${vv(D.SL(U))}`;
       return `𝔼((y − ${f(U)})<sup>+</sup>) = s·φ((U − m)/s) + (m − U)(1 − Φ((U − m)/s)) = ${f(src.s)}·φ(${f(z, 6)}) + (${f(src.m - U)})·${f(T.Phi(-z), 8)} = ${vv(D.SL(U))}`;
     }
     return `𝔼((y − ${f(U)})<sup>+</sup>) = ${vv(D.SL(U))}`;
