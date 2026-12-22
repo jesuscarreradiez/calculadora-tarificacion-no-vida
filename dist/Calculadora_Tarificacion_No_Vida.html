@@ -1304,7 +1304,7 @@ const TNV = (function () {
       for (let i = 1; i < pairs.length; i++) tr.layers.push({ a: pairs[i][1] - pairs[i - 1][1], U: pairs[i][0] });
       return tr;
     }
-    let s = String(str).replace(/[−–]/g, '-').replace(/\s+/g, '').replace(/^[yY]_?[cr]?'*=/, '').replace(/[*·×]/g, '').toLowerCase();
+    let s = String(str).replace(/<sup>\s*\+\s*<\/sup>/gi, '+').replace(/[⁺＋]/g, '+').replace(/\^\s*\(\s*\+\s*\)/g, '^+').replace(/[−–—]/g, '-').replace(/\s+/g, '').replace(/^[yY]_?[cr]?'*=/, '').replace(/[*·×]/g, '').toLowerCase();
     s = s.replace(/\)\^\+/g, ')+');
     s = s.replace(/\(y-([\d.,]+)\)\+(?=$|[+-])/g, 'L<$1>');
     s = s.replace(/max\(y-([\d.,]+)[;,]0\)/g, 'L<$1>');
