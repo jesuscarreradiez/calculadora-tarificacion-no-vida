@@ -50,7 +50,7 @@ const VIEWS = (function () {
     ['Enero 2025', '4', 'Horas de conducción: lineal, cuantílica 95 %, CVaR por tramos y prima', 11, 't11-reg', 'e25-4'],
     ['Junio 2024', '1a, 2b', 'ρ = 2∫μ·CVaR dμ', 4, 't4-medidas', 'j24-1'],
     ['Junio 2024', '2a', 'Recargos con SW₁ (tabla 2.000/5.000/3.000)', 8, 't8-recargos', 'j24-2'],
-    ['Junio 2024', '2c', 'Reaseguro 0,9y − 0,6(y − 2.450.000)⁺', 5, 't5-reaseguro', 'j24-2c'],
+    ['Junio 2024', '2c', 'Reaseguro 0,9y − 0,6(y − 2.450.000)⁺ en función del precio π', 5, 't8-recargos', 'j24-2c-pi'],
     ['Junio 2024', '3', 'BN + suma de exponenciales con franquicia; n mínimo', 3, 't3-agregado', 'j24-3'],
     ['Junio 2024', '4', 'Bonus-malus gamma-Poisson; años para un 50 %', 10, 't10-cred', 'j24-4'],
     ['Enero 2024', '2a-b', 'Recargos con SDPT₁ y con reaseguro', 8, 't8-recargos', 'e24-2'],

@@ -88,8 +88,9 @@
       {
         title: 'Reaseguro: precio y recargos con reaseguro', optional: true, openIf: v => v.reOn, fields: [
           { id: 'reInfo2', type: 'info', html: 'Principio de la reaseguradora: Π<sub>R</sub> = (1 + k₁ʳ)𝔼(y<sub>c</sub>) + k₂ʳρ(−y<sub>c</sub>). «PPVE con recargo del 10 %» ⇒ k₁ʳ = 0,1 y k₂ʳ = 0. (Necesita «Hay reaseguro» marcado arriba.)' },
-          { id: 'k1r', type: 'num', label: 'k₁ʳ de la reaseguradora', def: '0', show: v => v.reOn },
-          { id: 'k2r', type: 'num', label: 'k₂ʳ de la reaseguradora', def: '0,04', show: v => v.reOn },
+          { id: 'piSym', type: 'check', label: 'El precio π de la reaseguradora no se da: resolver en función de π', def: false, wide: true, show: v => v.reOn, tag: '1/16 exámenes' },
+          { id: 'k1r', type: 'num', label: 'k₁ʳ de la reaseguradora', def: '0', show: v => v.reOn && !v.piSym },
+          { id: 'k2r', type: 'num', label: 'k₂ʳ de la reaseguradora', def: '0,04', show: v => v.reOn && !v.piSym },
           { id: 'mrOn', type: 'check', label: 'La reaseguradora usa otra medida (p. ej. 1,01𝔼 + 0,01·VaR₉₅)', def: false, wide: true, show: v => v.reOn },
           ...P.withShow(P.measFields('mr_', { type: 'VaR', lvl: '95' }, 'Medida de la reaseguradora'), v => v.reOn && v.mrOn)
         ]
@@ -276,6 +277,7 @@
         if (otraR) R.key('rhocR', rhocR);
         const shift = (PR - rhoc) / rho, Pt = P0 + PR - rhoc, e1 = ext(Pt);
         const conv = PR < rhoc;
+        if (!V.b('piSym')) {
         R.tile('Precio del reaseguro Π<sub>R</sub>', PR).tile('Prima de la cartera con reaseguro', Pt, { main: true }).tile('k₁ máx. con reaseguro', e1.k1).tile('k₂ máx. con reaseguro', e1.k2);
         R.key('Eyc', Eyc).key('rhoc', rhoc).key('PR', PR).key('primaRe', Pt).key('k1Re', e1.k1).key('k2Re', e1.k2).key('shift', shift);
         R.step('Reaseguro: riesgo cedido y precio', eq(`y<sub>c</sub> = ${T.treatyToString(yc)}; &nbsp; y<sub>r</sub> = ${T.treatyToString(yr)}`) +
@@ -286,6 +288,7 @@
         R.step('Nueva relación de recargos (ec. 78)', eq(`(Π<sub>R</sub> − ${rn(sp, '−y<sub>c</sub>')})/${rn(sp)} = (${f(PR)} − ${f(rhoc)})/${f(rho)} = ${vv(shift)}`) +
           eq(relTxt(shift)) + eq(`k₂ = 0 ⇒ k₁ = ${vv(e1.k1)}; &nbsp; k₁ = 0 ⇒ k₂ = ${vv(e1.k2)}; &nbsp; k₁ = −1 ⇒ k₂ = ${vv(e1.k2m1)}; &nbsp; prima de la cartera = ${f(rho)} ${PR - rhoc < 0 ? '−' : '+'} ${f(Math.abs(PR - rhoc))} = ${vv(Pt)}`) +
           (conv ? '<span class="okb">El reaseguro conviene</span> (ec. 77): Π<sub>R</sub> < ρ(−y<sub>c</sub>), así que la prima baja.' : '<span class="badb">El reaseguro no conviene</span>: Π<sub>R</sub> ≥ ρ(−y<sub>c</sub>), la prima sube.'));
+        }
         const src = { D, normal: true, m, s }, ycs = T.treatyToString(yc), lay = yc.layers;
         const sj = arr => arr.filter(Boolean).join(' + ').replace(/\+ −/g, '− ').replace(/\+ -/g, '− ');
         const cf = a => a < 0 ? '−' + f(-a) : f(a);
@@ -301,20 +304,39 @@
           : `${Rn} no es comonótona aditiva, así que se calcula directamente sobre la distribución de y<sub>c</sub>:` + eq(P.genExplain(sp, C, rhoc, 'otra').replace(/\(−y\)/g, '(−y<sub>c</sub>)').replace(/ \(ec\. [\d, ]+\)/g, ''));
         R.ans('Riesgo cedido.', `Como se ha visto, el riesgo cedido es y<sub>c</sub> = ${ycs}. Su esperanza es` + eq(EycTxt) +
           (lay.length ? `donde, para y normal,` + lay.map(l => eq(P.slFormula(src, l.U))).join('') : '') + rhocTxt);
-        R.ans('Precio del reaseguro.', `${otraR ? (spR.type === 'VaR' ? `La reaseguradora mide el riesgo con el VaR. Como y<sub>c</sub> es una función no decreciente de y, su VaR es la función aplicada al VaR de y: VaR(−y) = ${f(D.VaR(spR.mu))}, así que ${rn(spR, '−y<sub>c</sub>')} = y<sub>c</sub>(${f(D.VaR(spR.mu))}) = ${vv(rhocR)}. ` : `La reaseguradora mide el riesgo con ${rn(spR, '−y<sub>c</sub>')} = ${vv(rhocR)} (calculado sobre la distribución de y<sub>c</sub>). `) : ''}Con sus recargos k₁ʳ = ${f(k1r)} y k₂ʳ = ${f(k2r)}:` + eq(`Π<sub>R</sub> = (1 + k₁ʳ)𝔼(y<sub>c</sub>) + k₂ʳ${rn(spR, '−y<sub>c</sub>')} = ${f(1 + k1r)} × ${f(Eyc)} + ${f(k2r)} × ${f(rhocR)} = ${vv(PR)}`) +
-          `${conv ? `Como Π<sub>R</sub> < ${rn(sp, '−y<sub>c</sub>')} (${f(PR)} < ${f(rhoc)}), el reaseguro conviene a la cedente: le cuesta menos que el riesgo del que se libra.` : `Como Π<sub>R</sub> ≥ ${rn(sp, '−y<sub>c</sub>')} (${f(PR)} ≥ ${f(rhoc)}), el reaseguro no conviene: cuesta más que el riesgo que cede.`}`);
-        R.ans('Prima y recargos con reaseguro.', `Al comprar el reaseguro, la cedente deja de soportar el riesgo cedido ${rn(sp, '−y<sub>c</sub>')} y a cambio paga Π<sub>R</sub>, así que la prima de la cartera cambia en Π<sub>R</sub> − ${rn(sp, '−y<sub>c</sub>')}:` +
-          eq(`Π = ${Rn} − R₀ + (Π<sub>R</sub> − ${rn(sp, '−y<sub>c</sub>')}) = ${f(rho)}${R0 ? ' − ' + f(R0) : ''} + (${f(PR)} − ${f(rhoc)}) = ${vv(Pt)}`) +
-          (addv ? `(Equivalentemente, Π = ρ(−y<sub>r</sub>) + Π<sub>R</sub> − R₀, porque por comonotonía ρ(−y<sub>r</sub>) = ${Rn} − ${rn(sp, '−y<sub>c</sub>')}.) ` : '') +
-          `La relación entre recargos se desplaza en (Π<sub>R</sub> − ${rn(sp, '−y<sub>c</sub>')})/${Rn} = (${f(PR)} − ${f(rhoc)})/${f(rho)} = ${f(shift)}:` + eq(relTxt(shift)) +
-          `• k₂ = 0 ⇒ k₁,máx = Π/𝔼(y) − 1 = ${f(Pt)}/${f(m)} − 1 = ${vv(e1.k1)}<br>• k₁ = 0 ⇒ k₂,máx = (Π − 𝔼(y))/${Rn} = (${f(Pt)} − ${f(m)})/${f(rho)} = ${vv(e1.k2)}${c ? `; para cada póliza, k₂ = ${f(e1.k2)} × ${f(c)} = ${vv(e1.k2 * c)}` : ''}<br>• k₁ = −1 ⇒ k₂ = Π/${Rn} = ${f(Pt)}/${f(rho)} = ${vv(e1.k2m1)}${c ? `; para cada póliza, k₂ = ${f(e1.k2m1)} × ${f(c)} = ${vv(e1.k2m1 * c)}` : ''}.<br>${conv ? 'Ambos recargos bajan respecto de la situación sin reaseguro.' : 'Ambos recargos suben respecto de la situación sin reaseguro.'}`);
-        if (c) R.key('k2Rep', e1.k2 * c).key('k2m1Re', e1.k2m1).key('k2m1Rep', e1.k2m1 * c);
-        polTable('Con reaseguro', Pt, 're');
-        const plr = C.sf(PR); R.key('plr', plr);
-        R.step('Probabilidad de pérdidas para la reaseguradora', eq(`IP(y<sub>c</sub> > Π<sub>R</sub>) = ${vv(plr)}`));
-        let lo = m - 12 * s, hi = m + 40 * s; for (let it = 0; it < 200; it++) { const md = (lo + hi) / 2; if (T.plEval(yc, md) < PR) lo = md; else hi = md; }
-        const ys = (lo + hi) / 2, zs = (ys - m) / s;
-        if (V.b('apPerdRe')) R.ans('Pérdidas de la reaseguradora.', `La reaseguradora pierde dinero cuando lo que paga supera lo que cobra, y<sub>c</sub> > Π<sub>R</sub>. Como y<sub>c</sub> = ${ycs} es creciente en y, esto equivale a y > y*, con y* tal que y<sub>c</sub>(y*) = ${f(PR)} ⇒ y* = ${f(ys)}. Por tanto` + eq(`IP(y<sub>c</sub> > Π<sub>R</sub>) = IP(y > ${f(ys)}) = 1 − Φ((${f(ys)} − ${f(m)})/${f(s)}) = 1 − Φ(${f(zs, 6)}) = ${vv(plr)}`));
+        if (V.b('piSym')) {
+          const base = rho - R0 - rhoc, A1 = base / m - 1, A2 = (base - m) / rho, A3 = base / rho;
+          const lin = (a, pt) => `${f(a)} + ${pt}`;
+          const RnC = rn(sp, '−y<sub>c</sub>');
+          R.key('piBase', base).key('piK1a', A1).key('piK2a', A2).key('piK2m1a', A3);
+          R.ans('Prima con reaseguro en función de π.', `La reaseguradora cobra un precio π por asumir y<sub>c</sub>. La cedente deja de soportar el riesgo cedido ${RnC} = ${f(rhoc)} y a cambio paga π, así que la prima de la cartera es` +
+            eq(`Π(π) = ${Rn} − R₀ − ${RnC} + π = ${f(rho)}${R0 ? ' − ' + f(R0) : ''} − ${f(rhoc)} + π = ${f(base)} + π`) +
+            `Con π ≤ ${RnC} = ${f(rhoc)} (lo que supone el enunciado) el reaseguro conviene: Π(π) ≤ ${f(rho - R0)}, la prima sin reaseguro. Un precio razonable no baja de la prima pura de lo cedido, 𝔼(y<sub>c</sub>) = ${f(Eyc)}, así que π ∈ [${f(Eyc)}; ${f(rhoc)}] y Π ∈ [${f(base + Eyc)}; ${f(base + rhoc)}].`)
+          .ans('Recargos de la cartera en función de π.', `Igualando Π(π) = (1 + k₁)𝔼(y) + k₂${Rn}:` +
+            eq(`k₂ = 0 ⇒ k₁,máx = Π(π)/𝔼(y) − 1 = (${f(base)} + π)/${f(m)} − 1 = ${lin(A1, `π/${f(m)}`)}`) +
+            eq(`k₁ = 0 ⇒ k₂,máx = (Π(π) − 𝔼(y))/${Rn} = (${f(base)} + π − ${f(m)})/${f(rho)} = ${lin(A2, `π/${f(rho)}`)}`) +
+            eq(`k₁ = −1 ⇒ k₂ = Π(π)/${Rn} = ${lin(A3, `π/${f(rho)}`)}`) +
+            `Los mínimos son 0. Para π entre ${f(Eyc)} y ${f(rhoc)}: k₁,máx ∈ [${f(A1 + Eyc / m)}; ${f(A1 + rhoc / m)}] y k₂,máx ∈ [${f(A2 + Eyc / rho)}; ${f(A2 + rhoc / rho)}]. Cuanto más barato el reaseguro, menores los recargos.`);
+          if (c && rows) R.ans('Recargos y primas de cada póliza en función de π.', `El recargo de seguridad de cada póliza es el de la cartera; el de riesgo se multiplica por el coeficiente reductor ${Rn}/Σ nᵢρ(−yᵢ) = ${f(rho)}/${f(sumR)} = ${f(c)} (así π/${f(rho)} × ${f(c)} = π/${f(sumR)}):` +
+            eq(`k₂,máx por póliza = ${f(c)} × (${lin(A2, `π/${f(rho)}`)}) = ${lin(A2 * c, `π/${f(sumR)}`)}<br>k₂ por póliza con k₁ = −1 = ${lin(A3 * c, `π/${f(sumR)}`)}`) + `Primas de cada tipo (Πᵢ = (1 + k₁)𝔼(yᵢ) + k₂ρ(−yᵢ)):` +
+            eq(rows.map((r, i) => `Tipo ${i + 1}: k₂ = 0 ⇒ Π = (1 + k₁)·${f(r.E)} = ${lin((1 + A1) * r.E, `${f(r.E)}·π/${f(m)}`)}; &nbsp; k₁ = 0 ⇒ Π = ${f(r.E)} + k₂·${f(r.r)} = ${lin(r.E + A2 * c * r.r, `${f(r.r)}·π/${f(sumR)}`)}; &nbsp; k₁ = −1 ⇒ Π = ${lin(A3 * c * r.r, `${f(r.r)}·π/${f(sumR)}`)}`).join('<br>')) +
+            `Comprobación: Σ nᵢΠᵢ = ${f(base)} + π en los tres casos.`);
+        } else {
+          R.ans('Precio del reaseguro.', `${otraR ? (spR.type === 'VaR' ? `La reaseguradora mide el riesgo con el VaR. Como y<sub>c</sub> es una función no decreciente de y, su VaR es la función aplicada al VaR de y: VaR(−y) = ${f(D.VaR(spR.mu))}, así que ${rn(spR, '−y<sub>c</sub>')} = y<sub>c</sub>(${f(D.VaR(spR.mu))}) = ${vv(rhocR)}. ` : `La reaseguradora mide el riesgo con ${rn(spR, '−y<sub>c</sub>')} = ${vv(rhocR)} (calculado sobre la distribución de y<sub>c</sub>). `) : ''}Con sus recargos k₁ʳ = ${f(k1r)} y k₂ʳ = ${f(k2r)}:` + eq(`Π<sub>R</sub> = (1 + k₁ʳ)𝔼(y<sub>c</sub>) + k₂ʳ${rn(spR, '−y<sub>c</sub>')} = ${f(1 + k1r)} × ${f(Eyc)} + ${f(k2r)} × ${f(rhocR)} = ${vv(PR)}`) +
+            `${conv ? `Como Π<sub>R</sub> < ${rn(sp, '−y<sub>c</sub>')} (${f(PR)} < ${f(rhoc)}), el reaseguro conviene a la cedente: le cuesta menos que el riesgo del que se libra.` : `Como Π<sub>R</sub> ≥ ${rn(sp, '−y<sub>c</sub>')} (${f(PR)} ≥ ${f(rhoc)}), el reaseguro no conviene: cuesta más que el riesgo que cede.`}`);
+          R.ans('Prima y recargos con reaseguro.', `Al comprar el reaseguro, la cedente deja de soportar el riesgo cedido ${rn(sp, '−y<sub>c</sub>')} y a cambio paga Π<sub>R</sub>, así que la prima de la cartera cambia en Π<sub>R</sub> − ${rn(sp, '−y<sub>c</sub>')}:` +
+            eq(`Π = ${Rn} − R₀ + (Π<sub>R</sub> − ${rn(sp, '−y<sub>c</sub>')}) = ${f(rho)}${R0 ? ' − ' + f(R0) : ''} + (${f(PR)} − ${f(rhoc)}) = ${vv(Pt)}`) +
+            (addv ? `(Equivalentemente, Π = ρ(−y<sub>r</sub>) + Π<sub>R</sub> − R₀, porque por comonotonía ρ(−y<sub>r</sub>) = ${Rn} − ${rn(sp, '−y<sub>c</sub>')}.) ` : '') +
+            `La relación entre recargos se desplaza en (Π<sub>R</sub> − ${rn(sp, '−y<sub>c</sub>')})/${Rn} = (${f(PR)} − ${f(rhoc)})/${f(rho)} = ${f(shift)}:` + eq(relTxt(shift)) +
+            `• k₂ = 0 ⇒ k₁,máx = Π/𝔼(y) − 1 = ${f(Pt)}/${f(m)} − 1 = ${vv(e1.k1)}<br>• k₁ = 0 ⇒ k₂,máx = (Π − 𝔼(y))/${Rn} = (${f(Pt)} − ${f(m)})/${f(rho)} = ${vv(e1.k2)}${c ? `; para cada póliza, k₂ = ${f(e1.k2)} × ${f(c)} = ${vv(e1.k2 * c)}` : ''}<br>• k₁ = −1 ⇒ k₂ = Π/${Rn} = ${f(Pt)}/${f(rho)} = ${vv(e1.k2m1)}${c ? `; para cada póliza, k₂ = ${f(e1.k2m1)} × ${f(c)} = ${vv(e1.k2m1 * c)}` : ''}.<br>${conv ? 'Ambos recargos bajan respecto de la situación sin reaseguro.' : 'Ambos recargos suben respecto de la situación sin reaseguro.'}`);
+          if (c) R.key('k2Rep', e1.k2 * c).key('k2m1Re', e1.k2m1).key('k2m1Rep', e1.k2m1 * c);
+          polTable('Con reaseguro', Pt, 're');
+          const plr = C.sf(PR); R.key('plr', plr);
+          R.step('Probabilidad de pérdidas para la reaseguradora', eq(`IP(y<sub>c</sub> > Π<sub>R</sub>) = ${vv(plr)}`));
+          let lo = m - 12 * s, hi = m + 40 * s; for (let it = 0; it < 200; it++) { const md = (lo + hi) / 2; if (T.plEval(yc, md) < PR) lo = md; else hi = md; }
+          const ys = (lo + hi) / 2, zs = (ys - m) / s;
+          if (V.b('apPerdRe')) R.ans('Pérdidas de la reaseguradora.', `La reaseguradora pierde dinero cuando lo que paga supera lo que cobra, y<sub>c</sub> > Π<sub>R</sub>. Como y<sub>c</sub> = ${ycs} es creciente en y, esto equivale a y > y*, con y* tal que y<sub>c</sub>(y*) = ${f(PR)} ⇒ y* = ${f(ys)}. Por tanto` + eq(`IP(y<sub>c</sub> > Π<sub>R</sub>) = IP(y > ${f(ys)}) = 1 − Φ((${f(ys)} − ${f(m)})/${f(s)}) = 1 − Φ(${f(zs, 6)}) = ${vv(plr)}`));
+        }
       }
 
       // ── inversión ──
@@ -428,6 +450,8 @@
       { id: 'e23-2', label: 'Enero 2023 · Ej. 2a · SW₁', values: { cart: [{ n: '2000', E: '150', s: '1000', r: '10000' }, { n: '5000', E: '150', s: '2000', r: '20000' }, { n: '3000', E: '200', s: '3000', r: '40000' }], m_rho: 'SW', m_a: '1' } },
       { id: 'e24-2', label: 'Enero 2024 · Ej. 2a-b · SDPT₁, reaseguro 0,8y − 0,7(y − 2,45M)+', values: { cart: [{ n: '2000', E: '150', s: '1000', r: '10000' }, { n: '5000', E: '250', s: '2000', r: '20000' }, { n: '3000', E: '300', s: '3000', r: '40000' }], m_rho: 'SDPT', m_a: '1', r01o: '0,906229677', reOn: true, re: '0,8y − 0,7(y − 2.450.000)+', reT: 'c', k1r: '0,01', k2r: '0,01' }, expect: [{ k: 'k1Re', l: 'Recargo de seguridad máx. tras reaseguro', v: 0.068270823 }, { k: 'k2Re', l: 'Recargo por riesgo máx. tras reaseguro', v: 0.063103962 }] },
       { id: 'j24-2', label: 'Junio 2024 · Ej. 2a · SW₁ (b: cambia a ρ = 2∫μCVaR → g(t)=t², a = 2)', values: { cart: [{ n: '2000', E: '150', s: '1000', r: '10000' }, { n: '5000', E: '250', s: '2000', r: '20000' }, { n: '3000', E: '300', s: '3000', r: '40000' }], m_rho: 'SW', m_a: '1' } },
+      { id: 'j24-2b', label: 'Junio 2024 · Ej. 2b · ρ = ∫₀¹ 2μ·CVaR₁₋μ dμ (espectral con g(t) = t²)', values: { cart: [{ n: '2000', E: '150', s: '1000', r: '10000' }, { n: '5000', E: '250', s: '2000', r: '20000' }, { n: '3000', E: '300', s: '3000', r: '40000' }], m_rho: 'SPow', m_a: '2', apCuadro: true } },
+      { id: 'j24-2c-pi', label: 'Junio 2024 · Ej. 2c · y_c = 0,9y − 0,6(y − 2.450.000)⁺ con SW₁, en función del precio π', values: { cart: [{ n: '2000', E: '150', s: '1000', r: '10000' }, { n: '5000', E: '250', s: '2000', r: '20000' }, { n: '3000', E: '300', s: '3000', r: '40000' }], m_rho: 'SW', m_a: '1', reOn: true, re: '0,9y - 0,6(y - 2.450.000)+', reT: 'c', piSym: true } },
       { id: 'e26-1', label: 'Enero 2026 · Ej. 1 · CVaR 95 %, y_r = 0,9y − 0,5(y − 1,7M)+, PPVE 10 %', values: { cart: [{ n: '4000', E: '100', s: '1000', r: '1500' }, { n: '5000', E: '80', s: '900', r: '1000' }, { n: '2000', E: '150', s: '1200', r: '1500' }, { n: '6000', E: '100', s: '600', r: '1000' }], m_rho: 'CVaR', m_lvl: '95', reOn: true, re: '0,9y − 0,5(y − 1.700.000)+', reT: 'r', k1r: '0,1', k2r: '0' }, expect: [{ k: 'primaRe', l: 'Prima con reaseguro', v: 1836503.238, src: 'fórmula cerrada' }, { k: 'k1Re', l: 'Recargo de seguridad máx.', v: 0.080296022 }, { k: 'k2Re', l: 'Recargo por riesgo máx.', v: 0.070507938 }] },
       { id: 'j26-1b', label: 'Junio 2026 · Ej. 1a–b · expectil 𝔈₀,₃ y μ para un recargo de seguridad máximo del 10 %', values: { cart: [{ n: '4000', E: '100', s: '1000', r: '1500' }, { n: '5000', E: '80', s: '900', r: '1000' }, { n: '2000', E: '150', s: '1200', r: '1500' }, { n: '6000', E: '100', s: '600', r: '1000' }], m_rho: 'Expectil', m_mu: '0,3', parOn: true, parObj: 'k1', parVal: '10%' }, expect: [{ k: 'mu', l: 'μ', v: 0.019591682, src: 'interpolación en tabla simulada' }] },
       { id: 'j26-1', label: 'Junio 2026 · Ej. 1a · expectil 𝔈₀,₃', values: { cart: [{ n: '4000', E: '100', s: '1000', r: '1500' }, { n: '5000', E: '80', s: '900', r: '1000' }, { n: '2000', E: '150', s: '1200', r: '1500' }, { n: '6000', E: '100', s: '600', r: '1000' }], m_rho: 'Expectil', m_mu: '0,3' }, expect: [{ k: 'm', l: 'm', v: 1700000 }, { k: 's', l: 's', v: 114411.5379 }] },
