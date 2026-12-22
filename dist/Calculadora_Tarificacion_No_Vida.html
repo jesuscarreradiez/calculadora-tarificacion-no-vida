@@ -4033,7 +4033,7 @@ const P = (function () {
   /* ═════════ T5 · Reaseguro ═════════ */
   function treatyAnalysis(src, sp, tr0, tipo, k1r, k2r, R0, idx, R, spR0) {
     const spR = spR0 || sp, otraR = !!spR0;
-    const D = src.D, EY = D.mean, rhoY = T.risk(D, sp);
+    const D = src.D, EY = D.mean, rhoY = src.rhoY ?? T.risk(D, sp);
     if (tr0.fixedC) tipo = 'c';
     const yr = tipo === 'r' ? tr0 : T.plComplement(tr0), yc = tipo === 'r' ? T.plComplement(tr0) : tr0;
     const slopes = T.plSlopes(yc);
@@ -4115,73 +4115,29 @@ const P = (function () {
     }
     return { Eyc, rhoc, Pr, net, Eyr, rhor, prima, como, segMax: prima / EY - 1, rMax0: (prima - EY) / rhoY, rMax1: prima / rhoY, lab };
   }
-  UI.tool({
-    id: 't5-reaseguro', tema: 5, title: 'Reaseguro: cuota-parte, stop-loss y mixtos', tag: 'compara tratados',
-    short: 'y<sub>c</sub>, y<sub>r</sub>, comonotonía, riesgo cedido, prima del reaseguro y prima de la cartera. Varios tratados a la vez.',
-    cuando: '«Vuelva a resolver … si se compra el reaseguro y<sub>c</sub> = …» o «compare los reaseguros …». Escribe el tratado tal cual: <code>0,8y − 0,7(y − 2.450.000)+</code>.',
-    que: 'Descompone la siniestralidad en y = y<sub>r</sub> + y<sub>c</sub> (ec. 58), comprueba la comonotonía a partir de las pendientes y calcula el riesgo cedido capa a capa, aprovechando que las medidas espectrales son comonótonas aditivas. La prima de la cartera con reaseguro es el riesgo sin reaseguro más el coste neto del reaseguro (prima que cobra la reaseguradora menos el riesgo que se le cede).',
-    groups: [
-      { title: 'Siniestralidad global y', fields: P.srcFields('y_', ['cartera', 'cont', 'compuesta'], 'cartera') },
-      {
-        title: 'Medida de riesgo de la cedente', fields: [
-          ...P.measFields('m_', { type: 'CVaR', lvl: '95' }),
-          { id: 'R0', type: 'num', label: 'Reservas iniciales R₀', def: '0' }
-        ]
-      },
-      {
-        title: 'Tratados de reaseguro', fields: [
-          { id: 'trs', type: 'rows', label: 'Uno por fila', cols: [{ id: 'e', label: 'Expresión', type: 'text', w: '68%' }, { id: 't', label: 'Es', type: 'sel', opts: [['c', 'cedido y<sub>c</sub>'.replace(/<[^>]+>/g, '')], ['r', 'retenido yr']], def: 'c' }], def: [{ e: '0,8y − 0,7(y − 2.450.000)+', t: 'c' }] },
-          { id: 'soloR', type: 'check', label: 'Solo se pide el riesgo del tratado: 𝔼(y_c) y ρ(−y_c), sin precio del reaseguro ni prima', def: false, wide: true },
-          { id: 'info', type: 'info', html: 'Sintaxis: <code>0,3y</code> (cuota-parte) · <code>(y − 1.600.000)+</code> (stop-loss) · <code>0,3y + 0,7(y − U)+</code> · <code>min(y; U)</code> · por tramos de pendiente: <code>tramos: 0:0,2; 425.000:0,6</code>' }
-        ]
-      },
-      {
-        title: 'Principio de prima de la reaseguradora', show: v => !v.soloR, fields: [
-          { id: 'info2', type: 'info', html: 'Π<sub>r</sub> = (1 + k₁<sup>r</sup>)·𝔼(y<sub>c</sub>) + k₂<sup>r</sup>·ρ(−y<sub>c</sub>). PPVE con recargo del 10 %: k₁ = 0,1 y k₂ = 0.' },
-          { id: 'k1', type: 'num', label: 'k₁ʳ (recargo de seguridad)', def: '0,01' }, { id: 'k2', type: 'num', label: 'k₂ʳ (recargo por riesgo)', def: '0,01' },
-          { id: 'mrOn', type: 'check', label: 'La reaseguradora usa otra medida (p. ej. 1,01𝔼 + 0,01·VaR₉₅)', def: false, wide: true },
-          ...P.withShow(P.measFields('mr_', { type: 'VaR', lvl: '95' }, 'Medida de la reaseguradora'), v => v.mrOn)
-        ]
-      },
-      {
-        title: 'Stop-loss sobre dos carteras independientes: global o por separado', optional: true, openIf: v => v.dsOn, tag: '1/16 exámenes', fields: [
-          { id: 'dsOn', type: 'check', label: 'Comparar ρ(−(y + ỹ − U₁ − U₂)⁺) con ρ(−((y − U₁)⁺ + (ỹ − U₂)⁺))', def: false, wide: true },
-          { id: 'ds_cart', type: 'rows', label: 'Segunda cartera ỹ (independiente de la primera): nº de pólizas, coste esperado y desviación', cols: [{ id: 'n', label: 'Nº pólizas' }, { id: 'E', label: 'Coste esperado' }, { id: 's', label: 'Desviación' }], def: [{ n: '2.000', E: '250', s: '1.000' }, { n: '4.000', E: '250', s: '2.000' }], show: v => v.dsOn },
-          { id: 'dsU1', type: 'num', label: 'Prioridad U₁ de la primera cartera', def: '', ph: 'vacío = su media', show: v => v.dsOn },
-          { id: 'dsU2', type: 'num', label: 'Prioridad U₂ de la segunda cartera', def: '', ph: 'vacío = su media', show: v => v.dsOn }
-        ]
-      },
-      {
-        title: 'Apartados adicionales', optional: true, openIf: v => v.apAdit || v.apPerd || v.apRec, fields: [
-          { id: 'apRec', type: 'check', label: 'Recargos máximos de la cartera con el reaseguro', def: false, wide: true, tag: 'exámenes' },
-          { id: 'apPerd', type: 'check', label: 'Probabilidad de que la reaseguradora pierda dinero', def: false, wide: true, tag: 'exámenes antiguos' },
-          { id: 'apAdit', type: 'check', label: 'Precio del reaseguro como suma de los precios de sus capas (aditividad)', def: false, wide: true, tag: '2/16 exámenes (2014, 2015)' }
-        ]
-      }
-    ],
-    solve(V, { result }) {
-      const R = result();
-      const src = P.buildSrc(V, 'y_'), D = src.D, sp = P.buildMeas(V, 'm_'), R0 = V.n('R0'), k1 = V.n('k1'), k2 = V.n('k2');
-      const trs = (V.raw.trs || []).filter(r => String(r.e || '').trim());
+  /* Reaseguro con uno o varios tratados (comparación, solo riesgo, dos carteras, precio por capas).
+     Se usa desde «Recargos». o = { src, sp, spR, R0, k1, k2, trs: [{e, t}], solo, adit, perd, rec, ds: {rows, U1, U2}, inline } */
+  P.reaMulti = function (R, o) {
+      const { src, sp, R0, k1, k2 } = o, D = src.D, trs = o.trs.filter(r => String(r.e || '').trim());
       if (!trs.length) throw new Error('Escribe al menos un tratado.');
-      const EY = D.mean, rhoY = T.risk(D, sp);
-      R.step('Siniestralidad de la cartera', src.ex + (src.normal ? eq(P.std01Explain(sp)) + eq(`${rn(sp)} = ${f(src.m)} + ${f(T.rhoStd(sp))} × ${f(src.s)} = ${vv(rhoY)}`) : eq(P.genExplain(sp, D, rhoY, src.kind))) +
+      const EY = D.mean, rhoY = src.rhoY ?? T.risk(D, sp);
+      if (!o.inline) R.step('Siniestralidad de la cartera', src.ex + (src.normal ? eq(P.std01Explain(sp)) + eq(`${rn(sp)} = ${f(src.m)} + ${f(T.rhoStd(sp))} × ${f(src.s)} = ${vv(rhoY)}`) : eq(P.genExplain(sp, D, rhoY, src.kind))) +
         `Sin reaseguro, la prima de la cartera (ec. 71) es ${rn(sp)}${R0 ? ' − R₀' : ''} = ${vv(rhoY - R0)}.`);
       R.key('rhoY', rhoY).key('E', EY);
-      if (V.s('y_src') === 'cartera') R.uses('tcl61'); if (src.normal) R.uses('norm44', 'norm45'); R.uses(MK(sp.type));
-      R.__solo = V.b('soloR'); R.__multi = trs.length > 1; R.__ap = { adit: V.b('apAdit'), perd: V.b('apPerd'), rec: V.b('apRec') };
-      R.sec('Cartera sin reaseguro');
-      R.ans('Cartera.', src.ex + (src.normal ? ` Para la normal estándar ỹ ∼ N(0,1), ${P.std01Explain(sp)}. Como la medida es invariante por traslaciones y homogénea,` + eq(`${rn(sp)} = m + s·ρ(N(0,1)) = ${f(src.m)} + ${f(T.rhoStd(sp))} × ${f(src.s)} = ${vv(rhoY)}`) : eq(P.genExplain(sp, D, rhoY, src.kind))) +
+      if (src.normal) R.uses('norm44', 'norm45'); R.uses(MK(sp.type));
+      R.__solo = !!o.solo; R.__multi = trs.length > 1; R.__ap = { adit: !!o.adit, perd: !!o.perd, rec: o.rec !== false };
+      if (!o.inline) R.sec('Cartera sin reaseguro');
+      if (!o.inline) R.ans('Cartera.', src.ex + (src.normal ? ` Para la normal estándar ỹ ∼ N(0,1), ${P.std01Explain(sp)}. Como la medida es invariante por traslaciones y homogénea,` + eq(`${rn(sp)} = m + s·ρ(N(0,1)) = ${f(src.m)} + ${f(T.rhoStd(sp))} × ${f(src.s)} = ${vv(rhoY)}`) : eq(P.genExplain(sp, D, rhoY, src.kind))) +
         (R.__solo ? '' : `Sin reaseguro, la prima de la cartera es Π = ${rn(sp)} − R₀ = ${f(rhoY)} − ${f(R0)} = ${vv(rhoY - R0)}.`));
       const res = trs.map((t, i) => {
         let tr; try { tr = T.parseTreaty(P.subE(t.e, src.D.mean).s); } catch (e) { throw new Error(`Tratado ${i + 1}: ${e.message}`); }
-        return treatyAnalysis(src, sp, tr, t.t || 'c', k1, k2, R0, i + 1, R, V.b('mrOn') ? P.buildMeas(V, 'mr_') : null);
+        return treatyAnalysis(src, sp, tr, t.t || 'c', k1, k2, R0, i + 1, R, o.spR || null);
       });
-      if (V.b('dsOn')) {
+      if (o.ds) {
         if (!src.normal) throw new Error('El apartado de dos carteras necesita que la primera sea una cartera normal (tabla de pólizas o normal).');
-        const rows2 = V.rows('ds_cart'); if (!rows2.length) throw new Error('Escribe la segunda cartera.');
+        const rows2 = o.ds.rows; if (!rows2.length) throw new Error('Escribe la segunda cartera.');
         const m1 = src.m, s1 = src.s, m2 = rows2.reduce((x, r) => x + r.n * r.E, 0), v2 = rows2.reduce((x, r) => x + r.n * r.s * r.s, 0), s2 = Math.sqrt(v2);
-        const U1 = V.nOpt('dsU1') ?? m1, U2 = V.nOpt('dsU2') ?? m2;
+        const U1 = o.ds.U1 ?? m1, U2 = o.ds.U2 ?? m2;
         const mS = m1 + m2, sS = Math.sqrt(s1 * s1 + v2), US = U1 + U2;
         const DS = T.normal(mS, sS), rc = T.layerRisk(DS, sp, US), Ec = DS.SL(US);
         const A = T.transformDist(T.normal(m1, s1), { a0: 0, layers: [{ a: 1, U: U1 }] }).disc(), B = T.transformDist(T.normal(m2, s2), { a0: 0, layers: [{ a: 1, U: U2 }] }).disc();
@@ -4246,14 +4202,15 @@ const P = (function () {
       }
       if (res.length === 1) R.tile('IP(pérdida de la reaseguradora)', R.__plr[0]);
       (R.__plr || []).forEach((x, i) => R.key('plr' + (res.length > 1 ? String(i + 1) : ''), x));
+      if (o.inline && res.length === 1) { const x = res[0]; R.key('primaRe', x.prima).key('PR', x.Pr).key('k1Re', x.segMax).key('k2Re', x.rMax0).key('k2m1Re', x.rMax1).key('rho', rhoY); }
       res.forEach((x, i) => { const s = res.length > 1 ? String(i + 1) : ''; R.key('Eyc' + s, x.Eyc).key('rhoc' + s, x.rhoc).key('Pr' + s, x.Pr).key('prima' + s, x.prima).key('rhor' + s, x.rhor).key('seg' + s, x.segMax).key('r0' + s, x.rMax0).key('r1' + s, x.rMax1); });
       R.table('Comparación', ['Tratado', '𝔼(y<sub>c</sub>)', rn(sp, '−y<sub>c</sub>'), 'Π<sub>r</sub>', 'Prima de la cartera', 'Ahorro frente a no reasegurar'],
         [['Sin reaseguro', 0, 0, 0, rhoY - R0, 0], ...res.map((x, i) => [`${i + 1}. ${x.lab}${x.como ? '' : ' ⚠'}`, x.Eyc, x.rhoc, x.Pr, x.prima, rhoY - R0 - x.prima])],
         { top: true, hl: i => { if (i === 0) return false; const mn = Math.min(...res.map(x => x.prima)); return Math.abs(res[i - 1].prima - mn) < 1e-9; } });
       if (src.normal) R.note('Las capas (y − U)⁺ de una normal se calculan con fórmulas cerradas (y para medidas espectrales con integración numérica); el examen a veces las simula, de ahí pequeñas diferencias.');
       return R;
-    },
-    examples: [
+  };
+  P.T5EX = [
       { id: 'p18', label: 'Propuesto 18 · log-normal (1000; 300), stop-loss U = 1000, k₁ = 8 %, k₂ = 10 % con VaR 95 %', values: { y_src: 'cont', y_c_fam: 'lognormal', y_c_lognormal_mode: 'mom', y_c_lognormal_mom_E: '1000', y_c_lognormal_mom_sd: '300', m_rho: 'VaR', m_lvl: '95', R0: '0', trs: [{ e: '(y - 1000)+', t: 'c' }], k1: '0,08', k2: '0,1' } },
       { id: 'p16', label: 'Propuesto 16 · y_r por tramos (0,8 / 0,4 / 0,7 en 40.000 y 60.000), SW₃, k₁ = k₂ = 8 %, cartera del 15', values: { apAdit: true, y_src: 'cartera', y_cart: [{ n: '1000', E: '100', s: '1000' }, { n: '500', E: '80', s: '900' }, { n: '2000', E: '150', s: '1200' }, { n: '600', E: '100', s: '600' }], m_rho: 'SW', m_a: '3', R0: '0', trs: [{ e: 'tramos: 0:0,2; 40.000:0,6; 60.000:0,3', t: 'c' }], k1: '0,08', k2: '0,08' } },
       { id: 'e15-5', label: 'Enero 2015 · Ej. 5 · tramos 0,1 / 0,5 / 0,6, y ∼ N(1800; 600), Π = 1,1𝔼 + 0,05VaR70', values: { apAdit: true, apPerd: true, y_src: 'cont', y_c_fam: 'normal', y_c_normal_p_m: '1800', y_c_normal_p_s: '600', m_rho: 'VaR', m_lvl: '70', R0: '0', trs: [{ e: 'tramos: 0:0,1; 1000:0,5; 2000:0,6', t: 'c' }], k1: '0,1', k2: '0,05' } },
@@ -4315,8 +4272,7 @@ const P = (function () {
         values: { y_src: 'cartera', y_cart: [{ n: '2.000', E: '150', s: '1.000' }, { n: '5.000', E: '250', s: '2.000' }, { n: '3.000', E: '300', s: '3.000' }], m_rho: 'SW', m_a: '1', R0: '0', trs: [{ e: '0,9y − 0,6(y − 2.450.000)+', t: 'c' }], k1: '0', k2: '0' },
         note: 'El enunciado deja el precio π de la reaseguradora como incógnita: con k₁ = k₂ = 0 obtienes 𝔼(y<sub>c</sub>) y SW₁(−y<sub>c</sub>); la prima de la cartera es SW₁(−y) + π − SW₁(−y<sub>c</sub>).'
       }
-    ]
-  });
+    ];
 
   /* ═════════ Reaseguro óptimo (se usa desde «Recargos») ═════════
      o = { src (normal: D, m, s), sp, spR, own, rhoY, R0, k1, k2 (recargos de la reaseguradora), cp, U1, U2, n, inline, c } */
@@ -4447,8 +4403,9 @@ const P = (function () {
     groups: [
       {
         title: 'Cartera', fields: [
-          { id: 'src', type: 'sel', label: 'Datos', def: 'tabla', opts: [['tabla', 'Tabla de pólizas (nº, coste, desviación, riesgo)'], ['normal', 'Siniestralidad normal N(m; s) ya conocida']], wide: true },
-          { id: 'cart', type: 'rows', label: 'Pólizas independientes', cols: [{ id: 'n', label: 'Nº' }, { id: 'E', label: 'Coste esp.' }, { id: 's', label: 'Desviación' }, { id: 'r', label: 'Riesgo' }], def: C_J25, show: v => v.src === 'tabla', help: '«Riesgo» = ρ(−yᵢ) de cada póliza (sirve para repartir k₂ entre las pólizas).' },
+          { id: 'src', type: 'sel', label: 'Datos', def: 'tabla', opts: [['tabla', 'Tabla de pólizas (nº, coste, desviación, riesgo)'], ['normal', 'Siniestralidad normal N(m; s) ya conocida'], ['dist', 'Otra distribución de y (log-normal, gamma…): para reaseguro']], wide: true },
+          ...P.withShow(P.famFields('yd_', P.CF, P.CF_POS, 'lognormal'), v => v.src === 'dist'),
+          { id: 'cart', type: 'rows', label: 'Pólizas independientes', cols: [{ id: 'n', label: 'Nº' }, { id: 'E', label: 'Coste esp.' }, { id: 's', label: 'Desviación' }, { id: 'r', label: 'Riesgo', opt: true }], def: C_J25, show: v => v.src === 'tabla', help: '«Riesgo» = ρ(−yᵢ) de cada póliza (sirve para repartir k₂ entre las pólizas).' },
           { id: 'm', type: 'num', label: 'm = 𝔼(y)', def: '15', show: v => v.src === 'normal' },
           { id: 's', type: 'num', label: 's = σ(y)', def: '2,5', show: v => v.src === 'normal' },
           { id: 'sumR', type: 'num', label: 'Σ riesgos de las pólizas', def: '30', show: v => v.src === 'normal', help: 'Opcional: para los recargos por póliza' }
@@ -4458,6 +4415,7 @@ const P = (function () {
         title: 'Medida de riesgo y recargos', fields: [
           ...P.measFields('m_', { type: 'SW', a: '1' }),
           { id: 'R0', type: 'num', label: 'Reservas iniciales R₀', def: '0' },
+          { id: 'apMu', type: 'check', label: 'Además: la medida (VaR o CVaR) en función de μ y su sensibilidad frente a μ', def: false, wide: true, tag: '1/16 exámenes', show: v => v.m_rho === 'CVaR' || v.m_rho === 'VaR' },
           { id: 'r01o', type: 'num', label: 'ρ(0,1) a usar (opcional)', def: '', ph: 'exacto', help: 'Sólo si el enunciado da un valor de ρ(0,1) (p. ej. simulado)' },
         ]
       },
@@ -4481,6 +4439,8 @@ const P = (function () {
         title: 'Reaseguro: tratado y comonotonía (§8.3)', optional: true, openIf: v => v.reOn, fields: [
           { id: 'reOn', type: 'check', label: 'Hay reaseguro', def: false },
           { id: 're', type: 'text', label: 'Tratado (cópialo tal cual del enunciado)', def: '0,5(y − 1.600.000)+', wide: true, show: v => v.reOn, help: 'Ej.: retención 80 % (o 0,2y: cuota-parte con retención del 80 %) · (y − U)+ · 0,9y − 0,5(y − 1.700.000)+ · tramos: 0:0,2; 425.000:0,6' },
+          { id: 'reX', type: 'rows', label: 'Otros tratados a comparar con el anterior (opcional)', cols: [{ id: 'e', label: 'Expresión', type: 'text', w: '68%' }, { id: 't', label: 'Es', type: 'sel', opts: [['c', 'cedido y_c'], ['r', 'retenido y_r']], def: 'c' }], def: [], show: v => v.reOn, help: '«Compare los reaseguros…»: añade una fila por cada tratado más; sale un cuadro comparativo y la apreciación.' },
+          { id: 'soloR', type: 'check', label: 'Solo se pide el riesgo del tratado: 𝔼(y_c) y ρ(−y_c), sin precio ni prima', def: false, wide: true, show: v => v.reOn },
           { id: 'reT', type: 'sel', label: 'La expresión del enunciado es', def: 'c', opts: [['c', 'el riesgo cedido y_c'], ['r', 'el riesgo retenido y_r']], show: v => v.reOn },
           { id: 'reInfo', type: 'info', html: 'Con esto sale el apartado de <b>comonotonía</b> (pendientes por tramos en [0, 1]). Para los recargos con reaseguro, rellena el grupo siguiente.' }
         ]
@@ -4496,6 +4456,14 @@ const P = (function () {
         ]
       },
       {
+        title: 'Stop-loss sobre dos carteras independientes: global o por separado', optional: true, openIf: v => v.dsOn, tag: '1/16 exámenes', fields: [
+          { id: 'dsOn', type: 'check', label: 'Comparar ρ(−(y + ỹ − U₁ − U₂)⁺) con ρ(−((y − U₁)⁺ + (ỹ − U₂)⁺)) (necesita «Hay reaseguro» con el stop-loss de la primera cartera)', def: false, wide: true },
+          { id: 'ds_cart', type: 'rows', label: 'Segunda cartera ỹ (independiente de la primera): nº de pólizas, coste esperado y desviación', cols: [{ id: 'n', label: 'Nº pólizas' }, { id: 'E', label: 'Coste esperado' }, { id: 's', label: 'Desviación' }], def: [{ n: '2.000', E: '250', s: '1.000' }, { n: '4.000', E: '250', s: '2.000' }], show: v => v.dsOn },
+          { id: 'dsU1', type: 'num', label: 'Prioridad U₁ de la primera cartera', def: '', ph: 'vacío = su media', show: v => v.dsOn },
+          { id: 'dsU2', type: 'num', label: 'Prioridad U₂ de la segunda cartera', def: '', ph: 'vacío = su media', show: v => v.dsOn }
+        ]
+      },
+      {
         title: 'Reaseguro óptimo: prioridad U del stop-loss o retención r del cuota-parte', optional: true, openIf: v => v.optOn, tag: '2/16 exámenes · propuesto', fields: [
           { id: 'optOn', type: 'check', label: 'Buscar el tratado óptimo por barrido (usa los recargos de la reaseguradora de arriba)', def: false, wide: true },
           { id: 'optTipo', type: 'sel', label: 'Tratado a optimizar', def: 'sl', wide: true, show: v => v.optOn, opts: [['sl', 'Stop-loss (y − U)⁺: prioridad U óptima («k óptimo»)'], ['cp', 'Cuota-parte y_c = (1 − r)·y: retención r óptima']] },
@@ -4505,9 +4473,10 @@ const P = (function () {
         ]
       },
       {
-        title: 'Apartados adicionales', optional: true, openIf: v => v.apCuadro || v.apPerdRe || v.apSensR0, fields: [
+        title: 'Apartados adicionales', optional: true, openIf: v => v.apCuadro || v.apPerdRe || v.apSensR0 || v.apAdit, fields: [
           { id: 'apCuadro', type: 'check', label: 'Cuadro de primas por póliza con las combinaciones de recargos (k₂ = 0, k₁ = −1, k₁ = 0)', def: false, wide: true, tag: 'clase' },
           { id: 'apSensR0', type: 'check', label: 'Sensibilidad de primas y recargos frente a las reservas iniciales R₀ (tasas marginales)', def: false, wide: true, tag: 'propuesto' },
+          { id: 'apAdit', type: 'check', label: 'Precio del reaseguro como suma de los precios de sus capas (aditividad)', def: false, wide: true, tag: '2/16 exámenes (2014, 2015)', show: v => v.reOn },
           { id: 'apPerdRe', type: 'check', label: 'Probabilidad de que la reaseguradora pierda dinero', def: false, wide: true, tag: 'exámenes antiguos', show: v => v.reOn }
         ]
       },
@@ -4532,8 +4501,11 @@ const P = (function () {
         rows = V.rows('cart'); if (!rows.length) throw new Error('La tabla de pólizas está vacía.');
         m = rows.reduce((a, r) => a + r.n * r.E, 0); s = Math.sqrt(rows.reduce((a, r) => a + r.n * r.s * r.s, 0));
         if (rows.every(r => r.r !== null && isFinite(r.r))) sumR = rows.reduce((a, r) => a + r.n * r.r, 0);
-      } else { m = V.n('m'); s = V.n('s', { pos: 1 }); sumR = V.nOpt('sumR'); }
-      const r01o = V.nOpt('r01o'), r01 = r01o !== null ? r01o : T.rhoStd(sp), rho = m + r01 * s, P0 = rho - R0, D = T.normal(m, s);
+      } else if (V.s('src') === 'dist') { var Fy = P.buildFam(V, 'yd_', P.CF); m = Fy.D.mean; s = Fy.D.sd; }
+      else { m = V.n('m'); s = V.n('s', { pos: 1 }); sumR = V.nOpt('sumR'); }
+      const isN = !Fy || Fy.fam === 'normal';
+      if (!isN && (V.b('invOn') || V.b('parOn') || V.b('optOn'))) throw new Error('Con una y no normal solo están disponibles los recargos y el reaseguro (la inversión, el parámetro de la medida y el reaseguro óptimo usan la normal).');
+      const r01o = isN ? V.nOpt('r01o') : null, D = isN ? T.normal(m, s) : Fy.D, rho = isN ? m + (r01o !== null ? r01o : T.rhoStd(sp)) * s : T.risk(D, sp), r01 = (rho - m) / s, P0 = rho - R0;
       const ratio = m / rho;
       const ext = (Pp) => ({ k1: (Pp - m) / m, k2: (Pp - m) / rho, k2m1: Pp / rho });
       const e0 = ext(P0 + 0); // con R0 la prima es ρ − R0
@@ -4547,23 +4519,37 @@ const P = (function () {
       if (T.profPi()) R.note('Modo «2π ≈ 6,28» activado: se usa 2π ≈ 6,28 en la densidad normal.');
       // Paso 1–3
       R.step('Siniestralidad de la cartera', rows ? `Pólizas independientes ⇒ normal (teoría del riesgo individual, ec. 61):` + eq(`m = Σ nᵢ𝔼(yᵢ) = ${rows.map(r => `${f(r.n)}·${f(r.E)}`).join(' + ')} = ${vv(m)}<br>s = √(Σ nᵢσ²(yᵢ)) = √(${rows.map(r => `${f(r.n)}·${f(r.s)}²`).join(' + ')}) = ${vv(s)}`) : eq(`y ∼ N(${f(m)}; ${f(s)})`));
-      R.step('Riesgo y prima de la cartera', (r01o !== null ? eq(`ρ<sub>(0,1)</sub> = ${vv(r01)} (valor indicado; el exacto sería ${f(T.rhoStd(sp))})`) : eq(P.std01Explain(sp))) + eq(`${rn(sp)} = m + ρ<sub>(0,1)</sub>s = ${f(m)} + ${f(r01)} × ${f(s)} = ${vv(rho)}`) + eq(`Π = ${rn(sp)} − R₀ = ${vv(P0)}`));
+      if (isN) R.step('Riesgo y prima de la cartera', (r01o !== null ? eq(`ρ<sub>(0,1)</sub> = ${vv(r01)} (valor indicado; el exacto sería ${f(T.rhoStd(sp))})`) : eq(P.std01Explain(sp))) + eq(`${rn(sp)} = m + ρ<sub>(0,1)</sub>s = ${f(m)} + ${f(r01)} × ${f(s)} = ${vv(rho)}`) + eq(`Π = ${rn(sp)} − R₀ = ${vv(P0)}`));
       const relTxt = (shift) => `k₂ = ${R0 ? `1 − ${f(R0)}/${f(rho)}` : '1'}${shift ? (shift < 0 ? ' − ' : ' + ') + f(Math.abs(shift)) : ''} − ${f(ratio)}(1 + k₁)`;
       R.step('Relación entre recargos (ec. 73)', eq(`k₂ = 1 − R₀/${rn(sp)} − (𝔼(y)/${rn(sp)})(1 + k₁) ⇒ ${relTxt(0)}`) +
         eq(`k₂ = 0 ⇒ k₁ = Π/𝔼(y) − 1 = ${vv(e0.k1)} &nbsp;&nbsp; k₁ = 0 ⇒ k₂ = (Π − 𝔼(y))/${rn(sp)} = ${vv(e0.k2)} &nbsp;&nbsp; (k₁ = −1 ⇒ k₂ = ${f(e0.k2m1)})`) +
         `Los recargos válidos son los pares (k₁, k₂) de esa recta con k₁ entre 0 y ${f(e0.k1)} y k₂ entre 0 y ${f(e0.k2)}. La ratio de sustitución es ${f(ratio)}: cada punto de k₁ equivale a ${f(ratio)} puntos de k₂.`);
-      const Rn = rn(sp), r01txt = r01o !== null ? `${Rn.replace('(−y)', '(−ỹ)')} = ${vv(r01)} (valor dado en el enunciado)` : P.std01Explain(sp);
+      const Rn = rn(sp), r01txt = !isN ? '' : r01o !== null ? `${Rn.replace('(−y)', '(−ỹ)')} = ${vv(r01)} (valor dado en el enunciado)` : P.std01Explain(sp);
       R.sec(V.b('reOn') || V.b('invOn') ? 'Recargos sin reaseguro' : 'Recargos de la cartera y de cada póliza');
       if (rows) R.ans('Distribución de la cartera.', `La cartera tiene ${f(rows.reduce((a, r) => a + r.n, 0))} pólizas independientes. Por la teoría del riesgo individual, la siniestralidad total y = Σ yⱼ tiene como media la suma de las medias y, por la independencia, como varianza la suma de las varianzas:` +
         eq(`𝔼(y) = Σ nᵢ𝔼(yᵢ) = ${rows.map(r => `${f(r.n)} × ${f(r.E)}`).join(' + ')} = ${vv(m)}`) +
         eq(`σ²(y) = Σ nᵢσ²(yᵢ) = ${rows.map(r => `${f(r.n)} × ${f(r.s)}²`).join(' + ')} = ${f(s * s)} ⇒ σ(y) = √${f(s * s)} = ${vv(s)}`) +
         `Al ser la suma de muchas pólizas independientes, por el teorema central del límite y ≈ N(${f(m)}; ${f(s)}).`);
+      else if (!isN) R.ans('Distribución de la cartera.', Fy.ex);
       else R.ans('Distribución de la cartera.', `La siniestralidad de la cartera es normal, y ∼ N(m; s) con m = ${f(m)} y s = ${f(s)}.`);
-      R.ans('Riesgo de la cartera.', `Como y = m + sỹ con ỹ ∼ N(0,1) y la medida es invariante por traslaciones y homogénea, ρ(−y) = m + s·ρ(−ỹ), con ${r01txt}. Por tanto` + eq(`${Rn} = ${f(m)} + ${f(r01)} × ${f(s)} = ${vv(rho)}`));
+      if (!isN) R.ans('Riesgo de la cartera.', `y no es normal, así que el riesgo se calcula con la definición de la medida sobre la distribución de y:` + eq(P.genExplain(sp, D, rho, Fy.fam)));
+      else R.ans('Riesgo de la cartera.', `Como y = m + sỹ con ỹ ∼ N(0,1) y la medida es invariante por traslaciones y homogénea, ρ(−y) = m + s·ρ(−ỹ), con ${r01txt}. Por tanto` + eq(`${Rn} = ${f(m)} + ${f(r01)} × ${f(s)} = ${vv(rho)}`));
       R.ans('Prima de la cartera.', `La prima es la mínima que anula el riesgo de la compañía, ρ(Π + R₀ − y) = 0, es decir,` + eq(`Π = ${Rn} − R₀ = ${f(rho)} − ${f(R0)} = ${vv(P0)}`));
       R.ans('Recargos máximos y mínimos de la cartera.', `Escribiendo la prima como Π = (1 + k₁)𝔼(y) + k₂${Rn} y despejando k₂:` +
         eq(`k₂ = 1 − R₀/${Rn} − (𝔼(y)/${Rn})(1 + k₁) = ${R0 ? `1 − ${f(R0)}/${f(rho)}` : '1'} − (${f(m)}/${f(rho)})(1 + k₁) ⇒ ${relTxt(0)}`) +
         `De ahí salen los recargos extremos (los mínimos son 0):<br>• Recargo de seguridad máximo (k₂ = 0): k₁ = Π/𝔼(y) − 1 = ${f(P0)}/${f(m)} − 1 = ${vv(e0.k1)}.<br>• Recargo por riesgo máximo (k₁ = 0): k₂ = (Π − 𝔼(y))/${Rn} = (${f(P0)} − ${f(m)})/${f(rho)} = ${vv(e0.k2)}.<br>• Recta en k₁ = −1 (sin coste esperado en la prima, todo se reparte por riesgo): k₂ = Π/${Rn} = ${f(P0)}/${f(rho)} = ${vv(e0.k2m1)}${c ? `; para cada póliza, k₂ = ${f(e0.k2m1)} × ${f(c)} = ${vv(e0.k2m1 * c)}` : ''}.<br>Comprobación: los dos dan la misma prima, ${f(m)} × (1 + ${f(e0.k1)}) = ${f(m)} + ${f(e0.k2)} × ${f(rho)} = ${f(P0)}.`);
+      if (V.b('apMu') && isN && (sp.type === 'CVaR' || sp.type === 'VaR')) {
+        const mu = sp.mu, z = T.PhiInv(mu), cv = sp.type === 'CVaR';
+        const d = cv ? -s * (mu * z + T.phi(z)) / (mu * mu) : -s / T.phi(z);
+        R.key('dRhoMu', d);
+        R.sec('Medida en función del nivel de confianza').ans(`${cv ? 'CVaR' : 'VaR'} en función de μ y sensibilidad.`, cv
+          ? `Para la normal y = m + sỹ, CVaR<sub>1−μ</sub>(−ỹ) = φ(Φ<sup>−1</sup>(μ))/μ, así que` + eq(`CVaR<sub>1−μ</sub>(−y) = m + s·φ(Φ<sup>−1</sup>(μ))/μ = ${f(m)} + ${f(s)}·φ(Φ<sup>−1</sup>(μ))/μ`) +
+            `Derivando respecto de μ (con dΦ<sup>−1</sup>(μ)/dμ = 1/φ(Φ<sup>−1</sup>(μ)) y φ′(z) = −zφ(z)):` + eq(`∂CVaR<sub>1−μ</sub>(−y)/∂μ = −s·(μΦ<sup>−1</sup>(μ) + φ(Φ<sup>−1</sup>(μ)))/μ²`) +
+            eq(`Con μ = ${f(mu)}: −${f(s)} × (${f(mu)} × (${f(z)}) + ${f(T.phi(z))})/${f(mu)}² = ${vv(d)}`) +
+            `La derivada es negativa: al aumentar μ (bajar el nivel de confianza) el CVaR disminuye, y la sensibilidad es mayor cuanto menor es μ, es decir, en las colas más extremas.`
+          : `Para la normal, VaR<sub>1−μ</sub>(−y) = m + s·Φ<sup>−1</sup>(1 − μ) = ${f(m)} + ${f(s)}·Φ<sup>−1</sup>(1 − μ). Derivando:` + eq(`∂VaR<sub>1−μ</sub>(−y)/∂μ = −s/φ(Φ<sup>−1</sup>(μ)) = −${f(s)}/φ(${f(z)}) = ${vv(d)}`) +
+            `Negativa: al bajar el nivel de confianza el VaR baja, y más deprisa cuanto más extrema es la cola.`);
+      }
       let k1g = V.nOpt('k1');
       const k2in = V.nOpt('k2'), k2fr = V.nOpt('k2f');
       if (k1g !== null || k2in !== null || k2fr !== null) R.sec('Recargos con k₁ o k₂ fijado');
@@ -4672,7 +4658,12 @@ const P = (function () {
       }
 
       // ── reaseguro ──
-      if (V.b('reOn')) {
+      const reX = (V.raw.reX || []).filter(r => String(r.e || '').trim());
+      const multi = V.b('reOn') && (reX.length || V.b('soloR') || V.b('dsOn') || V.b('apAdit') || !isN);
+      if (multi) {
+        P.reaMulti(R, { src: { D, normal: isN, m, s, ex: '', kind: isN ? 'normal' : Fy.fam, rhoY: rho }, sp, spR: V.b('mrOn') ? P.buildMeas(V, 'mr_') : null, R0, k1: V.n('k1r'), k2: V.n('k2r'), trs: [{ e: V.s('re'), t: V.s('reT') }, ...reX], solo: V.b('soloR'), adit: V.b('apAdit'), perd: V.b('apPerdRe'), rec: true, inline: true, ds: V.b('dsOn') ? { rows: V.rows('ds_cart'), U1: V.nOpt('dsU1'), U2: V.nOpt('dsU2') } : null });
+      }
+      if (V.b('reOn') && !multi) {
         const sE = P.subE(V.s('re'), m); let tr; try { tr = T.parseTreaty(sE.s); } catch (e) { throw new Error('Reaseguro: ' + e.message); }
         if (sE.used) R.note(`Umbral en función de la media: ${T.fmt(sE.used.k)}·𝔼(y) = ${T.fmt(sE.used.k)} × ${T.fmt(m)} = ${T.fmt(sE.used.U)}.`);
         const yc = V.s('reT') === 'r' && !tr.fixedC ? T.plComplement(tr) : tr, yr = T.plComplement(yc);
@@ -4689,9 +4680,9 @@ const P = (function () {
         const conv = PR < rhoc;
         if (!V.b('piSym')) {
         R.tile('Precio del reaseguro Π<sub>R</sub>', PR).tile('Prima de la cartera con reaseguro', Pt, { main: true }).tile('k₁ máx. con reaseguro', e1.k1).tile('k₂ máx. con reaseguro', e1.k2);
-        R.key('Eyc', Eyc).key('rhoc', rhoc).key('PR', PR).key('primaRe', Pt).key('k1Re', e1.k1).key('k2Re', e1.k2).key('shift', shift);
+        R.key('rhor', rhor).key('Eyc', Eyc).key('rhoc', rhoc).key('PR', PR).key('primaRe', Pt).key('k1Re', e1.k1).key('k2Re', e1.k2).key('shift', shift);
         R.step('Reaseguro: riesgo cedido y precio', eq(`y<sub>c</sub> = ${T.treatyToString(yc)}; &nbsp; y<sub>r</sub> = ${T.treatyToString(yr)}`) +
-          yc.layers.map(l => eq(P.slFormula({ D, normal: true, m, s }, l.U))).join('') +
+          yc.layers.map(l => eq(P.slFormula({ D, normal: isN, m, s }, l.U))).join('') +
           eq(`𝔼(y<sub>c</sub>) = ${vv(Eyc)}; &nbsp; ${rn(sp, '−y<sub>c</sub>')} = ${vv(rhoc)}`) +
           (otraR ? eq(`La reaseguradora usa ${rn(spR, '−y<sub>c</sub>')} = ${vv(rhocR)}`) : '') +
           eq(`Π<sub>R</sub> = (1 + ${f(k1r)})·${f(Eyc)} + ${f(k2r)}·${f(rhocR)} = ${vv(PR)}`));
@@ -4699,7 +4690,7 @@ const P = (function () {
           eq(relTxt(shift)) + eq(`k₂ = 0 ⇒ k₁ = ${vv(e1.k1)}; &nbsp; k₁ = 0 ⇒ k₂ = ${vv(e1.k2)}; &nbsp; k₁ = −1 ⇒ k₂ = ${vv(e1.k2m1)}; &nbsp; prima de la cartera = ${f(rho)} ${PR - rhoc < 0 ? '−' : '+'} ${f(Math.abs(PR - rhoc))} = ${vv(Pt)}`) +
           (conv ? '<span class="okb">El reaseguro conviene</span> (ec. 77): Π<sub>R</sub> < ρ(−y<sub>c</sub>), así que la prima baja.' : '<span class="badb">El reaseguro no conviene</span>: Π<sub>R</sub> ≥ ρ(−y<sub>c</sub>), la prima sube.'));
         }
-        const src = { D, normal: true, m, s }, ycs = T.treatyToString(yc), lay = yc.layers;
+        const src = { D, normal: isN, m, s }, ycs = T.treatyToString(yc), lay = yc.layers;
         const sj = arr => arr.filter(Boolean).join(' + ').replace(/\+ −/g, '− ').replace(/\+ -/g, '− ');
         const cf = a => a < 0 ? '−' + f(-a) : f(a);
         const CM = P.comonoAns(yc, yr, V.s('reT'));
@@ -4739,7 +4730,7 @@ const P = (function () {
             (addv ? `(Equivalentemente, Π = ρ(−y<sub>r</sub>) + Π<sub>R</sub> − R₀, porque por comonotonía ρ(−y<sub>r</sub>) = ${Rn} − ${rn(sp, '−y<sub>c</sub>')}.) ` : '') +
             `La relación entre recargos se desplaza en (Π<sub>R</sub> − ${rn(sp, '−y<sub>c</sub>')})/${Rn} = (${f(PR)} − ${f(rhoc)})/${f(rho)} = ${f(shift)}:` + eq(relTxt(shift)) +
             `• k₂ = 0 ⇒ k₁,máx = Π/𝔼(y) − 1 = ${f(Pt)}/${f(m)} − 1 = ${vv(e1.k1)}<br>• k₁ = 0 ⇒ k₂,máx = (Π − 𝔼(y))/${Rn} = (${f(Pt)} − ${f(m)})/${f(rho)} = ${vv(e1.k2)}${c ? `; para cada póliza, k₂ = ${f(e1.k2)} × ${f(c)} = ${vv(e1.k2 * c)}` : ''}<br>• k₁ = −1 ⇒ k₂ = Π/${Rn} = ${f(Pt)}/${f(rho)} = ${vv(e1.k2m1)}${c ? `; para cada póliza, k₂ = ${f(e1.k2m1)} × ${f(c)} = ${vv(e1.k2m1 * c)}` : ''}.<br>${conv ? 'Ambos recargos bajan respecto de la situación sin reaseguro.' : 'Ambos recargos suben respecto de la situación sin reaseguro.'}`);
-          if (c) R.key('k2Rep', e1.k2 * c).key('k2m1Re', e1.k2m1).key('k2m1Rep', e1.k2m1 * c);
+          R.key('k2m1Re', e1.k2m1); if (c) R.key('k2Rep', e1.k2 * c).key('k2m1Rep', e1.k2m1 * c);
           polTable('Con reaseguro', Pt, 're');
           R.sec('Apreciación').ans('¿Reasegurar o no?', conv
             ? `<b>Conviene reasegurar.</b> La prima de la cartera baja de ${f(P0)} a ${vv(Pt)} (un ${((P0 - Pt) / P0 * 100).toFixed(1).replace('.', ',')} % menos) y los recargos máximos pasan de k₁ = ${f(e0.k1)} y k₂ = ${f(e0.k2)} a k₁ = ${f(e1.k1)} y k₂ = ${f(e1.k2)}, porque la reaseguradora cobra Π<sub>R</sub> = ${f(PR)}, menos que el riesgo que se lleva, ${rn(sp, '−y<sub>c</sub>')} = ${f(rhoc)}.`
@@ -4816,7 +4807,8 @@ const P = (function () {
       }
       return R;
     },
-    examples: [
+    examples: (() => {
+      const own = [
       { id: 'j25-2c', label: 'Junio 2025 · Ej. 2c · k óptimo del stop-loss con SW₁ y PPVE 10 %', values: { m_rho: 'SW', m_a: '1', R0: '0', k1r: '0,1', k2r: '0', optOn: true, optTipo: 'sl' } },
       { id: 'e22-2c', label: 'Enero 2022 · Ej. 2c · k óptimo del stop-loss (y − k)⁺ con CVaR 99 % y k₁ʳ = k₂ʳ = 1 %', values: { src: 'tabla', cart: [{ n: '1000', E: '100', s: '1000', r: '10000' }, { n: '2500', E: '100', s: '950', r: '9000' }, { n: '4000', E: '150', s: '1800', r: '20000' }, { n: '3000', E: '200', s: '3000', r: '35000' }], m_rho: 'CVaR', m_lvl: '99', R0: '0', k1r: '0,01', k2r: '0,01', optOn: true, optTipo: 'sl', optU1: '900.000', optU2: '1.800.000', optN: '91' },
         expect: [{ k: 'Uopt', l: 'k óptimo', v: 1100000, src: 'tanteo con 5 umbrales' }, { k: 'pmin', l: 'Prima mínima', v: 1565624.278 }] },
@@ -4868,7 +4860,7 @@ const P = (function () {
       { id: 'e17-2', label: 'Enero 2017 · Ej. 2 · SW₁, 0,7y − 0,4(y − 9M)+ con k₂ʳ = 90 %, inversión', values: { apPerdRe: true, cart: [{ n: '10000', E: '100', s: '1000', r: '1500' }, { n: '2500', E: '100', s: '900', r: '1000' }, { n: '10000', E: '150', s: '1200', r: '1800' }, { n: '4000', E: '150', s: '1100', r: '1500' }, { n: '30000', E: '200', s: '1400', r: '2000' }], m_rho: 'SW', m_a: '1', reOn: true, re: '0,7y − 0,4(y − 9.000.000)+', reT: 'c', k1r: '0', k2r: '0,9', invOn: true, r0: '0,5%', act: [{ mu: '2%', sd: '5%' }, { mu: '3%', sd: '6%' }], corr: '1-2: 0,8' } },
       { id: 'e16-2', label: 'Enero 2016 · Ej. 2 · SW₁, 0,7y − 0,2(y − 2M)+ con k = 2 %, inversión', values: { cart: [{ n: '1000', E: '100', s: '1000', r: '1500' }, { n: '2000', E: '100', s: '900', r: '1000' }, { n: '3000', E: '150', s: '1200', r: '1800' }, { n: '4000', E: '100', s: '800', r: '1200' }, { n: '3000', E: '150', s: '1200', r: '1600' }, { n: '2000', E: '200', s: '1400', r: '2000' }], m_rho: 'SW', m_a: '1', reOn: true, re: '0,7y − 0,2(y − 2.000.000)+', reT: 'c', k1r: '0,02', k2r: '0,02', invOn: true, r0: '0,5%', act: [{ mu: '2%', sd: '4%' }], corr: '' } },
       { id: 'e15-3', label: 'Enero 2015 · Ej. 3 · SW₁, cuota-parte 80 % retenido, inversión', values: { cart: [{ n: '1000', E: '100', s: '800', r: '1500' }, { n: '2000', E: '100', s: '700', r: '1000' }, { n: '3000', E: '150', s: '1000', r: '1600' }, { n: '4000', E: '100', s: '600', r: '1000' }, { n: '5000', E: '250', s: '1100', r: '1800' }], m_rho: 'SW', m_a: '1', reOn: true, re: '0,2y', reT: 'c', k1r: '0,04', k2r: '0,02', invOn: true, r0: '1%', act: [{ mu: '5%', sd: '10%' }], corr: '' } },
-      { id: 'e14-2', label: 'Enero 2014 · Ej. 2 · CVaR 70 %, cuota-parte 80 % retenido', values: { cart: [{ n: '1000', E: '100', s: '1000', r: '1500' }, { n: '2000', E: '100', s: '900', r: '1000' }, { n: '3000', E: '150', s: '1200', r: '1600' }, { n: '2000', E: '100', s: '800', r: '1000' }, { n: '1000', E: '150', s: '1200', r: '1500' }, { n: '1000', E: '200', s: '1400', r: '1800' }], m_rho: 'CVaR', m_lvl: '70', reOn: true, re: '0,2y', reT: 'c', k1r: '0,02', k2r: '0,02' } },
+      { id: 'e14-2', label: 'Enero 2014 · Ej. 2 · CVaR 70 %, cuota-parte 80 % retenido', values: { apMu: true, cart: [{ n: '1000', E: '100', s: '1000', r: '1500' }, { n: '2000', E: '100', s: '900', r: '1000' }, { n: '3000', E: '150', s: '1200', r: '1600' }, { n: '2000', E: '100', s: '800', r: '1000' }, { n: '1000', E: '150', s: '1200', r: '1500' }, { n: '1000', E: '200', s: '1400', r: '1800' }], m_rho: 'CVaR', m_lvl: '70', reOn: true, re: '0,2y', reT: 'c', k1r: '0,02', k2r: '0,02' } },
       { id: 'e22-2', label: 'Enero 2022 · Ej. 2a-b · CVaR 99 %, stop-loss (y − 1.550.000)+', values: { cart: [{ n: '1000', E: '100', s: '1000', r: '10000' }, { n: '2500', E: '100', s: '950', r: '9000' }, { n: '4000', E: '150', s: '1800', r: '20000' }, { n: '3000', E: '200', s: '3000', r: '35000' }], m_rho: 'CVaR', m_lvl: '99', reOn: true, re: '(y − 1.550.000)+', reT: 'c', k1r: '0,01', k2r: '0,01' } },
       { id: 'e23-2', label: 'Enero 2023 · Ej. 2a · SW₁', values: { cart: [{ n: '2000', E: '150', s: '1000', r: '10000' }, { n: '5000', E: '150', s: '2000', r: '20000' }, { n: '3000', E: '200', s: '3000', r: '40000' }], m_rho: 'SW', m_a: '1' } },
       { id: 'e24-2', label: 'Enero 2024 · Ej. 2a-b · SDPT₁, reaseguro 0,8y − 0,7(y − 2,45M)+', values: { cart: [{ n: '2000', E: '150', s: '1000', r: '10000' }, { n: '5000', E: '250', s: '2000', r: '20000' }, { n: '3000', E: '300', s: '3000', r: '40000' }], m_rho: 'SDPT', m_a: '1', r01o: '0,906229677', reOn: true, re: '0,8y − 0,7(y − 2.450.000)+', reT: 'c', k1r: '0,01', k2r: '0,01' }, expect: [{ k: 'k1Re', l: 'Recargo de seguridad máx. tras reaseguro', v: 0.068270823 }, { k: 'k2Re', l: 'Recargo por riesgo máx. tras reaseguro', v: 0.063103962 }] },
@@ -4879,7 +4871,24 @@ const P = (function () {
       { id: 'j26-1b', label: 'Junio 2026 · Ej. 1a–b · expectil 𝔈₀,₃ y μ para un recargo de seguridad máximo del 10 %', values: { cart: [{ n: '4000', E: '100', s: '1000', r: '1500' }, { n: '5000', E: '80', s: '900', r: '1000' }, { n: '2000', E: '150', s: '1200', r: '1500' }, { n: '6000', E: '100', s: '600', r: '1000' }], m_rho: 'Expectil', m_mu: '0,3', parOn: true, parObj: 'k1', parVal: '10%' }, expect: [{ k: 'mu', l: 'μ', v: 0.019591682, src: 'interpolación en tabla simulada' }] },
       { id: 'j26-1', label: 'Junio 2026 · Ej. 1a · expectil 𝔈₀,₃', values: { cart: [{ n: '4000', E: '100', s: '1000', r: '1500' }, { n: '5000', E: '80', s: '900', r: '1000' }, { n: '2000', E: '150', s: '1200', r: '1500' }, { n: '6000', E: '100', s: '600', r: '1000' }], m_rho: 'Expectil', m_mu: '0,3' }, expect: [{ k: 'm', l: 'm', v: 1700000 }, { k: 's', l: 's', v: 114411.5379 }] },
       { id: 'e25-2', label: 'Enero 2025 · Ej. 2a-b · CVaR 90 %, tramos 0,2 / 0,6 desde 425.000, PPVE 10 %', values: { cart: [{ n: '1000', E: '100', s: '1000', r: '1500' }, { n: '500', E: '80', s: '900', r: '1000' }, { n: '2000', E: '150', s: '1200', r: '1500' }, { n: '600', E: '100', s: '600', r: '1000' }], m_rho: 'CVaR', m_lvl: '90', reOn: true, re: 'tramos: 0:0,2; 425.000:0,6', reT: 'c', k1r: '0,1', k2r: '0' }, expect: [{ k: 'rho', l: 'CVaR<sub>90%</sub>(−y)', v: 617770.7964, src: 'con ρ(0,1) = 1,755428339 (2π ≈ 6,28)' }] }
-    ]
+    ];
+      const ids = new Set(own.map(e => e.id)), CART0 = [{ n: '2.000', E: '150', s: '1.000' }, { n: '5.000', E: '250', s: '2.000' }, { n: '3.000', E: '300', s: '3.000' }];
+      const conv = ex => {
+        const v = ex.values, o = { reOn: true };
+        if (v.y_src === 'cont' && v.y_c_fam === 'normal') Object.assign(o, { src: 'normal', m: v.y_c_normal_p_m, s: v.y_c_normal_p_s });
+        else if (v.y_src === 'cont') { o.src = 'dist'; for (const k in v) if (k.startsWith('y_c_')) o['yd_' + k.slice(4)] = v[k]; }
+        else Object.assign(o, { src: 'tabla', cart: v.y_cart || CART0 });
+        for (const k in v) if (/^(m_|mr_|ds)/.test(k) || ['R0', 'mrOn', 'apAdit', 'soloR'].includes(k)) o[k] = v[k];
+        const trs = v.trs || []; if (trs[0]) { o.re = trs[0].e; o.reT = trs[0].t || 'c'; } o.reX = trs.slice(1);
+        o.k1r = v.k1 !== undefined ? v.k1 : '0,01'; o.k2r = v.k2 !== undefined ? v.k2 : '0,01'; if (!v.m_rho) { o.m_rho = 'CVaR'; o.m_lvl = '95'; } if (v.apPerd) o.apPerdRe = true;
+        const id = ids.has(ex.id) ? ex.id + '-re' : ex.id; ids.add(id);
+        const MAP = { prima: 'primaRe', Pr: 'PR', seg: 'k1Re', r0: 'k2Re', r1: 'k2m1Re', rhoY: 'rho' };
+        const expect = trs.length === 1 && ex.expect ? ex.expect.map(x => Object.assign({}, x, { k: MAP[x.k] || x.k })) : ex.expect;
+        return Object.assign({}, ex, { id, values: o, expect });
+      };
+      return own.concat(P.T5EX.map(conv));
+    })(),
+
   });
 })();
 
@@ -5644,7 +5653,7 @@ const VIEWS = (function () {
     { q: 'Franquicia o indemnización máxima', a: 'Por siniestro (S − d)⁺, min{S, L} o anual min{y, F}', tema: 3, tool: 't3-agregado' },
     { q: 'Probabilidad de perder dinero o n mínimo de pólizas', a: 'IP(y > Π), k mínimo, cartera de n pólizas independientes', tema: 3, tool: 't3-agregado' },
     { q: 'Recargos máximos y mínimos de la cartera y de cada póliza', a: 'Tabla de pólizas + ρ: prima, k₁, k₂, primas por póliza; con reaseguro o inversión', tema: 8, tool: 't8-recargos' },
-    { q: 'Reaseguro cuota-parte, stop-loss o mixto', a: 'y_c = 0,8y − 0,7(y − U)⁺: riesgo cedido, prima de la cartera, comonotonía', tema: 5, tool: 't5-reaseguro' },
+    { q: 'Reaseguro cuota-parte, stop-loss o mixto', a: 'y_c = 0,8y − 0,7(y − U)⁺: riesgo cedido, prima de la cartera, comonotonía', tema: 8, tool: 't8-recargos' },
     { q: 'VaR, CVaR, Wang, SW, expectil… de una cartera', a: 'ρ(0,1) de la normal estándar o ρ(−y) de la cartera', tema: 4, tool: 't4-medidas' },
     { q: 'Bonus-malus: Gamma–Poisson, beta para IP(N = 0), Bühlmann', a: '% de reducción/recargo tras observar al asegurado; años sin siniestros; prima a priori y a posteriori', tema: 10, tool: 't10-cred' },
     { q: 'Grupos de asegurados con su cuadro de probabilidades', a: 'Asegurado genérico, cuadro por grupo, Bayes tras observar años sin siniestros', tema: 3, tool: 't3-tipos' },
@@ -5664,21 +5673,21 @@ const VIEWS = (function () {
     ['Junio 2026', '2d', 'Indemnización máxima por siniestro 1200', 3, 't3-agregado', 'j26-2d'],
     ['Junio 2026', '3', 'Bonus-malus gamma-Poisson (con letras)', 10, 't10-cred', 'j26-3'],
     ['Enero 2026', '1a, 1c', 'Recargos de la cartera y de cada póliza (CVaR95), con reaseguro', 8, 't8-recargos', 'e26-1'],
-    ['Enero 2026', '1b-c', 'Reaseguro y_r = 0,9y − 0,5(y − 1.700.000)⁺', 5, 't5-reaseguro', 'e26-1'],
+    ['Enero 2026', '1b-c', 'Reaseguro y_r = 0,9y − 0,5(y − 1.700.000)⁺', 5, 't8-recargos', 'e26-1-re'],
     ['Enero 2026', '2a-b', 'Bonus-malus Gamma–Poisson y prima con CVaR95', 10, 't10-cred', 'e26-2a'],
     ['Enero 2026', '2b', 'Prima a priori / a posteriori con CVaR (compuesta)', 3, 't3-agregado', 'e26-2b-pri'],
     ['Enero 2026', '2c', 'Bühlmann con N|λ binomial negativa (índice de mixtura)', 3, 't3-mixtura', 'e26-2c'],
     ['Enero 2026', '3', 'P(A) de aceptar una campaña: logit por MCO y MV, cuantílica, F de −P(A), caso peor', 11, 't11-reg', 'e26-3'],
     ['Junio 2025', '1', 'Normal: m y s a partir de dos primas; prima con 𝔈₀,₁₅', 4, 't4-normal', 'j25-1'],
     ['Junio 2025', '2a', 'Recargos de la cartera y primas por póliza con SW₁', 8, 't8-recargos', 'j25-2a'],
-    ['Junio 2025', '2b', 'Stop-loss (y − 500.000)⁺ con SW₁', 5, 't5-reaseguro', 'j25-2b'],
+    ['Junio 2025', '2b', 'Stop-loss (y − 500.000)⁺ con SW₁', 5, 't8-recargos', 'j25-2b'],
     ['Junio 2025', '2c', 'k óptimo del stop-loss', 5, 't8-recargos', 'j25-2c'],
     ['Junio 2025', '3a', 'Poisson + exponencial, CVaR99', 3, 't3-agregado', 'j25-3a'],
     ['Junio 2025', '3b', 'Franquicia 95: probabilidad de no perder', 3, 't3-agregado', 'j25-3b'],
     ['Junio 2025', '4a-b', 'Mixtura exponencial–normal, índice de mixtura', 3, 't3-mixtura', 'j25-4'],
     ['Junio 2025', '4c', 'Credibilidad de Bühlmann (mixtura exponencial–normal)', 3, 't3-mixtura', 'j25-4'],
     ['Enero 2025', '2a-b', 'Recargos con CVaR90 y con reaseguro por tramos', 8, 't8-recargos', 'e25-2'],
-    ['Enero 2025', '2b', 'Reaseguro por tramos 0,2 / 0,6', 5, 't5-reaseguro', 'e25-2b'],
+    ['Enero 2025', '2b', 'Reaseguro por tramos 0,2 / 0,6', 5, 't8-recargos', 'e25-2b'],
     ['Enero 2025', '1', 'λ-cuantil: cuándo coincide con el VaR (suelto)', 4, 't4-lambda', 'e25-1'],
     ['Enero 2025', '2c', 'Expectil 𝔈₀,₃ de la N(0,1)', 4, 't4-medidas', 'e25-2c'],
     ['Enero 2025', '3a-b', 'Bonus-malus Gamma–Poisson y prima con CVaR90', 10, 't10-cred', 'e25-3a'], ['Enero 2025', '3c', 'Bühlmann con λ gamma', 10, 't10-cred', 'e25-3c'],
@@ -5690,45 +5699,45 @@ const VIEWS = (function () {
     ['Junio 2024', '3', 'BN + suma de exponenciales con franquicia; n mínimo', 3, 't3-agregado', 'j24-3'],
     ['Junio 2024', '4', 'Bonus-malus gamma-Poisson; años para un 50 %', 10, 't10-cred', 'j24-4'],
     ['Enero 2024', '2a-b', 'Recargos con SDPT₁ y con reaseguro', 8, 't8-recargos', 'e24-2'],
-    ['Enero 2024', '2b', 'Reaseguro 0,8y − 0,7(y − 2.450.000)⁺', 5, 't5-reaseguro', 'e24-2b'],
-    ['Enero 2024', '2c-d', 'SDPT₁ de un stop-loss sobre dos carteras: global o por separado', 5, 't5-reaseguro', 'e24-2d'],
+    ['Enero 2024', '2b', 'Reaseguro 0,8y − 0,7(y − 2.450.000)⁺', 5, 't8-recargos', 'e24-2b'],
+    ['Enero 2024', '2c-d', 'SDPT₁ de un stop-loss sobre dos carteras: global o por separado', 5, 't8-recargos', 'e24-2d'],
     ['Enero 2024', '3', 'BN + suma de exponenciales, franquicia 100, 1.800 pólizas', 3, 't3-agregado', 'e24-3'],
     ['Enero 2024', '4', 'Credibilidad de Bühlmann por momentos', 10, 't10-cred', 'e24-4'],
     ['Enero 2024', '5', 'log(y) con dos factores: lineal, cuantílica 90 % y prima', 11, 't11-reg', 'e24-5'],
     ['Junio 2023', '2a-b', 'BN + log-normal, CVaR94, cartera de 10.000 pólizas', 3, 't3-agregado', 'j23-2'],
-    ['Junio 2023', '2c', 'Reaseguro por capas (y − 950.000)⁺ − (y − 1.150.000)⁺', 5, 't5-reaseguro', 'j23-2c'],
+    ['Junio 2023', '2c', 'Reaseguro por capas (y − 950.000)⁺ − (y − 1.150.000)⁺', 5, 't8-recargos', 'j23-2c'],
     ['Junio 2023', '3', 'Dos tipos de asegurados, Bayes y CVaR86', 3, 't3-tipos', 'j23-3'],
     ['Junio 2023', '4', 'Regresión logística por MV a partir de casos favorables (falta el PDF; se resuelve con «Casos favorables» + MV)', 11, 't11-reg', null],
     ['Enero 2023', '2a', 'Recargos con SW₁', 8, 't8-recargos', 'e23-2'],
-    ['Enero 2023', '2b-c', 'Compara cuota-parte, stop-loss y mixto', 5, 't5-reaseguro', 'e23-2b'],
+    ['Enero 2023', '2b-c', 'Compara cuota-parte, stop-loss y mixto', 5, 't8-recargos', 'e23-2b'],
     ['Enero 2023', '3', 'BN + exponencial: franquicia, límite, k mínimo', 3, 't3-agregado', 'e23-3i'],
     ['Enero 2023', '4b', 'Bonus-malus Gamma–Poisson', 10, 't10-cred', 'e23-4b'], ['Enero 2023', '4c', 'IP(N = 0) beta y resto proporcional', 10, 't10-cred', 'e23-4c'],
     ['Enero 2022', '2a-b', 'Recargos con CVaR99 y con stop-loss', 8, 't8-recargos', 'e22-2'],
-    ['Enero 2022', '2b', 'Stop-loss (y − 1.550.000)⁺, k₁ = k₂ = 1 %', 5, 't5-reaseguro', 'e22-2b'],
+    ['Enero 2022', '2b', 'Stop-loss (y − 1.550.000)⁺, k₁ = k₂ = 1 %', 5, 't8-recargos', 'e22-2b'],
     ['Enero 2022', '2c', 'Algoritmo para el k óptimo del stop-loss', 5, 't8-recargos', 'e22-2c'],
     ['Enero 2022', '3a', 'N ∈ {0,1,2} y severidad normal: distribución del coste', 3, 't3-agregado', 'e22-3a'],
     ['Enero 2022', '3b', 'N ∈ {0,1,2} y severidad exponencial: distribución del coste', 3, 't3-agregado', 'e22-3b'],
     ['Enero 2022', '4a', 'Dos grupos, Bayes tras dos años sin siniestros', 3, 't3-tipos', 'e22-4a'],
     ['Enero 2022', '4b', 'IP(N = 0) beta: distribución a posteriori', 10, 't10-cred', 'e22-4b'],
     ['Enero 2020', '2a', 'Recargos con SW₁ (cartera y pólizas)', 8, 't8-recargos', 'e20-2'],
-    ['Enero 2020', '2b-c', 'Reaseguro 0,1y + 0,5(y − 1.700.000)⁺, comonotonía, k₂ = 4 %', 5, 't5-reaseguro', 'e20-2bc'],
+    ['Enero 2020', '2b-c', 'Reaseguro 0,1y + 0,5(y − 1.700.000)⁺, comonotonía, k₂ = 4 %', 5, 't8-recargos', 'e20-2bc'],
     ['Enero 2020', '2c-d', 'Recargos con reaseguro y con inversión en dos activos', 8, 't8-recargos', 'e20-2'],
     ['Enero 2020', '3', 'BN(2; 0,6) + log-normal, CVaR90, IP(beneficio = prima)', 3, 't3-agregado', 'e20-3'],
     ['Enero 2020', '4a-b', 'IP(N = 0) beta: a posteriori y recargo', 10, 't10-cred', 'e20-4ab'],
     ['Enero 2020', '4c', '«Índice de mixtura» de N y Bühlmann', 3, 't3-mixtura', 'e20-4c'],
     ['Enero 2019', '2a', 'Recargos con CVaR95 (cartera y pólizas)', 8, 't8-recargos', 'e19-2abc'],
-    ['Enero 2019', '2b', 'Reaseguro 0,5(y − 1.600.000)⁺, k₂ = 4 %', 5, 't5-reaseguro', 'e19-2b'],
+    ['Enero 2019', '2b', 'Reaseguro 0,5(y − 1.600.000)⁺, k₂ = 4 %', 5, 't8-recargos', 'e19-2b'],
     ['Enero 2019', '2b-c', 'Recargos con reaseguro y con inversión', 8, 't8-recargos', 'e19-2abc'],
     ['Enero 2019', '3', 'Cuadro por grupo con VaR85 (severidad 1000)', 3, 't3-tipos', 'e19-34'],
     ['Enero 2019', '4', 'Bonus-malus: tres años sin siniestros', 3, 't3-tipos', 'e19-34'],
     ['Enero 2018', '2a', 'Recargos con SW₂ (cartera y pólizas)', 8, 't8-recargos', 'e18-2'],
-    ['Enero 2018', '2b', 'Reaseguro 0,7y − 0,4(y − 1,6M)⁺ − 0,3(y − 1,9M)⁺', 5, 't5-reaseguro', 'e18-2b'],
+    ['Enero 2018', '2b', 'Reaseguro 0,7y − 0,4(y − 1,6M)⁺ − 0,3(y − 1,9M)⁺', 5, 't8-recargos', 'e18-2b'],
     ['Enero 2018', '2b-c', 'Recargos con reaseguro y con inversión en tres activos', 8, 't8-recargos', 'e18-2'],
     ['Enero 2018', '3a-b', 'BN + severidad normal, VaR99, IP(ganar | N = 1)', 3, 't3-agregado', 'e18-3ab'],
     ['Enero 2018', '3c', 'N ∈ {0, 3} equiprobables', 3, 't3-agregado', 'e18-3c'],
     ['Enero 2018', '4a', 'Poisson–Gamma', 10, 't10-cred', 'e18-4'], ['Enero 2018', '4b', 'IP(N = 0) beta a posteriori', 10, 't10-cred', 'e18-4b'],
     ['Enero 2017', '2a', 'Recargos con SW₁ (cartera y pólizas)', 8, 't8-recargos', 'e17-2'],
-    ['Enero 2017', '2b', 'Reaseguro 0,7y − 0,4(y − 9.000.000)⁺, k₂ = 90 %', 5, 't5-reaseguro', 'e17-2b'],
+    ['Enero 2017', '2b', 'Reaseguro 0,7y − 0,4(y − 9.000.000)⁺, k₂ = 90 %', 5, 't8-recargos', 'e17-2b'],
     ['Enero 2017', '2c-d', 'Pérdidas de la reaseguradora; recargos con inversión', 8, 't8-recargos', 'e17-2'],
     ['Enero 2017', '3a-b', 'BN(3; 0,5) + exponencial, 0,5CVaR80 + 0,5CVaR90', 3, 't3-agregado', 'e17-3ab'],
     ['Enero 2017', '3c', 'Franquicia de 800', 3, 't3-agregado', 'e17-3c'],
@@ -5736,22 +5745,22 @@ const VIEWS = (function () {
     ['Enero 2017', '4b', 'Credibilidad de Bühlmann con cuatro grupos', 3, 't3-tipos', 'e17-4a'],
     ['Enero 2016', '2a', 'Distribución de la cartera y SW₁ (recargos: tema 8)', 4, 't4-medidas', 'e16-2a'],
     ['Enero 2016', '2b', 'Recargos con SW₁ (cartera y pólizas)', 8, 't8-recargos', 'e16-2'],
-    ['Enero 2016', '2c-d', 'Reaseguro 0,7y − 0,2(y − 2.000.000)⁺; pérdidas de la reaseguradora', 5, 't5-reaseguro', 'e16-2cd'],
+    ['Enero 2016', '2c-d', 'Reaseguro 0,7y − 0,2(y − 2.000.000)⁺; pérdidas de la reaseguradora', 5, 't8-recargos', 'e16-2cd'],
     ['Enero 2016', '2e', 'Recargos con inversión en un activo', 8, 't8-recargos', 'e16-2'],
     ['Enero 2016', '3', 'BN(3; 0,5) + exponencial, CVaR80, ganar ≥ ½ prima, N ≤ 1', 3, 't3-agregado', 'e16-3'],
     ['Enero 2016', '4a', 'Poisson–Gamma', 10, 't10-cred', 'e16-4a'], ['Enero 2016', '4b', 'Beta para IP(N = 0)', 10, 't10-cred', 'e16-4b'],
     ['Enero 2015', '2', 'BN (media 2, varianza 10) + Erlang; VaR90, CVaR90, IP(pérdida)', 3, 't3-agregado', 'e15-2b'],
     ['Enero 2015', '3a', 'SW₁ de la cartera (recargos: tema 8)', 4, 't4-medidas', 'e15-3a'],
-    ['Enero 2015', '3b', 'Cuota-parte con retención del 80 %', 5, 't5-reaseguro', 'e15-3b'],
+    ['Enero 2015', '3b', 'Cuota-parte con retención del 80 %', 5, 't8-recargos', 'e15-3b'],
     ['Enero 2015', '3a, 3c', 'Recargos con SW₁ y con inversión', 8, 't8-recargos', 'e15-3'],
     ['Enero 2015', '4', 'Credibilidad de Bühlmann con tres tipos', 3, 't3-tipos', 'e15-4'],
-    ['Enero 2015', '5', 'Reaseguro por tramos, precio y pérdidas de la reaseguradora', 5, 't5-reaseguro', 'e15-5'],
+    ['Enero 2015', '5', 'Reaseguro por tramos, precio y pérdidas de la reaseguradora', 5, 't8-recargos', 'e15-5'],
     ['Enero 2014', '2a', 'Distribución de la cartera, CVaR(μ) y sensibilidad', 4, 't4-medidas', 'e14-2a'],
     ['Enero 2014', '2b-d', 'Recargos con CVaR70 y con cuota-parte', 8, 't8-recargos', 'e14-2'],
-    ['Enero 2014', '2d', 'Cuota-parte con retención del 80 %', 5, 't5-reaseguro', 'e14-2d'],
+    ['Enero 2014', '2d', 'Cuota-parte con retención del 80 %', 5, 't8-recargos', 'e14-2d'],
     ['Enero 2014', '3', 'Poisson(2) + severidad discreta: Panjer, primas, IP(pérdida)', 3, 't3-agregado', 'e14-3c'],
     ['Enero 2014', '4a', 'Poisson–Gamma', 10, 't10-cred', 'e14-4a'], ['Enero 2014', '4b', 'Bühlmann con dos distribuciones del coste', 3, 't3-tipos', 'e14-4b'],
-    ['Enero 2014', '5', 'Reaseguro por tramos, precio y pérdidas de la reaseguradora', 5, 't5-reaseguro', 'e14-5']
+    ['Enero 2014', '5', 'Reaseguro por tramos, precio y pérdidas de la reaseguradora', 5, 't8-recargos', 'e14-5']
   ];
   const examOrder = e => { const [m, y] = e.split(' '); return +y * 10 + (m === 'Junio' ? 6 : 1); };
   const exams = [...new Set(EXAMS.map(r => r[0]))].sort((a, b) => examOrder(b) - examOrder(a));
@@ -5811,7 +5820,7 @@ const VIEWS = (function () {
 
   /* ───────── Ejercicios prácticos del examen ─────────
      Revisadas las 16 convocatorias (2014–2026): los prácticos siempre agrupan los mismos temas. */
-  const P1T = ['t8-recargos', 't5-reaseguro', 't4-medidas', 't4-normal', 't4-param', 't4-lambda'];
+  const P1T = ['t8-recargos', 't4-medidas', 't4-normal', 't4-param', 't4-lambda'];
   const P3T = ['t10-cred', 't3-tipos', 't3-mixtura'];
   const pracOfRow = r => P1T.includes(r[4]) ? 'p1' : (P3T.includes(r[4]) || r[3] === 10) ? 'p3' : (r[3] === 11 || r[3] === 12) ? 'p4' : 'p2';
   const PRAC = [
@@ -5824,7 +5833,7 @@ const VIEWS = (function () {
       steps: [
         ['Recargos máximos y mínimos de seguridad y riesgo de la cartera y de cada póliza, prima, «con k₁ = …, k₂ = ?» — todos los años', 't8-recargos', 'Tabla de pólizas (con «Riesgo»), medida, R₀ y k₁ si lo dan. Si el enunciado da ρ(0,1) (p. ej. simulado), en «ρ(0,1) a usar».'],
         ['«Vuelva a calcular los recargos si se compra el reaseguro …» — todos los años', 't8-recargos', 'Misma pantalla: apartado «Reaseguro: tratado y comonotonía» (el tratado tal cual; sale la prueba de comonotonía) y apartado «Reaseguro: precio y recargos» (k₁ʳ, k₂ʳ y «otra medida» si la reaseguradora usa otra).'],
-        ['Comonotonía, riesgo cedido y retenido, comparar tratados, precio como suma de capas, IP(pérdida de la reaseguradora) — 2014, 2015, 2016, 2019, 2020, 2022, 2023, 2024', 't5-reaseguro', 'Tabla de pólizas o normal, medida y uno o varios tratados.'],
+        ['Comonotonía, riesgo cedido y retenido, comparar tratados, precio como suma de capas, IP(pérdida de la reaseguradora) — 2014, 2015, 2016, 2019, 2020, 2022, 2023, 2024', 't8-recargos', 'En Recargos: «Reaseguro: tratado y comonotonía» (otros tratados a comparar, solo riesgo) y «precio y recargos»; precio por capas y pérdidas en «Apartados adicionales».'],
         ['«Lo recaudado se diversifica entre un activo sin riesgo y …» — 2015 a 2020', 't8-recargos', 'Misma pantalla: apartado «Inversión de las primas» → r₀, activos y correlaciones.'],
         ['ρ(0,1) de la N(0,1) (SW, SDPT, expectil, ∫2μ·CVaR dμ), CVaR(μ) y sensibilidad, PELVE — 2014, 2016, Jun 2024, Ene 2025, 2026', 't4-medidas', 'Siniestralidad, medidas (una por fila) y, si procede, el deducible U.'],
         ['«Establezca un procedimiento para estimar el k óptimo» del stop-loss — 2022, Jun 2025', 't8-recargos', 'En Recargos, apartado «Reaseguro óptimo»: stop-loss (k óptimo) o cuota-parte (retención r óptima).'],
@@ -5905,14 +5914,13 @@ const VIEWS = (function () {
     't3-tipos': { 'Apartado · Asegurado observado: Bayes y Bühlmann': '6/16 exámenes', 'Apartados adicionales': '2/16 exámenes · clase' },
     't4-medidas': { 'Riesgos de un stop-loss (y − U)⁺': 'clase', 'Prima (opcional)': '1/16 exámenes', 'Apartados adicionales': '1/16 exámenes' },
     't4-lambda': { 'Distribución F de y (opcional, para calcular Q<sub>λ</sub>)': 'complemento' },
-    't5-reaseguro': { 'Apartados adicionales': 'exámenes 2014–2016 · clase' },
     't10-cred': { 'Años sin siniestros para un descuento': '3/16 exámenes', 'Prima con severidad y medida de riesgo (opcional)': '3/16 exámenes · clase', 'Apartados adicionales': 'exámenes · poco frecuente' },
     't11-reg': { 'Clientes / pólizas a evaluar (opcional)': '4/4 exámenes de regresión', 'Prima para ese cliente (opcional)': '2/4 exámenes de regresión' }
   };
   for (const [id, m] of Object.entries(META)) { const t = UI.toolById(id); if (t) Object.assign(t, m); }
   const ORD = {
     't3-agregado': ['Franquicia anual', 'Probabilidad de ganar', 'Condicionando al número de siniestros', 'Recargo mínimo', 'Pérdidas superiores', 'Cartera de n pólizas', 'Número mínimo de pólizas', 'Cartera con parte', 'Riesgo colectivo', 'Segunda prima', 'Distribución del coste global', 'Distribución exacta por Panjer', 'Otras medidas de riesgo', 'Relación entre recargos', 'Contraste por Monte Carlo'],
-    't8-recargos': ['Recargos de cada póliza', 'Recargos con k₁ o k₂ fijado', 'Reaseguro: comonotonía', 'Recargos con reaseguro', 'Reaseguro óptimo', 'Inversión de las primas', 'Parámetro de la medida', 'Apreciación'],
+    't8-recargos': ['Medida en función del nivel',  'Recargos de cada póliza', 'Recargos con k₁ o k₂ fijado', 'Reaseguro: comonotonía', 'Comonotonía', 'Tratado', 'Riesgo del tratado', 'Precio del reaseguro', 'Recargos con reaseguro', 'Dos carteras', 'Reaseguro óptimo', 'Inversión de las primas', 'Parámetro de la medida', 'Apreciación'],
     't10-cred': ['Bonus-malus', 'Años sin siniestros', 'Prima con severidad', 'Peso de la información', 'Comparación con Bühlmann', '¿Qué observación'],
     't3-tipos': ['Asegurado genérico', 'Asegurado observado', 'Credibilidad de Bühlmann', 'Cuadro por grupo'],
     't3-mixtura': ['Credibilidad de Bühlmann', 'Años sin siniestros', 'Simulación']

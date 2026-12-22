@@ -158,3 +158,9 @@ engine.js (numérica, distribuciones, medidas, FFT/Panjer, MC) · ui.js (formula
 - Se elimina la herramienta t5-optimo. Su lógica es `P.reaOptimo(R, o)` (tools.js) y se usa desde t8-recargos, apartado «Reaseguro óptimo: prioridad U del stop-loss o retención r del cuota-parte» (optOn, optTipo, optU1, optU2, optN; usa k1r, k2r y mr_ de la reaseguradora). Secciones «Reaseguro óptimo · …». Ejemplos e22-2c, j25-2c, p17cp, p17sl movidos a t8.
 - Stop-loss: rejilla + afinado por sección áurea, condición de primer orden con CVaR (IP(y > U*) = (1 − k₂ʳ)/(1 + k₁ʳ)), recargos en el óptimo y apreciación.
 - Respuestas: `airy()` en ui.js parte párrafos largos, convierte «•» en listas; CSS más aireado. Apreciación final «¿Reasegurar o no?» en t5-reaseguro y t8.
+
+## Reaseguro dentro de Recargos (dic. 2026)
+- Se elimina la herramienta t5-reaseguro. Su lógica es `P.reaMulti(R, o)` (tools.js) y se usa desde t8 cuando hay otros tratados a comparar (reX), «solo riesgo» (soloR), dos carteras (dsOn), precio por capas (apAdit) o y no normal (src 'dist' con famFields yd_). Si no, t8 usa su propio flujo de un tratado.
+- Los ejemplos de t5 se convierten en t8 (P.T5EX → conv en t8.js); si el id choca se añade «-re» (e26-1-re). Claves de expect renombradas para un tratado (prima→primaRe, Pr→PR, seg→k1Re, r0→k2Re, r1→k2m1Re, rhoY→rho).
+- t8: columna «Riesgo» opcional; apMu (VaR/CVaR en función de μ y sensibilidad, Enero 2014 2a).
+- test/varied.py: casos R5 ahora contra t8-recargos (src dist).

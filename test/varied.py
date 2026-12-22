@@ -251,7 +251,7 @@ for i in range(24):
     else: vals['invOn'] = False
     add('P1-%02d' % i, 't8-recargos', vals, ref)
 
-# t5-reaseguro con y no normal (log-normal o gamma): integración por cuantiles
+# Recargos con reaseguro e y no normal (log-normal o gamma): integración por cuantiles
 for i in range(8):
     if rng.random() < 0.5:
         E, sd = round(float(rng.uniform(500, 3000)), 1), None; sd = round(E * float(rng.uniform(0.2, 0.8)), 1); s2 = math.log(1 + sd * sd / E / E); Y = stats.lognorm(s=math.sqrt(s2), scale=math.exp(math.log(E) - s2 / 2))
@@ -269,8 +269,8 @@ for i in range(8):
     rhoY = risk_q(qz_of(Y), meas); Eyc = a0 * m + sum(a * qexpect(Y, lambda t, U=U: np.maximum(t - U, 0)) for a, U in lay)
     rhoc = a0 * rhoY + sum(a * risk_q(qz_of(Y), meas, lambda x, U=U: np.maximum(x - U, 0)) for a, U in lay)
     Pr = (1 + k1r) * Eyc + k2r * rhoc
-    vals = dict(yv); vals.update(meas_vals('m_', meas)); vals.update({'R0': '0', 'trs': [{'e': txt, 't': 'c'}], 'k1': ES(k1r), 'k2': ES(k2r)})
-    add('R5-%02d' % i, 't5-reaseguro', vals, {'rhoY': (rhoY, 'num'), 'Eyc': (Eyc, 'num'), 'rhoc': (rhoc, 'num'), 'Pr': (Pr, 'num'), 'prima': (rhoY + Pr - rhoc, 'num')})
+    vals = {k.replace('y_c_', 'yd_'): v for k, v in yv.items() if k != 'y_src'}; vals['src'] = 'dist'; vals.update(meas_vals('m_', meas)); vals.update({'R0': '0', 'reOn': True, 're': txt, 'reT': 'c', 'k1r': ES(k1r), 'k2r': ES(k2r)})
+    add('R5-%02d' % i, 't8-recargos', vals, {'rhoY': (rhoY, 'num'), 'Eyc': (Eyc, 'num'), 'rhoc': (rhoc, 'num'), 'Pr': (Pr, 'num'), 'prima': (rhoY + Pr - rhoc, 'num')})
 
 # t4-medidas sobre distribuciones continuas variadas
 for i in range(8):
