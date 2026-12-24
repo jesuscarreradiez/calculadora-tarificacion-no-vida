@@ -3183,7 +3183,11 @@ const P = (function () {
           if (lims.length === 1) R.key('E', E_).key('rho', rho_).key('prima', P_).key('ploss', pl_);
           R.sec(tit).ans('Planteamiento.', plan).ans(`${RN}.`, capTxt)
             .ans('Prima.', `Con el mismo principio,` + eq(`Π = ${f(A)} × ${f(E_)} + ${f(B)} × ${f(rho_)} = ${vv(P_)}`) + `Frente a la prima sin limitación, ${f(Pi)}, ${dP < 0 ? 'baja' : 'sube'} ${f(Math.abs(dP))} (${(Math.abs(dP) / Pi * 100).toFixed(1).replace('.', ',')} %)${dP < 0 && rho_ < rho ? `, sobre todo porque baja el riesgo (${f(rho)} → ${f(rho_)}): la limitación corta la cola, que es lo que penaliza la medida` : ''}.`)
-            .ans('Probabilidad de pérdida con esta prima.', eq(`IP(pérdida) = IP(${lm.k === 'F' ? `min{y, ${f(lm.v)}}` : 'y'} > ${f(P_)}) = ${vv(pl_)}`));
+            .ans('Probabilidad de pérdida.', (() => { const yy = lm.k === 'F' ? `min{y, ${f(lm.v)}}` : 'y', plA = DD.sf(Pi); R.key('ploss0' + ks, plA); if (lims.length === 1) R.key('plossPrev', plA);
+              return `La compañía pierde dinero cuando lo que paga supera lo que cobra. Si se mantiene la prima del apartado sin limitación, Π = ${f(Pi)} (lo que suele pedir «la prima es la del apartado anterior»):` +
+                eq(`IP(pérdida) = IP(${yy} > ${f(Pi)}) = ${vv(plA)} &nbsp; ⇒ &nbsp; IP(no perder) = 1 − ${f(plA)} = ${vv(1 - plA)}`) +
+                `Si en cambio se cobra la nueva prima Π = ${f(P_)}:` + eq(`IP(pérdida) = IP(${yy} > ${f(P_)}) = ${vv(pl_)} &nbsp; ⇒ &nbsp; IP(no perder) = ${vv(1 - pl_)}`) +
+                (plA < pl_ ? `Con la prima anterior la probabilidad de no perder es mayor, porque la limitación reduce lo que se paga pero no lo que se cobra.` : ''); })());
           R.tile(tit.replace('Con ', 'Prima con '), P_, { main: true });
         });
       }
