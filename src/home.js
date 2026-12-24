@@ -276,7 +276,7 @@ const VIEWS = (function () {
   const ORD = {
     't3-agregado': ['Franquicia anual', 'Probabilidad de ganar', 'Condicionando al número de siniestros', 'Recargo mínimo', 'Pérdidas superiores', 'Cartera de n pólizas', 'Número mínimo de pólizas', 'Cartera con parte', 'Riesgo colectivo', 'Segunda prima', 'Distribución del coste global', 'Distribución exacta por Panjer', 'Otras medidas de riesgo', 'Relación entre recargos', 'Contraste por Monte Carlo'],
     't8-recargos': ['Medida en función del nivel',  'Recargos de cada póliza', 'Recargos con k₁ o k₂ fijado', 'Reaseguro: comonotonía', 'Comonotonía', 'Tratado', 'Riesgo del tratado', 'Precio del reaseguro', 'Recargos con reaseguro', 'Dos carteras', 'Reaseguro óptimo', 'Inversión de las primas', 'Parámetro de la medida', 'Apreciación'],
-    't10-cred': ['Bonus-malus', 'Años sin siniestros', 'Prima con severidad', 'Peso de la información', 'Comparación con Bühlmann', '¿Qué observación'],
+    't10-cred': ['Bonus-malus', '¿Qué observación', 'Años sin siniestros', 'Prima con severidad', 'Peso de la información', 'Comparación con Bühlmann'],
     't3-tipos': ['Asegurado genérico', 'Asegurado observado', 'Credibilidad de Bühlmann', 'Cuadro por grupo'],
     't3-mixtura': ['Credibilidad de Bühlmann', 'Años sin siniestros', 'Simulación']
   };
