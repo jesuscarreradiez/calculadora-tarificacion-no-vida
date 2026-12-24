@@ -2796,6 +2796,7 @@ const P = (function () {
       },
       {
         title: 'Apartado · Franquicia e indemnización máxima (cota o límite, por siniestro o anual)', optional: true, openIf: v => v.d || v.L || v.F || v.Dg, fields: [
+          { id: 'limMode', type: 'sel', label: '¿Cómo pide el enunciado estas limitaciones?', def: 'sep', wide: true, opts: [['sep', '«Vuelva a determinar la prima si…»: primero sin limitaciones y luego cada una en su apartado'], ['base', 'Forman parte del modelo desde el principio (todo se calcula ya con ellas)']] },
           { id: 'd', type: 'num', label: 'Franquicia por siniestro d', def: '', ph: 'sin franquicia', help: 'Cada siniestro paga (S − d)⁺' },
           { id: 'L', type: 'num', label: 'Indemnización máx. por siniestro', def: '', ph: 'sin límite', help: 'Cada siniestro paga min{S, L}' },
           { id: 'F', type: 'num', label: 'Indemnización máx. anual F', def: '', ph: 'sin límite', help: 'Se paga min{y, F}', wide: true },
@@ -2857,10 +2858,11 @@ const P = (function () {
     solve(V, { result }) {
       const R = result();
       const Nb = P.buildFam(V, 'N_', P.FR), Sb = P.buildFam(V, 'S_', P.CF);
-      const d = V.nOpt('d') || 0, L = V.nOpt('L'), F = V.nOpt('F');
-      if (d < 0) throw new Error('La franquicia no puede ser negativa.');
-      if (L !== null && !(L > 0)) throw new Error('La indemnización máxima por siniestro debe ser positiva.');
-      if (F !== null && !(F > 0)) throw new Error('La indemnización máxima anual debe ser positiva.');
+      const sepLim = V.s('limMode') !== 'base', dIn = V.nOpt('d') || 0, LIn = V.nOpt('L'), FIn = V.nOpt('F');
+      const d = sepLim ? 0 : dIn, L = sepLim ? null : LIn, F = sepLim ? null : FIn;
+      if (dIn < 0) throw new Error('La franquicia no puede ser negativa.');
+      if (LIn !== null && !(LIn > 0)) throw new Error('La indemnización máxima por siniestro debe ser positiva.');
+      if (FIn !== null && !(FIn > 0)) throw new Error('La indemnización máxima anual debe ser positiva.');
       const Dg = V.nOpt('Dg'); if (Dg !== null && !(Dg > 0)) throw new Error('La franquicia anual debe ser positiva.');
       const sp = P.buildMeas(V, 'm_'); const A = V.n('A'), B = V.n('B');
       const mc = V.b('mc') ? { n: Math.min(2e6, Math.round(V.n('mcn', { pos: 1 }))), seed: Math.round(V.n('seed')) } : null;
@@ -3160,9 +3162,34 @@ const P = (function () {
         R.sec('Contraste por Monte Carlo').ans('Por simulación (Monte Carlo).', `Procediendo por ${f(mc.n)} simulaciones de Monte Carlo se obtiene 𝔼(y) ≈ ${f(M.mean)}, σ(y) ≈ ${f(M.sd)} y ${RN} ≈ ${f(rm)}${extra.length ? ', ' + extra.map(e => `${rn(e)} ≈ ${f(T.risk(M, e))}`).join(', ') : ''}, de donde Π(y) ≈ ${f(Pm)}. (Valores exactos: ${f(Ey)}, ${f(sdy)} y ${f(rho)}.)`);
         R.note('Monte Carlo cambia con la semilla: diferencias del 1 % en el CVaR son normales. Por eso los valores del examen (simulados) no coinciden exactamente con los exactos.');
       }
+      // Limitaciones como apartados separados («vuelva a determinar la prima si…»)
+      if (sepLim) {
+        const lims = [FIn !== null ? { k: 'F', v: FIn } : null, LIn !== null ? { k: 'L', v: LIn } : null, dIn > 0 ? { k: 'd', v: dIn } : null].filter(Boolean);
+        lims.forEach(lm => {
+          const rr = T.compound({ freq: Nb.D, sev: Sb.D, d: lm.k === 'd' ? lm.v : 0, L: lm.k === 'L' ? lm.v : null, F: lm.k === 'F' ? lm.v : null });
+          const DD = rr.dist, E_ = lm.k === 'F' ? DD.mean : rr.Ey, rho_ = T.risk(DD, sp), P_ = A * E_ + B * rho_, pl_ = DD.sf(P_), dP = P_ - Pi;
+          const tit = lm.k === 'F' ? `Con indemnización máxima anual F = ${f(lm.v)}` : lm.k === 'L' ? `Con indemnización máxima por siniestro L = ${f(lm.v)}` : `Con franquicia por siniestro d = ${f(lm.v)}`;
+          const ePay = lm.k === 'd' ? `∫<sub>${f(lm.v)}</sub><sup>∞</sup>(1 − F<sub>S</sub>(x))dx` : `∫<sub>0</sub><sup>${f(lm.v)}</sup>(1 − F<sub>S</sub>(x))dx`;
+          const bE = Sb.D.mean, exp1 = Sb.fam === 'exponencial' ? (lm.k === 'd' ? ` = β·e<sup>−d/β</sup> = ${f(bE)} × e<sup>−${f(lm.v)}/${f(bE)}</sup>` : lm.k === 'L' ? ` = β(1 − e<sup>−L/β</sup>) = ${f(bE)} × (1 − e<sup>−${f(lm.v)}/${f(bE)}</sup>)` : '') : '';
+          let plan;
+          if (lm.k === 'F') plan = `Ahora la compañía paga como máximo ${f(lm.v)} al año: la indemnización anual es min{y, ${f(lm.v)}}, con y el coste agregado de antes. Su esperanza es` +
+            eq(`𝔼(min{y, ${f(lm.v)}}) = 𝔼(y) − 𝔼((y − ${f(lm.v)})<sup>+</sup>) = ${f(r.Ey)} − ${f(r.Ey - E_)} = ${vv(E_)}`) + `y su desviación ${vv(DD.sd)}. Los años con y ≥ ${f(lm.v)} (probabilidad ${f(DD.pAt(lm.v))}) la compañía paga exactamente ${f(lm.v)}.`;
+          else plan = `Ahora cada siniestro paga P = ${lm.k === 'L' ? `min{S, ${f(lm.v)}}` : `(S − ${f(lm.v)})<sup>+</sup>`} en lugar de S. Sus momentos son` +
+            eq(`𝔼(P) = ${ePay}${exp1} = ${vv(rr.EP)}; &nbsp; σ²(P) = ${vv(rr.VP)}`) + `y, con la misma frecuencia,` +
+            eq(`𝔼(y) = 𝔼(N)𝔼(P) = ${f(rr.EN)} × ${f(rr.EP)} = ${vv(E_)}<br>σ²(y) = 𝔼(N)σ²(P) + σ²(N)𝔼(P)² = ${f(rr.EN)} × ${f(rr.VP)} + ${f(rr.VN)} × ${f(rr.EP)}² = ${f(rr.Vy)} ⇒ σ(y) = ${vv(rr.sdy)}`);
+          const capTxt = lm.k === 'F' && sp.type === 'CVaR' && DD.pAt(lm.v) >= sp.mu - 1e-12 ? `Como IP(y ≥ ${f(lm.v)}) = ${f(DD.pAt(lm.v))} ≥ μ = ${f(sp.mu)}, en el ${T.fmtPctLevel(sp.mu)} de peores años la compañía paga siempre ${f(lm.v)}:` + eq(`${RN} = ${vv(rho_)}`) : eq(P.genExplain(sp, DD, rho_, 'compuesta').replace(/ \(ec\. [\d, ]+\)/g, ''));
+          const ks = lm.k === 'F' ? '_F' : lm.k === 'L' ? '_L' : '_d';
+          R.key('E' + ks, E_).key('rho' + ks, rho_).key('prima' + ks, P_).key('ploss' + ks, pl_);
+          if (lims.length === 1) R.key('E', E_).key('rho', rho_).key('prima', P_).key('ploss', pl_);
+          R.sec(tit).ans('Planteamiento.', plan).ans(`${RN}.`, capTxt)
+            .ans('Prima.', `Con el mismo principio,` + eq(`Π = ${f(A)} × ${f(E_)} + ${f(B)} × ${f(rho_)} = ${vv(P_)}`) + `Frente a la prima sin limitación, ${f(Pi)}, ${dP < 0 ? 'baja' : 'sube'} ${f(Math.abs(dP))} (${(Math.abs(dP) / Pi * 100).toFixed(1).replace('.', ',')} %)${dP < 0 && rho_ < rho ? `, sobre todo porque baja el riesgo (${f(rho)} → ${f(rho_)}): la limitación corta la cola, que es lo que penaliza la medida` : ''}.`)
+            .ans('Probabilidad de pérdida con esta prima.', eq(`IP(pérdida) = IP(${lm.k === 'F' ? `min{y, ${f(lm.v)}}` : 'y'} > ${f(P_)}) = ${vv(pl_)}`));
+          R.tile(tit.replace('Con ', 'Prima con '), P_, { main: true });
+        });
+      }
       return R;
     },
-    examples: [
+    examples: ((xs) => xs.map(x => { const v = x.values; if ((v.d || v.L || v.F) && !v.limMode) v.limMode = ['j26-2c', 'j26-2d', 'e17-3c', 'j25-3b'].includes(x.id) ? 'sep' : 'base'; return x; }))([
       { id: 'p12', label: 'Propuesto 12 · N ∈ {0, 1, 2} (0,7; 0,2; 0,1), severidad suma de 3 exponenciales de media 2; Π con VaR 90 %, CVaR 99 % y 𝔈₀,₂', values: { N_fam: 'tabla', N_tx: '0; 1; 2', N_tp: '0,7; 0,2; 0,1', S_fam: 'gamma', S_gamma_mode: 'sum', S_gamma_sum_k: '3', S_gamma_sum_b: '2', m_rho: 'VaR', m_lvl: '90', A: '1,04', B: '0,015', extra: 'CVaR 99; Expectil 0,2' } },
       { id: 'p13', label: 'Propuesto 13 · como el 12 con N Poisson(0,5) y franquicia U = 3', values: { N_fam: 'poisson', N_poisson_p_lam: '0,5', S_fam: 'gamma', S_gamma_mode: 'sum', S_gamma_sum_k: '3', S_gamma_sum_b: '2', d: '3', m_rho: 'VaR', m_lvl: '90', A: '1,04', B: '0,015', extra: 'CVaR 99; Expectil 0,2' } },
       { id: 'p21', label: 'Propuesto 21 · cartera BN(800; 0,2), severidad suma de 3 exponenciales de media 5, Π = 1,15𝔼 + 0,25CVaR95', values: { N_fam: 'binneg', N_binneg_mode: 'p', N_binneg_p_a: '800', N_binneg_p_th: '0,2', S_fam: 'gamma', S_gamma_mode: 'sum', S_gamma_sum_k: '3', S_gamma_sum_b: '5', m_rho: 'CVaR', m_lvl: '95', A: '1,15', B: '0,25', apRel: true } },
@@ -3191,6 +3218,10 @@ const P = (function () {
         expect: [{ k: 'rho', l: 'VaR<sub>99%</sub>(−y)', v: 3355.719746, src: 'fórmula cerrada' }, { k: 'prima', l: 'Π(y)', v: 1910.571975 }] },
       { id: 'e17-3ab', label: 'Enero 2017 · Ej. 3a-b · BN(3; 0,5), exponencial(1000), 0,5CVaR80 + 0,5CVaR90', values: { N_fam: 'binneg', N_binneg_mode: 'p', N_binneg_p_a: '3', N_binneg_p_th: '0,5', S_fam: 'exponencial', S_exponencial_p_b: '1000', m_rho: 'WCVaR', m_wl: '80; 90', m_wk: '0,5; 0,5', A: '1,05', B: '0,1', gfrac: '0,5' } },
       { id: 'e17-3c', label: 'Enero 2017 · Ej. 3c · con franquicia de 800', values: { N_fam: 'binneg', N_binneg_mode: 'p', N_binneg_p_a: '3', N_binneg_p_th: '0,5', S_fam: 'exponencial', S_exponencial_p_b: '1000', d: '800', m_rho: 'WCVaR', m_wl: '80; 90', m_wk: '0,5; 0,5', A: '1,05', B: '0,1' } },
+      {
+        id: 'j26-2', label: 'Junio 2026 · Ej. 2 completo · a) prima, b) riesgo, c) cota anual 3000, d) cota por siniestro 1200', values: { N_fam: 'binneg', N_binneg_mode: 'p', N_binneg_p_a: '1', N_binneg_p_th: '0,4', S_fam: 'lognormal', S_lognormal_mode: 'mom', S_lognormal_mom_E: '1000', S_lognormal_mom_sd: '250', m_rho: 'CVaR', m_lvl: '95', A: '1,03', B: '0,05', limMode: 'sep', F: '3000', L: '1200' },
+        expect: [{ k: 'prima_F', l: 'Π con F = 3000', v: 1344.795601 }, { k: 'prima_L', l: 'Π con L = 1200', v: 1851.963488 }]
+      },
       {
         id: 'j26-2ab', label: 'Junio 2026 · Ej. 2a-b · BN(1; 0,4) y log-normal(1000; 250)',
         values: { N_fam: 'binneg', N_binneg_mode: 'p', N_binneg_p_a: '1', N_binneg_p_th: '0,4', S_fam: 'lognormal', S_lognormal_mode: 'mom', S_lognormal_mom_E: '1000', S_lognormal_mom_sd: '250', m_rho: 'CVaR', m_lvl: '95', A: '1,03', B: '0,05' },
@@ -3266,7 +3297,7 @@ const P = (function () {
         note: 'La prima de referencia es la prima a priori calculada con el ejemplo anterior (valores exactos): así sale directamente el % de reducción.',
         expect: [{ k: 'prima', l: 'Π(y) a posteriori', v: 87.84963941, src: 'Monte Carlo (Ej_3b_2)' }]
       }
-    ]
+    ])
   });
 
   /* ═════════ T3 · Momentos: severidad por tipos y coste agregado ═════════ */
@@ -5676,8 +5707,8 @@ const VIEWS = (function () {
     ['Junio 2026', '1a', 'Recargos de la cartera y de cada póliza con 𝔈₀,₃', 8, 't8-recargos', 'j26-1'],
     ['Junio 2026', '1b', 'μ del expectil para recargo máximo del 10 %', 8, 't8-recargos', 'j26-1b'],
     ['Junio 2026', '2a-b', 'BN + log-normal, prima con CVaR95, riesgo del asegurador', 3, 't3-agregado', 'j26-2ab'],
-    ['Junio 2026', '2c', 'Indemnización máxima anual 3000', 3, 't3-agregado', 'j26-2c'],
-    ['Junio 2026', '2d', 'Indemnización máxima por siniestro 1200', 3, 't3-agregado', 'j26-2d'],
+    ['Junio 2026', '2c', 'Indemnización máxima anual 3000', 3, 't3-agregado', 'j26-2'],
+    ['Junio 2026', '2d', 'Indemnización máxima por siniestro 1200', 3, 't3-agregado', 'j26-2'],
     ['Junio 2026', '3', 'Bonus-malus gamma-Poisson (con letras)', 10, 't10-cred', 'j26-3'],
     ['Enero 2026', '1a, 1c', 'Recargos de la cartera y de cada póliza (CVaR95), con reaseguro', 8, 't8-recargos', 'e26-1'],
     ['Enero 2026', '1b-c', 'Reaseguro y_r = 0,9y − 0,5(y − 1.700.000)⁺', 5, 't8-recargos', 'e26-1-re'],

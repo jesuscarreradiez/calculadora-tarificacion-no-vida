@@ -158,7 +158,7 @@ for i in range(26):
     if mod == 2: L = round(smean * float(rng.uniform(1, 2.5)), 1); vals['L'] = ES(L)
     if mod == 3: EN, _ = freq_moments(fr); F = round(EN * smean * float(rng.uniform(1.5, 3)), 1); vals['F'] = ES(F)
     if mod == 4: EN, _ = freq_moments(fr); Dg = round(EN * smean * float(rng.uniform(0.3, 1)), 1); vals['Dg'] = ES(Dg)
-    vals['extra'] = 'VaR 90; CVaR 90'
+    vals['extra'] = 'VaR 90; CVaR 90'; vals['limMode'] = 'base'
     y = agg_sample(fr, sv, d or 0, L if L else math.inf, F if F else math.inf)
     EN, VN = freq_moments(fr); e1, e2 = sev_moments_pay(sv, d or 0, L if L else math.inf)
     ref = {'E': (EN * e1 if F is None else y.mean(), 'exact' if F is None else 'mc'), 'sd': (math.sqrt(EN * (e2 - e1 * e1) + VN * e1 * e1) if F is None else y.std(), 'exact' if F is None else 'mc'),
