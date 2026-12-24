@@ -417,6 +417,9 @@
           { id: 'n', type: 'num', label: 'Número de pólizas n', def: '', ph: 'opcional' },
           { id: 'epsN', type: 'num', label: 'ε para el n mínimo', def: '', ph: 'p. ej. 5 %', help: 'n mínimo con IP(pérdida) ≤ ε y con ρ(nΠ − Y) ≤ 0' },
           { id: 'nD', type: 'num', label: 'De ellas, con la franquicia anual D', def: '', ph: 'p. ej. 2500 (la mitad)', help: 'Necesita la franquicia anual D del grupo de arriba' },
+          { id: 'nMd', type: 'num', label: 'De ellas, con la franquicia por siniestro d', def: '', ph: 'p. ej. 1000', help: 'Usa la d del apartado «Franquicia e indemnización máxima»' },
+          { id: 'nML', type: 'num', label: 'De ellas, con la indemnización máx. por siniestro L', def: '', ph: 'p. ej. 1000', help: 'Usa la L del apartado «Franquicia e indemnización máxima»' },
+          { id: 'nMF', type: 'num', label: 'De ellas, con la indemnización máx. anual F', def: '', ph: 'opcional', help: 'Usa la F del apartado «Franquicia e indemnización máxima». El resto de pólizas va sin limitación', wide: true },
           { id: 'colOn', type: 'check', label: 'Riesgo colectivo: distribución exacta de la cartera (sin aproximar por la normal) y comparación', def: false, wide: true },
           { id: 'mkOn', type: 'check', label: 'La cartera usa otra medida de riesgo', def: false, wide: true },
           ...P.withShow(P.measFields('mk_', { type: 'CVaR', lvl: '95' }, 'Medida de riesgo de la cartera'), v => v.mkOn),
@@ -694,10 +697,32 @@
             eq(`Prima por póliza = ${rn(spK, '−Y')}/n = ${vv(c.rhoN / n)}; &nbsp; con Π = 𝔼(y) + k·${RN}: k = (${f(c.rhoN / n)} − ${f(Ey)})/${f(rho)} = ${vv((c.rhoN / n - Ey) / rho)}`);
           R.tile(`${rn(spK, '−Y')} de la cartera`, c.rhoN).tile('Prima por póliza (cartera)', c.rhoN / n);
           R.key('rhoCart', c.rhoN).key('kEq', (c.rhoN / n - Ey) / rho);
-          R.sec('Cartera de n pólizas').ans(`Cartera de ${f(n)} pólizas.`, `Con n = ${f(n)} pólizas independientes e idénticas, la siniestralidad de la cartera Y = y₁ + … + y<sub>n</sub> tiene 𝔼(Y) = n𝔼(y) y σ²(Y) = nσ²(y), y por el teorema central del límite es aproximadamente normal (teoría del riesgo individual):` +
+          if (!(V.nOpt('nMd') || V.nOpt('nML') || V.nOpt('nMF'))) R.sec('Cartera de n pólizas').ans(`Cartera de ${f(n)} pólizas.`, `Con n = ${f(n)} pólizas independientes e idénticas, la siniestralidad de la cartera Y = y₁ + … + y<sub>n</sub> tiene 𝔼(Y) = n𝔼(y) y σ²(Y) = nσ²(y), y por el teorema central del límite es aproximadamente normal (teoría del riesgo individual):` +
             eq(`𝔼(Y) = ${f(n)} × ${f(Ey)} = ${f(c.mN)}; &nbsp; σ(Y) = √n·σ(y) = √${f(n)} × ${f(sdy)} = ${f(c.sN)}`) + `Para la normal estándar, ${spK.type === 'Entropica' ? `ρ(−ỹ) = ${f(c.r01)}` : P.std01Explain(spK)}, luego` +
             eq(`${rn(spK, '−Y')} = 𝔼(Y) + σ(Y)·ρ(−ỹ) = ${f(c.mN)} + ${f(c.sN)} × ${f(c.r01)} = ${vv(c.rhoN)}`) +
             `La prima de toda la cartera es ${f(c.rhoN)}, es decir, ${f(c.rhoN)}/${f(n)} = ${vv(c.rhoN / n)} por póliza. Escrita como Π = 𝔼(y) + k·${RN}: k = (${f(c.rhoN / n)} − ${f(Ey)})/${f(rho)} = ${vv((c.rhoN / n - Ey) / rho)}, mucho menor que en la póliza aislada gracias a la diversificación.`);
+          const nMd = V.nOpt('nMd') || 0, nML = V.nOpt('nML') || 0, nMF = V.nOpt('nMF') || 0;
+          if (nMd || nML || nMF) {
+            if (nMd && !(dIn > 0)) throw new Error('Para las pólizas con franquicia, escribe la franquicia por siniestro d en «Franquicia e indemnización máxima».');
+            if (nML && LIn === null) throw new Error('Para las pólizas con indemnización máxima por siniestro, escribe L en «Franquicia e indemnización máxima».');
+            if (nMF && FIn === null) throw new Error('Para las pólizas con indemnización máxima anual, escribe F en «Franquicia e indemnización máxima».');
+            const n0 = n - nMd - nML - nMF; if (n0 < 0) throw new Error('Las pólizas con limitaciones suman más que n.');
+            const r0 = T.compound({ freq: Nb.D, sev: Sb.D });
+            const mods = [{ lab: 'sin limitación', n: n0, E: r0.Ey, sd: r0.sdy }];
+            if (nMd) { const q = T.compound({ freq: Nb.D, sev: Sb.D, d: dIn }); mods.push({ lab: `con franquicia por siniestro ${f(dIn)}`, n: nMd, E: q.Ey, sd: q.sdy }); }
+            if (nML) { const q = T.compound({ freq: Nb.D, sev: Sb.D, L: LIn }); mods.push({ lab: `con indemnización máxima por siniestro ${f(LIn)}`, n: nML, E: q.Ey, sd: q.sdy }); }
+            if (nMF) { const q = T.compound({ freq: Nb.D, sev: Sb.D, F: FIn }); mods.push({ lab: `con indemnización máxima anual ${f(FIn)}`, n: nMF, E: q.dist.mean, sd: q.dist.sd }); }
+            const ms = mods.filter(x => x.n > 0), mT = ms.reduce((a, x) => a + x.n * x.E, 0), vT = ms.reduce((a, x) => a + x.n * x.sd * x.sd, 0), sT = Math.sqrt(vT);
+            const r01m = T.rhoStd(spK), rhoT = mT + r01m * sT;
+            R.key('mMix', mT).key('sMix', sT).key('rhoMix', rhoT);
+            R.tile(`${rn(spK, '−Y')} de la cartera mixta`, rhoT, { main: true });
+            R.sec('Cartera con varias modalidades').ans('Distribución de la cartera.', `La cartera mezcla ${ms.length} modalidades de póliza, todas independientes. Cada modalidad tiene su media y su desviación (calculadas con su limitación):` +
+              eq(ms.map(x => `${f(x.n)} pólizas ${x.lab}: 𝔼 = ${f(x.E)}, σ = ${f(x.sd)}`).join('<br>')) +
+              `Por la teoría del riesgo individual, la indemnización global Y es la suma de todas, con media la suma de las medias y varianza la suma de las varianzas:` +
+              eq(`𝔼(Y) = ${ms.map(x => `${f(x.n)} × ${f(x.E)}`).join(' + ')} = ${vv(mT)}<br>σ²(Y) = ${ms.map(x => `${f(x.n)} × ${f(x.sd)}²`).join(' + ')} = ${f(vT)} ⇒ σ(Y) = ${vv(sT)}`) +
+              `y, por el teorema central del límite, Y ≈ N(${f(mT)}; ${f(sT)}).`)
+              .ans(`${rn(spK, '−Y')}.`, `Para la normal estándar, ${P.std01Explain(spK)}, así que` + eq(`${rn(spK, '−Y')} = 𝔼(Y) + σ(Y)·ρ(−ỹ) = ${f(mT)} + ${f(sT)} × ${f(r01m)} = ${vv(rhoT)}`));
+          }
           if (V.b('crOn')) {
             const DN = T.normal(c.mN, c.sN);
             const k0 = R.key; R.key = function (k, v) { return k0.call(this, 'cr_' + k, v); };
@@ -758,7 +783,7 @@
       }
       // Limitaciones como apartados separados («vuelva a determinar la prima si…»)
       if (sepLim) {
-        const lims = [FIn !== null ? { k: 'F', v: FIn } : null, LIn !== null ? { k: 'L', v: LIn } : null, dIn > 0 ? { k: 'd', v: dIn } : null].filter(Boolean);
+        const lims = [dIn > 0 ? { k: 'd', v: dIn } : null, FIn !== null ? { k: 'F', v: FIn } : null, LIn !== null ? { k: 'L', v: LIn } : null].filter(Boolean);
         lims.forEach(lm => {
           const rr = T.compound({ freq: Nb.D, sev: Sb.D, d: lm.k === 'd' ? lm.v : 0, L: lm.k === 'L' ? lm.v : null, F: lm.k === 'F' ? lm.v : null });
           const DD = rr.dist, E_ = lm.k === 'F' ? DD.mean : rr.Ey, rho_ = T.risk(DD, sp), P_ = A * E_ + B * rho_, pl_ = DD.sf(P_), dP = P_ - Pi;
@@ -858,6 +883,9 @@
       {
         id: 'e24-3', label: 'Enero 2024 · Ej. 3 · BN(1; 1/2), suma de 2 exponenciales(100), franquicia 100, 1.800 pólizas',
         values: { N_fam: 'binneg', N_binneg_mode: 'p', N_binneg_p_a: '1', N_binneg_p_th: '1/2', S_fam: 'gamma', S_gamma_mode: 'sum', S_gamma_sum_k: '2', S_gamma_sum_b: '100', d: '100', m_rho: 'CVaR', m_lvl: '95', A: '1,05', B: '0,04', n: '1800' }
+      },
+      {
+        id: 'e23-3c', label: 'Enero 2023 · Ej. 3c · 1.000 pólizas de cada modalidad (sin, franquicia 40, máximo 120): distribución y CVaR 90 %', values: { N_fam: 'binneg', N_binneg_mode: 'p', N_binneg_p_a: '1', N_binneg_p_th: '1/2', S_fam: 'exponencial', S_exponencial_p_b: '100', m_rho: 'CVaR', m_lvl: '90', A: '1', B: '0', limMode: 'sep', d: '40', L: '120', n: '3000', nMd: '1000', nML: '1000' }
       },
       {
         id: 'e23-3i', label: 'Enero 2023 · Ej. 3 (i) · BN(1; 1/2), exponencial(100), k mínimo para IP(pérdida) < 20 %',

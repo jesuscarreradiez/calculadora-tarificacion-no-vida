@@ -65,7 +65,7 @@ const VIEWS = (function () {
     ['Junio 2023', '4', 'Regresión logística por MV a partir de casos favorables (falta el PDF; se resuelve con «Casos favorables» + MV)', 11, 't11-reg', null],
     ['Enero 2023', '2a', 'Recargos con SW₁', 8, 't8-recargos', 'e23-2'],
     ['Enero 2023', '2b-c', 'Compara cuota-parte, stop-loss y mixto', 5, 't8-recargos', 'e23-2b'],
-    ['Enero 2023', '3', 'BN + exponencial: franquicia, límite, k mínimo', 3, 't3-agregado', 'e23-3i'],
+    ['Enero 2023', '3a-b', 'BN + exponencial: franquicia, límite, k mínimo', 3, 't3-agregado', 'e23-3i'], ['Enero 2023', '3c', 'Cartera con 1.000 pólizas de cada modalidad: distribución y CVaR90', 3, 't3-agregado', 'e23-3c'],
     ['Enero 2023', '4b', 'Bonus-malus Gamma–Poisson', 10, 't10-cred', 'e23-4b'], ['Enero 2023', '4c', 'IP(N = 0) beta y resto proporcional', 10, 't10-cred', 'e23-4c'],
     ['Enero 2022', '2a-b', 'Recargos con CVaR99 y con stop-loss', 8, 't8-recargos', 'e22-2'],
     ['Enero 2022', '2b', 'Stop-loss (y − 1.550.000)⁺, k₁ = k₂ = 1 %', 5, 't8-recargos', 'e22-2b'],
@@ -274,7 +274,7 @@ const VIEWS = (function () {
   };
   for (const [id, m] of Object.entries(META)) { const t = UI.toolById(id); if (t) Object.assign(t, m); }
   const ORD = {
-    't3-agregado': ['Franquicia anual', 'Probabilidad de ganar', 'Condicionando al número de siniestros', 'Recargo mínimo', 'Pérdidas superiores', 'Cartera de n pólizas', 'Cartera con reaseguro', 'Número mínimo de pólizas', 'Cartera con parte', 'Riesgo colectivo', 'Segunda prima', 'Distribución del coste global', 'Distribución exacta por Panjer', 'Otras medidas de riesgo', 'Relación entre recargos', 'Contraste por Monte Carlo'],
+    't3-agregado': ['Con ', 'Franquicia anual', 'Probabilidad de ganar', 'Condicionando al número de siniestros', 'Recargo mínimo', 'Pérdidas superiores', 'Cartera de n pólizas', 'Cartera con reaseguro', 'Número mínimo de pólizas', 'Cartera con parte', 'Riesgo colectivo', 'Segunda prima', 'Distribución del coste global', 'Distribución exacta por Panjer', 'Otras medidas de riesgo', 'Relación entre recargos', 'Contraste por Monte Carlo'],
     't8-recargos': ['Medida en función del nivel',  'Recargos de cada póliza', 'Recargos con k₁ o k₂ fijado', 'Reaseguro: comonotonía', 'Comonotonía', 'Tratado', 'Riesgo del tratado', 'Precio del reaseguro', 'Recargos con reaseguro', 'Dos carteras', 'Reaseguro óptimo', 'Inversión de las primas', 'Parámetro de la medida', 'Apreciación'],
     't10-cred': ['Bonus-malus', '¿Qué observación', 'Años sin siniestros', 'Prima con severidad', 'Peso de la información', 'Comparación con Bühlmann'],
     't3-tipos': ['Asegurado genérico', 'Asegurado observado', 'Credibilidad de Bühlmann', 'Cuadro por grupo'],
