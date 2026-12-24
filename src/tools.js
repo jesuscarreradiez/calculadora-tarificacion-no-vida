@@ -379,7 +379,7 @@
         ]
       },
       {
-        title: 'Apartado · Franquicia e indemnizaciones máximas', optional: true, openIf: v => v.d || v.L || v.F || v.Dg, fields: [
+        title: 'Apartado · Franquicia e indemnización máxima (cota o límite, por siniestro o anual)', optional: true, openIf: v => v.d || v.L || v.F || v.Dg, fields: [
           { id: 'd', type: 'num', label: 'Franquicia por siniestro d', def: '', ph: 'sin franquicia', help: 'Cada siniestro paga (S − d)⁺' },
           { id: 'L', type: 'num', label: 'Indemnización máx. por siniestro', def: '', ph: 'sin límite', help: 'Cada siniestro paga min{S, L}' },
           { id: 'F', type: 'num', label: 'Indemnización máx. anual F', def: '', ph: 'sin límite', help: 'Se paga min{y, F}', wide: true },
@@ -519,6 +519,13 @@
         if (A !== 1 || B !== 0) {
           R.uses('prima66');
           R.ans('Prima.', `Con el principio de prima dado,` + eq(`Π(y) = ${f(A)}·𝔼(y) + ${f(B)}·${RN} = ${f(A)} × ${f(Ey)} + ${f(B)} × ${f(rho)} = ${vv(Pi)}`));
+          if (F !== null || L !== null || d) {
+            const r0 = T.compound({ freq: Nb.D, sev: Sb.D }), rho0 = T.risk(r0.dist, sp), P00 = A * r0.Ey + B * rho0, dP = Pi - P00;
+            const lim = [d ? `franquicia ${f(d)}` : '', L !== null ? `indemnización máxima por siniestro ${f(L)}` : '', F !== null ? `indemnización máxima anual ${f(F)}` : ''].filter(Boolean).join(' y ');
+            R.key('prima0', P00).key('dPrima', dP);
+            R.ans('Comparación con la prima sin la limitación.', `Sin la ${lim}, 𝔼(y) = ${f(r0.Ey)} y ${RN} = ${f(rho0)}, así que` + eq(`Π sin limitación = ${f(A)} × ${f(r0.Ey)} + ${f(B)} × ${f(rho0)} = ${vv(P00)}`) +
+              `Con la ${lim} la prima ${dP < 0 ? 'baja' : 'sube'} a ${f(Pi)}: ${dP < 0 ? '−' : '+'}${f(Math.abs(dP))} (${(Math.abs(dP) / P00 * 100).toFixed(1).replace('.', ',')} %). ${dP < 0 ? `Sobre todo baja la parte de riesgo (${f(rho0)} → ${f(rho)}), porque el límite corta la cola, que es lo que penaliza la medida de riesgo.` : ''}`);
+          }
           R.uses('trasl');
           R.ans('Riesgo del asegurador.', `Por la invarianza por traslaciones, ${rn(sp, 'Π(y) − y')} = ${RN} − Π(y) = ${f(rho)} − ${f(Pi)} = ${vv(rho - Pi)}.` +
             (rho - Pi > 0 ? ` El asegurador acepta una prima que le deja un riesgo tan superior a cero porque ese riesgo se mitiga diversificando con otros asegurados: tras cobrar las primas, el riesgo global de la cartera debe ser nulo o negativo.` : ` La prima cubre el riesgo de la póliza.`));
