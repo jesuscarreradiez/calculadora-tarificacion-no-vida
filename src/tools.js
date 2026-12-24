@@ -419,7 +419,12 @@
           { id: 'nD', type: 'num', label: 'De ellas, con la franquicia anual D', def: '', ph: 'p. ej. 2500 (la mitad)', help: 'Necesita la franquicia anual D del grupo de arriba' },
           { id: 'colOn', type: 'check', label: 'Riesgo colectivo: distribución exacta de la cartera (sin aproximar por la normal) y comparación', def: false, wide: true },
           { id: 'mkOn', type: 'check', label: 'La cartera usa otra medida de riesgo', def: false, wide: true },
-          ...P.withShow(P.measFields('mk_', { type: 'CVaR', lvl: '95' }, 'Medida de riesgo de la cartera'), v => v.mkOn)
+          ...P.withShow(P.measFields('mk_', { type: 'CVaR', lvl: '95' }, 'Medida de riesgo de la cartera'), v => v.mkOn),
+          { id: 'crOn', type: 'check', label: 'Reaseguro sobre la cartera: prima de toda la cartera con el tratado (como en «Recargos»)', def: false, wide: true, show: v => v.n },
+          { id: 'crTr', type: 'text', label: 'Tratado (cópialo tal cual del enunciado)', def: '(y − 950.000)+ − (y − 1.150.000)+', wide: true, show: v => v.n && v.crOn, help: 'y es aquí la siniestralidad de toda la cartera. Ej.: 0,2y · retención 80 % · (y − U)+ · (y − 1,05𝔼(y))+' },
+          { id: 'crT', type: 'sel', label: 'La expresión es', def: 'c', opts: [['c', 'el riesgo cedido y_c'], ['r', 'el riesgo retenido y_r']], show: v => v.n && v.crOn },
+          { id: 'crK1', type: 'num', label: 'k₁ʳ de la reaseguradora', def: '0,02', show: v => v.n && v.crOn, help: 'Π_r = (1 + k₁ʳ)𝔼(y_c) + k₂ʳρ(−y_c). «1,02𝔼(y)» ⇒ k₁ʳ = 0,02, k₂ʳ = 0' },
+          { id: 'crK2', type: 'num', label: 'k₂ʳ de la reaseguradora', def: '0', show: v => v.n && v.crOn }
         ]
       },
       {
@@ -693,6 +698,11 @@
             eq(`𝔼(Y) = ${f(n)} × ${f(Ey)} = ${f(c.mN)}; &nbsp; σ(Y) = √n·σ(y) = √${f(n)} × ${f(sdy)} = ${f(c.sN)}`) + `Para la normal estándar, ${spK.type === 'Entropica' ? `ρ(−ỹ) = ${f(c.r01)}` : P.std01Explain(spK)}, luego` +
             eq(`${rn(spK, '−Y')} = 𝔼(Y) + σ(Y)·ρ(−ỹ) = ${f(c.mN)} + ${f(c.sN)} × ${f(c.r01)} = ${vv(c.rhoN)}`) +
             `La prima de toda la cartera es ${f(c.rhoN)}, es decir, ${f(c.rhoN)}/${f(n)} = ${vv(c.rhoN / n)} por póliza. Escrita como Π = 𝔼(y) + k·${RN}: k = (${f(c.rhoN / n)} − ${f(Ey)})/${f(rho)} = ${vv((c.rhoN / n - Ey) / rho)}, mucho menor que en la póliza aislada gracias a la diversificación.`);
+          if (V.b('crOn')) {
+            const DN = T.normal(c.mN, c.sN);
+            const k0 = R.key; R.key = function (k, v) { return k0.call(this, 'cr_' + k, v); };
+            try { P.reaMulti(R, { src: { D: DN, normal: true, m: c.mN, s: c.sN, ex: '', kind: 'normal', rhoY: c.rhoN }, sp: spK, spR: null, R0: 0, k1: V.n('crK1'), k2: V.n('crK2'), trs: [{ e: V.s('crTr'), t: V.s('crT') }], rec: true, inline: true, secPre: 'Cartera con reaseguro · ' }); } finally { R.key = k0; }
+          }
           if (c.ploss !== null) {
             html += eq(`IP(pérdida de la cartera) = IP(Y > nΠ) = 1 − Φ(√n(Π − 𝔼(y))/σ(y)) = 1 − Φ(${f(Math.sqrt(n) * (Pi - Ey) / sdy, 8)}) = ${vv(c.ploss)}`);
             R.tile('IP(pérdida) de la cartera', c.ploss);
@@ -841,8 +851,8 @@
         values: { N_fam: 'binneg', N_binneg_mode: 'p', N_binneg_p_a: '1', N_binneg_p_th: '1/4', S_fam: 'gamma', S_gamma_mode: 'sum', S_gamma_sum_k: '3', S_gamma_sum_b: '70', d: '100', m_rho: 'CVaR', m_lvl: '95', A: '1,05', B: '0,02', epsN: '5%' }
       },
       {
-        id: 'j23-2', label: 'Junio 2023 · Ej. 2a-b · BN(1,1; 0,5), log-normal(100; 150), 10.000 pólizas',
-        values: { N_fam: 'binneg', N_binneg_mode: 'p', N_binneg_p_a: '1,1', N_binneg_p_th: '0,5', S_fam: 'lognormal', S_lognormal_mode: 'mom', S_lognormal_mom_E: '100', S_lognormal_mom_sd: '150', m_rho: 'CVaR', m_lvl: '94', A: '1', B: '0', n: '10000' },
+        id: 'j23-2', label: 'Junio 2023 · Ej. 2 · BN(1,1; 0,5), log-normal(100; 150), 10.000 pólizas y reaseguro de la cartera',
+        values: { crOn: true, crTr: '(y − 950.000)+ − (y − 1.150.000)+', crT: 'c', crK1: '0,02', crK2: '0', N_fam: 'binneg', N_binneg_mode: 'p', N_binneg_p_a: '1,1', N_binneg_p_th: '0,5', S_fam: 'lognormal', S_lognormal_mode: 'mom', S_lognormal_mom_E: '100', S_lognormal_mom_sd: '150', m_rho: 'CVaR', m_lvl: '94', A: '1', B: '0', n: '10000' },
         expect: [{ k: 'E', l: '𝔼(y)', v: 110 }, { k: 'sd', l: 'σ(y)', v: 216.2174831 }, { k: 'rho', l: 'CVaR<sub>94%</sub>(−y)', v: 766.0145962, src: 'Monte Carlo (Ej_2a)' }, { k: 'rhoCart', l: 'CVaR<sub>94%</sub> de la cartera', v: 1142927.457, src: 'aprox. normal' }, { k: 'kEq', l: 'k de cada póliza', v: 0.005604, src: '' }]
       },
       {
@@ -1710,7 +1720,7 @@
       eq(`Recargos máximos de la cartera (avance del tema 8): seguridad (k₂ = 0) = Π/𝔼(y) − 1 = ${vv(prima / EY - 1)}; riesgo (k₁ = 0) = (Π − 𝔼(y))/${rn(sp)} = ${vv((prima - EY) / rhoY)}; riesgo (k₁ = −1) = Π/${rn(sp)} = ${vv(prima / rhoY)}`));
     {
       const pre = idx > 1 || R.__multi ? `Tratado ${idx}. ` : '';
-      R.sec(R.__multi ? `Tratado ${idx}: comonotonía` : 'Comonotonía');
+      R.sec((R.__secPre || '') + (R.__multi ? `Tratado ${idx}: comonotonía` : 'Comonotonía'));
       R.uses('rea58', 'comono');
       R.ans(pre + 'Comonotonía (requerimientos del reaseguro).', P.comonoAns(yc, yr, tipo).html);
       let t = `Su esperanza, por la linealidad de la esperanza, es` + e;
@@ -1722,7 +1732,7 @@
       } else if (sp.type === 'Expectil') { const cc = (1 - 2 * sp.mu) / sp.mu, sl = C.SL(rhoc);
         t += `${rn(sp)} no es comonótona aditiva, así que el riesgo cedido no es la suma de los riesgos de sus partes y se calcula directamente sobre la distribución de y<sub>c</sub>: el expectil es el valor z que cumple` + eq(`z = 𝔼(y<sub>c</sub>) + ((1 − 2μ)/μ)·𝔼((y<sub>c</sub> − z)<sup>+</sup>) = ${f(Eyc)} + ${f(cc)}·𝔼((y<sub>c</sub> − z)<sup>+</sup>)`) + `Resolviendo numéricamente, ${rn(sp, '−y<sub>c</sub>')} = z = ${vv(rhoc)} (comprobación: ${f(Eyc)} + ${f(cc)} × ${f(sl)} = ${f(Eyc + cc * sl)}).`;
       } else t += `${T.comonotoneAdditive(sp) ? 'El tratado no es comonótono' : rn(sp) + ' no es comonótona aditiva'}, así que el riesgo cedido se calcula directamente sobre la distribución de y<sub>c</sub>:` + eq(P.genExplain(sp, C, rhoc, 'otra').replace(/\(−y\)/g, '(−y<sub>c</sub>)').replace(/ \(ec\. [\d, ]+\)/g, ''));
-      R.sec(R.__multi ? `Tratado ${idx}: ${R.__solo ? 'riesgo' : 'precio y recargos'}` : (R.__solo ? 'Riesgo del tratado' : 'Precio del reaseguro y recargos'));
+      R.sec((R.__secPre || '') + (R.__multi ? `Tratado ${idx}: ${R.__solo ? 'riesgo' : 'precio y recargos'}` : (R.__solo ? 'Riesgo del tratado' : 'Precio del reaseguro y recargos')));
       R.ans(pre + 'Riesgo cedido.', t);
       if (R.__solo) return { Eyc, rhoc, Pr: NaN, net: NaN, Eyr, rhor, prima: NaN, como, segMax: NaN, rMax0: NaN, rMax1: NaN, lab };
       R.uses('prima71');
@@ -1751,7 +1761,7 @@
         `Sin reaseguro, la prima de la cartera (ec. 71) es ${rn(sp)}${R0 ? ' − R₀' : ''} = ${vv(rhoY - R0)}.`);
       R.key('rhoY', rhoY).key('E', EY);
       if (src.normal) R.uses('norm44', 'norm45'); R.uses(MK(sp.type));
-      R.__solo = !!o.solo; R.__multi = trs.length > 1; R.__ap = { adit: !!o.adit, perd: !!o.perd, rec: o.rec !== false };
+      R.__secPre = o.secPre || ''; R.__solo = !!o.solo; R.__multi = trs.length > 1; R.__ap = { adit: !!o.adit, perd: !!o.perd, rec: o.rec !== false };
       if (!o.inline) R.sec('Cartera sin reaseguro');
       if (!o.inline) R.ans('Cartera.', src.ex + (src.normal ? ` Para la normal estándar ỹ ∼ N(0,1), ${P.std01Explain(sp)}. Como la medida es invariante por traslaciones y homogénea,` + eq(`${rn(sp)} = m + s·ρ(N(0,1)) = ${f(src.m)} + ${f(T.rhoStd(sp))} × ${f(src.s)} = ${vv(rhoY)}`) : eq(P.genExplain(sp, D, rhoY, src.kind))) +
         (R.__solo ? '' : `Sin reaseguro, la prima de la cartera es Π = ${rn(sp)} − R₀ = ${f(rhoY)} − ${f(R0)} = ${vv(rhoY - R0)}.`));
@@ -1811,7 +1821,7 @@
         const best = info.reduce((b, z) => z.x.prima < b.x.prima ? z : b), worst = info.reduce((b, z) => z.x.prima > b.x.prima ? z : b);
         const effB = info.reduce((b, z) => z.ef > b.ef ? z : b);
         const kind = x => { const t = x.lab; return /\(y − [^)]*\)/.test(t) ? (/\d,?\d*y(?![^<]*\))/.test(t.replace(/\(y − [^)]*\)<sup>\+<\/sup>/g, '')) ? 'mixto' : 'stop-loss') : 'cuota-parte'; };
-        R.sec('Apreciación');
+        R.sec((R.__secPre || '') + 'Apreciación');
         if (res.length === 1) {
           const z = info[0];
           R.ans('¿Reasegurar o no?', z.ah > 0

@@ -47,7 +47,7 @@
     groups: [
       {
         title: 'Cartera', fields: [
-          { id: 'src', type: 'sel', label: 'Datos', def: 'tabla', opts: [['tabla', 'Tabla de pólizas (nº, coste, desviación, riesgo)'], ['normal', 'Siniestralidad normal N(m; s) ya conocida'], ['dist', 'Otra distribución de y (log-normal, gamma…): para reaseguro']], wide: true },
+          { id: 'src', type: 'sel', label: 'Datos', def: 'tabla', opts: [['tabla', 'Tabla de pólizas (nº, coste, desviación, riesgo)'], ['normal', 'Siniestralidad normal N(m; s) dada en el enunciado (p. ej. «y ∼ N(1.800; 600)», Enero 2014 y 2015 Ej. 5)'], ['dist', 'Otra distribución de y (log-normal, gamma…): para reaseguro']], wide: true },
           ...P.withShow(P.famFields('yd_', P.CF, P.CF_POS, 'lognormal'), v => v.src === 'dist'),
           { id: 'cart', type: 'rows', label: 'Pólizas independientes', cols: [{ id: 'n', label: 'Nº' }, { id: 'E', label: 'Coste esp.' }, { id: 's', label: 'Desviación' }, { id: 'r', label: 'Riesgo', opt: true }], def: C_J25, show: v => v.src === 'tabla', help: '«Riesgo» = ρ(−yᵢ) de cada póliza (sirve para repartir k₂ entre las pólizas).' },
           { id: 'm', type: 'num', label: 'm = 𝔼(y)', def: '15', show: v => v.src === 'normal' },

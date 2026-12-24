@@ -60,7 +60,7 @@ const VIEWS = (function () {
     ['Enero 2024', '4', 'Credibilidad de Bühlmann por momentos', 10, 't10-cred', 'e24-4'],
     ['Enero 2024', '5', 'log(y) con dos factores: lineal, cuantílica 90 % y prima', 11, 't11-reg', 'e24-5'],
     ['Junio 2023', '2a-b', 'BN + log-normal, CVaR94, cartera de 10.000 pólizas', 3, 't3-agregado', 'j23-2'],
-    ['Junio 2023', '2c', 'Reaseguro por capas (y − 950.000)⁺ − (y − 1.150.000)⁺', 5, 't8-recargos', 'j23-2c'],
+    ['Junio 2023', '2c', 'Reaseguro por capas (y − 950.000)⁺ − (y − 1.150.000)⁺ sobre la cartera', 3, 't3-agregado', 'j23-2'],
     ['Junio 2023', '3', 'Dos tipos de asegurados, Bayes y CVaR86', 3, 't3-tipos', 'j23-3'],
     ['Junio 2023', '4', 'Regresión logística por MV a partir de casos favorables (falta el PDF; se resuelve con «Casos favorables» + MV)', 11, 't11-reg', null],
     ['Enero 2023', '2a', 'Recargos con SW₁', 8, 't8-recargos', 'e23-2'],
@@ -274,7 +274,7 @@ const VIEWS = (function () {
   };
   for (const [id, m] of Object.entries(META)) { const t = UI.toolById(id); if (t) Object.assign(t, m); }
   const ORD = {
-    't3-agregado': ['Franquicia anual', 'Probabilidad de ganar', 'Condicionando al número de siniestros', 'Recargo mínimo', 'Pérdidas superiores', 'Cartera de n pólizas', 'Número mínimo de pólizas', 'Cartera con parte', 'Riesgo colectivo', 'Segunda prima', 'Distribución del coste global', 'Distribución exacta por Panjer', 'Otras medidas de riesgo', 'Relación entre recargos', 'Contraste por Monte Carlo'],
+    't3-agregado': ['Franquicia anual', 'Probabilidad de ganar', 'Condicionando al número de siniestros', 'Recargo mínimo', 'Pérdidas superiores', 'Cartera de n pólizas', 'Cartera con reaseguro', 'Número mínimo de pólizas', 'Cartera con parte', 'Riesgo colectivo', 'Segunda prima', 'Distribución del coste global', 'Distribución exacta por Panjer', 'Otras medidas de riesgo', 'Relación entre recargos', 'Contraste por Monte Carlo'],
     't8-recargos': ['Medida en función del nivel',  'Recargos de cada póliza', 'Recargos con k₁ o k₂ fijado', 'Reaseguro: comonotonía', 'Comonotonía', 'Tratado', 'Riesgo del tratado', 'Precio del reaseguro', 'Recargos con reaseguro', 'Dos carteras', 'Reaseguro óptimo', 'Inversión de las primas', 'Parámetro de la medida', 'Apreciación'],
     't10-cred': ['Bonus-malus', '¿Qué observación', 'Años sin siniestros', 'Prima con severidad', 'Peso de la información', 'Comparación con Bühlmann'],
     't3-tipos': ['Asegurado genérico', 'Asegurado observado', 'Credibilidad de Bühlmann', 'Cuadro por grupo'],
