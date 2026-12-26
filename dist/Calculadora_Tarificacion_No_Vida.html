@@ -2793,7 +2793,7 @@ const P = (function () {
       {
         title: 'Medida de riesgo y principio de prima', fields: [
           ...P.measFields('m_'),
-          { id: 'info_p', type: 'info', html: 'Π(y) = a·𝔼(y) + b·ρ(−y). &nbsp;Ej.: 1,05·𝔼(y) + 0,1·CVaR<sub>99%</sub>(−y) ⇒ a = 1,05, b = 0,1. Sin prima: b = 0.' },
+          { id: 'info_p', type: 'info', html: 'Π(y) = a·𝔼(y) + b·ρ(−y). &nbsp;Ej.: 1,05·𝔼(y) + 0,1·CVaR<sub>99%</sub>(−y) ⇒ a = 1,05, b = 0,1.<br>• <b>Principio del valor esperado (PPVE)</b> con recargo de seguridad k₁: Π = (1 + k₁)·𝔼(y) ⇒ a = 1 + k₁, b = 0 (k₁ = 10 % ⇒ a = 1,1, b = 0).<br>• Prima pura (solo 𝔼(y)): a = 1, b = 0.<br>• Si el enunciado da <b>dos principios de prima</b> (p. ej. apartados b) y c)), el primero va aquí y el segundo en «Segunda prima o prima de referencia» (a₂, b₂), con la medida de arriba; las probabilidades de pérdida salen para las dos.' },
           { id: 'A', type: 'num', label: 'a (coeficiente de 𝔼(y))', def: '1,05' },
           { id: 'B', type: 'num', label: 'b (coeficiente de ρ(−y))', def: '0,1' }
         ]
