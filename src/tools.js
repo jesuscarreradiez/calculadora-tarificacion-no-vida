@@ -509,7 +509,17 @@
           }
           const nz = []; for (let n = 1; n <= Nb.D.nmax; n++) if (pm[n] > 0) nz.push(n);
           const single = ok && Sb.fam === 'normal' && nz.length === 1 ? { p1: pm[nz[0]], M: nz[0] * S0.mean, Sd: S0.sd * Math.sqrt(nz[0]) } : null;
-          if (ok) closed = { single, expr: `F<sub>y</sub>(x) = ${f(pm[0])} + ${terms.join(' + ')}`, p0: pm[0], why: Sb.fam === 'exponencial' ? 'la suma de n exponenciales de media β es una Gamma(n; β)' : Sb.fam === 'normal' ? 'la suma de n normales independientes N(m; s) es N(nm; s√n)' : Sb.fam === 'gamma' ? 'la suma de n Gamma(α; β) independientes es Gamma(nα; β)' : 'la severidad es constante' };
+          const dens = [], fexp = [];
+          if (ok) for (let n = 1; n <= Nb.D.nmax; n++) {
+            if (!(pm[n] > 0)) continue;
+            if (Sb.fam === 'normal') { const sd = n === 1 ? f(S0.sd) : `${f(S0.sd)}√${n}`; dens.push(`${f(pm[n])}·φ((x − ${f(n * S0.mean)})/${n === 1 ? sd : '(' + sd + ')'})/${n === 1 ? sd : '(' + sd + ')'}`); }
+            else if (Sb.fam === 'exponencial' || Sb.fam === 'gamma') {
+              const a = n * S0.al, be = S0.be;
+              dens.push(`${f(pm[n])}·${Math.abs(a - 1) < 1e-12 ? '' : `x${Math.abs(a - 2) < 1e-12 ? '' : `<sup>${f(a - 1)}</sup>`}·`}e<sup>−x/${f(be)}</sup>/${Math.abs(a - 1) < 1e-12 ? f(be) : `(${Math.abs(a - Math.round(a)) < 1e-12 ? (Math.round(a) <= 2 ? '' : `${f(Math.round(a) - 1)}!·`) : `Γ(${f(a)})·`}${f(be)}<sup>${f(a)}</sup>)`}`);
+              if (Math.abs(a - Math.round(a)) < 1e-12) { const k = Math.round(a); fexp.push(`${f(pm[n])}·[1 − e<sup>−x/${f(be)}</sup>${k > 1 ? `(${Array.from({ length: k }, (_, j) => j === 0 ? '1' : j === 1 ? `x/${f(be)}` : `(x/${f(be)})<sup>${j}</sup>/${j}!`).join(' + ')})` : ''}]`); }
+            }
+          }
+          if (ok) closed = { dens: dens.length ? dens.join(' + ') : null, fexp: fexp.length ? `F<sub>y</sub>(x) = ${f(pm[0])} + ${fexp.join(' + ')}` : null, single, expr: `F<sub>y</sub>(x) = ${f(pm[0])} + ${terms.join(' + ')}`, p0: pm[0], why: Sb.fam === 'exponencial' ? 'la suma de n exponenciales de media β es una Gamma(n; β)' : Sb.fam === 'normal' ? 'la suma de n normales independientes N(m; s) es N(nm; s√n)' : Sb.fam === 'gamma' ? 'la suma de n Gamma(α; β) independientes es Gamma(nα; β)' : 'la severidad es constante' };
         }
         const ePay = d > 0 && L !== null ? `∫<sub>${f(d)}</sub><sup>${f(d + L)}</sup>(1 − F<sub>S</sub>(x))dx` : d > 0 ? `∫<sub>${f(d)}</sub><sup>∞</sup>(1 − F<sub>S</sub>(x))dx` : `∫<sub>0</sub><sup>${f(L)}</sup>(1 − F<sub>S</sub>(x))dx`;
         const bE = Sb.D.mean, expTxt = Sb.fam === 'exponencial' && d > 0 && L === null ? ` (para la exponencial, por la falta de memoria, 𝔼((S − d)<sup>+</sup>) = β·e<sup>−d/β</sup> = ${f(bE)} × e<sup>−${f(d)}/${f(bE)}</sup>)` : Sb.fam === 'exponencial' && !d && L !== null ? ` (para la exponencial, 𝔼(min{S, L}) = β(1 − e<sup>−L/β</sup>) = ${f(bE)} × (1 − e<sup>−${f(L)}/${f(bE)}</sup>))` : '';
@@ -520,8 +530,12 @@
         R.sec('Coste agregado: media, desviación, riesgo y prima').ans('Media y desviación.', `El coste anual es y = P₁ + … + P<sub>N</sub>, una suma de un número aleatorio N de indemnizaciones independientes e independientes de N.<br>Frecuencia: ${Nb.ex}<br>Severidad: ${Sb.ex}${modTxt}<br>Por la ley de la esperanza total y la de la varianza total (condicionando a N), 𝔼(y) = 𝔼(N)𝔼(${S_}) y σ²(y) = 𝔼(N)σ²(${S_}) + σ²(N)𝔼(${S_})²:` +
           eq(`𝔼(y) = ${f(r.EN)} × ${f(r.EP)} = ${vv(r.Ey)}<br>σ²(y) = ${f(r.EN)} × ${f(r.VP)} + ${f(r.VN)} × ${f(r.EP)}² = ${f(r.Vy)} ⇒ σ(y) = ${vv(r.sdy)}`) +
           (F !== null ? `Como la compañía paga como máximo ${f(F)} al año, la indemnización anual es min{y, ${f(F)}}:` + eq(`𝔼(min{y, ${f(F)}}) = 𝔼(y) − 𝔼((y − ${f(F)})<sup>+</sup>) = ${f(r.Ey)} − ${f(r.Ey - D.mean)} = ${vv(D.mean)}`) + `con desviación ${vv(D.sd)} y IP(y ≥ ${f(F)}) = ${f(D.pAt(F))} (obtenidas de la distribución numérica de y).` : ''));
+        if (closed) R.uses('tpt');
+        if (closed) R.ans('Distribución del coste global.', `Como N solo toma unos pocos valores, la distribución de y sale del teorema de las probabilidades totales, condicionando al número de siniestros: F<sub>y</sub>(x) = Σ IP(N = n)·F<sub>y|N=n</sub>(x). Si N = 0, y = 0; si N = n ≥ 1, y es la suma de n severidades independientes, y ${closed.why}. Por tanto, para x ≥ 0,` +
+          eq(closed.expr) + (closed.fexp ? `que, escrita con la función de distribución de la Erlang, es` + eq(closed.fexp) : '') +
+          `La distribución es mixta: tiene una masa de probabilidad IP(y = 0) = IP(N = 0) = ${f(closed.p0)} en el cero (años sin siniestros) y, para x > 0, ${closed.dens ? 'densidad' : 'una parte continua'}` + (closed.dens ? eq(`f<sub>y</sub>(x) = ${closed.dens}`) : '.') + `Con ella se calculan los percentiles, el VaR y el CVaR.`);
         R.uses(MK(sp.type)); if (r.unit && !(Nb.D.ab && F === null)) R.uses('panjer65');
-        R.ans(`${RN}.`, (closed ? `Como N sólo toma unos pocos valores, la distribución de y se escribe explícitamente por el teorema de las probabilidades totales, F<sub>y</sub>(x) = Σ IP(N = n)·F<sub>y|N=n</sub>(x), sabiendo que ${closed.why}:` + eq(closed.expr + ', x ≥ 0') + `${sp.type === 'VaR' || sp.type === 'CVaR' ? (closed.single && (1 - sp.mu) > closed.p0 ? (() => { const c = closed.single, q = (1 - sp.mu - closed.p0) / c.p1, z = T.PhiInv(q); return `El VaR es el x tal que F<sub>y</sub>(x) = ${f(1 - sp.mu)}:` + eq(`${f(closed.p0)} + ${f(c.p1)}·Φ((x − ${f(c.M)})/${f(c.Sd)}) = ${f(1 - sp.mu)} ⇒ Φ(z) = (${f(1 - sp.mu)} − ${f(closed.p0)})/${f(c.p1)} = ${f(q)} ⇒ z = ${f(z)} ⇒ x = ${f(c.M)} + ${f(c.Sd)} × ${f(z)} = ${f(c.M + c.Sd * z)}`) + (sp.type === 'CVaR' ? 'y con él' : ''); })() : `El VaR es el x tal que F<sub>y</sub>(x) = ${f(1 - sp.mu)}; resolviendo numéricamente:`) : 'Con esa distribución:'}`
+        R.ans(`${RN}.`, (closed ? `Con la distribución de y obtenida arriba,` + eq(closed.expr + ', x ≥ 0') + `${sp.type === 'VaR' || sp.type === 'CVaR' ? (closed.single && (1 - sp.mu) > closed.p0 ? (() => { const c = closed.single, q = (1 - sp.mu - closed.p0) / c.p1, z = T.PhiInv(q); return `El VaR es el x tal que F<sub>y</sub>(x) = ${f(1 - sp.mu)}:` + eq(`${f(closed.p0)} + ${f(c.p1)}·Φ((x − ${f(c.M)})/${f(c.Sd)}) = ${f(1 - sp.mu)} ⇒ Φ(z) = (${f(1 - sp.mu)} − ${f(closed.p0)})/${f(c.p1)} = ${f(q)} ⇒ z = ${f(z)} ⇒ x = ${f(c.M)} + ${f(c.Sd)} × ${f(z)} = ${f(c.M + c.Sd * z)}`) + (sp.type === 'CVaR' ? 'y con él' : ''); })() : `El VaR es el x tal que F<sub>y</sub>(x) = ${f(1 - sp.mu)}; resolviendo numéricamente:`) : 'Con esa distribución:'}`
           : `La distribución de y no tiene expresión cerrada, así que se obtiene numéricamente: se discretiza la severidad y se aplica la recursión de Panjer (equivalente a simular por Monte Carlo con muchas simulaciones). Con esa distribución:`) + (closed && closed.single && sp.type === 'VaR' && (1 - sp.mu) > closed.p0 ? '' : eq(P.genExplain(sp, D, rho, 'compuesta').replace(/ \(ec\. [\d, ]+\)/g, '').replace(/ \(media de y en el [^)]*\)/, ''))) +
           (sp.type === 'CVaR' ? `donde VaR<sub>${level(sp)}</sub>(−y) es el percentil ${level(sp)} de y y el CVaR es la media de y en el ${T.fmtPctLevel(sp.mu)} de peores casos.` : ''));
         if (V.b('apSim')) R.uses('mc72');
@@ -681,7 +695,6 @@
       // Distribución explícita de y cuando N toma pocos valores (Teorema de las probabilidades totales)
       if (closed) {
         R.step('Distribución del coste global (teorema de las probabilidades totales)', `F<sub>y</sub>(x) = IP(N = 0) + Σ IP(N = n)·F<sub>y|N=n</sub>(x), y y|N = n es la suma de n severidades independientes:` + eq(closed.expr + ', x ≥ 0'));
-        R.uses('tpt');
       }
       R.step('Índice de mixtura de la composición (§3.2)', eq(`I = σ²(N)𝔼(${S_})²/(𝔼(N)σ²(${S_})) = ${vv(r.Imix)}`));
 
