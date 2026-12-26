@@ -368,7 +368,11 @@
     cuando: '«La frecuencia es … y la severidad es …». Sirve para los apartados de media, desviación, CVaR, prima, riesgo del asegurador, probabilidad de perder dinero y n mínimo de pólizas.',
     que: 'Construye la indemnización anual de una póliza y = S₁ + … + S<sub>N</sub> (composición de frecuencia y severidad, tema 3). La media y la desviación salen de la fórmula (26); el CVaR (o la medida elegida) necesita la distribución completa de y, que se obtiene discretizando la severidad y componiendo de forma exacta (equivale al método de Panjer; también puede simularse por Monte Carlo). Con ello se calculan la prima, el riesgo que asume el asegurador y la probabilidad de perder dinero.',
     groups: [
-      { title: 'Frecuencia N', fields: P.famFields('N_', P.FR, Object.keys(P.FR), 'binneg') },
+      { title: 'Frecuencia N', fields: [
+        { id: 'grOn', type: 'check', label: 'La frecuencia depende del grupo de asegurado (G1, G2…): una tabla por grupo', def: false, wide: true, tag: '1/16 exámenes' },
+        { id: 'grX', type: 'text', label: 'Valores de N (separados por «;»)', def: '0; 1; 2', wide: true, show: v => v.grOn },
+        { id: 'grRows', type: 'rows', label: 'Un grupo por fila: nº de pólizas (o peso) y probabilidades de cada valor de N', cols: [{ id: 'w', label: 'Pólizas', w: '24%' }, { id: 'p', label: 'Probabilidades (separadas por «;»)', type: 'text' }], def: [{ w: '30.000', p: '0,5; 0,4; 0,1' }, { w: '30.000', p: '0,4; 0,4; 0,2' }, { w: '40.000', p: '0,4; 0,3; 0,3' }], show: v => v.grOn },
+        ...P.withShow(P.famFields('N_', P.FR, Object.keys(P.FR), 'binneg'), v => !v.grOn)] },
       { title: 'Severidad S', fields: P.famFields('S_', P.CF, P.CF_POS.concat(['mixtura', 'constante', 'discreta']), 'lognormal') },
       {
         title: 'Medida de riesgo y principio de prima', fields: [
@@ -449,7 +453,16 @@
     ],
     solve(V, { result }) {
       const R = result();
-      const Nb = P.buildFam(V, 'N_', P.FR), Sb = P.buildFam(V, 'S_', P.CF);
+      let grp = null;
+      if (V.b('grOn')) {
+        const xs = V.list('grX'), rows = (V.raw.grRows || []).filter(r => String(r.p || '').trim());
+        if (!rows.length) throw new Error('Escribe al menos un grupo.');
+        grp = rows.map((r, i) => { const w = T.parseNum(r.w), ps = String(r.p).split(/[;|]+/).map(x => T.parseNum(x.trim())).filter(x => !isNaN(x)); if (!(w > 0)) throw new Error(`Grupo ${i + 1}: número de pólizas no válido.`); if (ps.length !== xs.length) throw new Error(`Grupo ${i + 1}: hace falta una probabilidad por cada valor de N (${xs.length}).`); const sp0 = ps.reduce((a, b) => a + b, 0); if (Math.abs(sp0 - 1) > 1e-6) throw new Error(`Grupo ${i + 1}: las probabilidades suman ${f(sp0)}, no 1.`); return { w, ps }; });
+        const W = grp.reduce((a, g) => a + g.w, 0), pmix = xs.map((_, j) => grp.reduce((a, g) => a + g.w / W * g.ps[j], 0));
+        grp.xs = xs; grp.W = W; grp.pmix = pmix;
+      }
+      const Nb = grp ? { D: T.freqTable(grp.xs, grp.pmix), fam: 'tabla', ex: `N depende del grupo. Para un asegurado genérico (sin saber su grupo), por el teorema de las probabilidades totales, IP(N = n) = Σ IP(G)·IP(N = n | G), con IP(G) = pólizas del grupo/total (${grp.map(g => f(g.w)).join(' + ')} = ${f(grp.W)}):` + eq(grp.xs.map((x, j) => `IP(N = ${f(x)}) = ${grp.map(g => `${f(g.w / grp.W, 4)} × ${f(g.ps[j])}`).join(' + ')} = ${f(grp.pmix[j])}`).join('<br>')) } : P.buildFam(V, 'N_', P.FR), Sb = P.buildFam(V, 'S_', P.CF);
+      if (grp) { const Dm = Nb.D; Nb.ex += ` Por tanto 𝔼(N) = ${f(Dm.mean)} y σ²(N) = ${f(Dm.var)}.`; }
       const sepLim = V.s('limMode') !== 'base', dIn = V.nOpt('d') || 0, LIn = V.nOpt('L'), FIn = V.nOpt('F');
       const d = sepLim ? 0 : dIn, L = sepLim ? null : LIn, F = sepLim ? null : FIn;
       if (dIn < 0) throw new Error('La franquicia no puede ser negativa.');
@@ -533,7 +546,7 @@
         if (closed) R.uses('tpt');
         if (closed) R.ans('Distribución del coste global.', `Como N solo toma unos pocos valores, la distribución de y sale del teorema de las probabilidades totales, condicionando al número de siniestros: F<sub>y</sub>(x) = Σ IP(N = n)·F<sub>y|N=n</sub>(x). Si N = 0, y = 0; si N = n ≥ 1, y es la suma de n severidades independientes, y ${closed.why}. Por tanto, para x ≥ 0,` +
           eq(closed.expr) + (closed.fexp ? `que, escrita con la función de distribución de la Erlang, es` + eq(closed.fexp) : '') +
-          `La distribución es mixta: tiene una masa de probabilidad IP(y = 0) = IP(N = 0) = ${f(closed.p0)} en el cero (años sin siniestros) y, para x > 0, ${closed.dens ? 'densidad' : 'una parte continua'}` + (closed.dens ? eq(`f<sub>y</sub>(x) = ${closed.dens}`) : '.') + `Con ella se calculan los percentiles, el VaR y el CVaR.`);
+          (Sb.fam === 'constante' ? `Como la severidad es constante, y es discreta: toma los valores ${Nb.D.pmTab.map((p, k) => p > 0 ? `${f(k * Sb.D.mean)} (prob. ${f(p)})` : null).filter(Boolean).join(', ')}. ` : `La distribución es mixta: tiene una masa de probabilidad IP(y = 0) = IP(N = 0) = ${f(closed.p0)} en el cero (años sin siniestros) y, para x > 0, ${closed.dens ? 'densidad' : 'una parte continua.'}` + (closed.dens ? eq(`f<sub>y</sub>(x) = ${closed.dens}`) : ' ')) + `Con ella se calculan los percentiles, el VaR y el CVaR.`);
         R.uses(MK(sp.type)); if (r.unit && !(Nb.D.ab && F === null)) R.uses('panjer65');
         R.ans(`${RN}.`, (closed ? `Con la distribución de y obtenida arriba,` + eq(closed.expr + ', x ≥ 0') + `${sp.type === 'VaR' || sp.type === 'CVaR' ? (closed.single && (1 - sp.mu) > closed.p0 ? (() => { const c = closed.single, q = (1 - sp.mu - closed.p0) / c.p1, z = T.PhiInv(q); return `El VaR es el x tal que F<sub>y</sub>(x) = ${f(1 - sp.mu)}:` + eq(`${f(closed.p0)} + ${f(c.p1)}·Φ((x − ${f(c.M)})/${f(c.Sd)}) = ${f(1 - sp.mu)} ⇒ Φ(z) = (${f(1 - sp.mu)} − ${f(closed.p0)})/${f(c.p1)} = ${f(q)} ⇒ z = ${f(z)} ⇒ x = ${f(c.M)} + ${f(c.Sd)} × ${f(z)} = ${f(c.M + c.Sd * z)}`) + (sp.type === 'CVaR' ? 'y con él' : ''); })() : `El VaR es el x tal que F<sub>y</sub>(x) = ${f(1 - sp.mu)}; resolviendo numéricamente:`) : 'Con esa distribución:'}`
           : `La distribución de y no tiene expresión cerrada, así que se obtiene numéricamente: se discretiza la severidad y se aplica la recursión de Panjer (equivalente a simular por Monte Carlo con muchas simulaciones). Con esa distribución:`) + (closed && closed.single && sp.type === 'VaR' && (1 - sp.mu) > closed.p0 ? '' : eq(P.genExplain(sp, D, rho, 'compuesta').replace(/ \(ec\. [\d, ]+\)/g, '').replace(/ \(media de y en el [^)]*\)/, ''))) +
@@ -794,6 +807,14 @@
         R.sec('Contraste por Monte Carlo').ans('Por simulación (Monte Carlo).', `Procediendo por ${f(mc.n)} simulaciones de Monte Carlo se obtiene 𝔼(y) ≈ ${f(M.mean)}, σ(y) ≈ ${f(M.sd)} y ${RN} ≈ ${f(rm)}${extra.length ? ', ' + extra.map(e => `${rn(e)} ≈ ${f(T.risk(M, e))}`).join(', ') : ''}, de donde Π(y) ≈ ${f(Pm)}. (Valores exactos: ${f(Ey)}, ${f(sdy)} y ${f(rho)}.)`);
         R.note('Monte Carlo cambia con la semilla: diferencias del 1 % en el CVaR son normales. Por eso los valores del examen (simulados) no coinciden exactamente con los exactos.');
       }
+      if (grp) {
+        const per = grp.map(g => { const rr = T.compound({ freq: T.freqTable(grp.xs, g.ps), sev: Sb.D }); return { g, E: rr.Ey, sd: rr.sdy, rho: T.risk(rr.dist, sp) }; });
+        per.forEach((x, i) => R.key('Eg' + (i + 1), x.E).key('sdg' + (i + 1), x.sd).key('rg' + (i + 1), x.rho));
+        R.sec('Cuadro de la cartera por grupos').ans('Cuadro por grupo.', `Para cada grupo, el coste anual y = S₁ + … + S<sub>N</sub> tiene la frecuencia de su grupo, así que 𝔼(y|G) = 𝔼(N|G)𝔼(S) y σ²(y|G) = 𝔼(N|G)σ²(S) + σ²(N|G)𝔼(S)²; el riesgo se calcula sobre la distribución de y en cada grupo:` +
+          eq(per.map((x, i) => { const Dn = T.freqTable(grp.xs, x.g.ps); return `G${i + 1}: 𝔼(N) = ${f(Dn.mean)}, σ²(N) = ${f(Dn.var)} ⇒ 𝔼(y) = ${f(Dn.mean)} × ${f(Sb.D.mean)} = ${vv(x.E)}; &nbsp; σ(y) = ${vv(x.sd)}; &nbsp; ${RN} = ${vv(x.rho)}`; }).join('<br>')) +
+          `Con el número de pólizas de cada grupo, el cuadro de la cartera queda:<div class="tbl-wrap"><table class="t"><tr><th>Grupo</th><th>Pólizas</th><th>Coste esperado</th><th>Desviación</th><th>Riesgo ${RN}</th></tr>${per.map((x, i) => `<tr><td>G${i + 1}</td><td class="n">${f(x.g.w)}</td><td class="n">${f(x.E)}</td><td class="n">${f(x.sd)}</td><td class="n">${f(x.rho)}</td></tr>`).join('')}</table></div>`);
+        R.action('Llevar este cuadro a «Recargos»', 't8-recargos', Object.assign({ src: 'tabla', cart: per.map(x => ({ n: String(x.g.w).replace('.', ','), E: String(x.E).replace('.', ','), s: String(x.sd).replace('.', ','), r: String(x.rho).replace('.', ',') })), m_rho: sp.type }, sp.mu !== undefined && (sp.type === 'VaR' || sp.type === 'CVaR') ? { m_lvl: String(Math.round((1 - sp.mu) * 1e6) / 1e4).replace('.', ',') } : {}), 'Si después piden los recargos de esta cartera:');
+      }
       // Limitaciones como apartados separados («vuelva a determinar la prima si…»)
       if (sepLim) {
         const lims = [dIn > 0 ? { k: 'd', v: dIn } : null, FIn !== null ? { k: 'F', v: FIn } : null, LIn !== null ? { k: 'L', v: LIn } : null].filter(Boolean);
@@ -857,6 +878,10 @@
       {
         id: 'j26-2', label: 'Junio 2026 · Ej. 2 completo · a) prima, b) riesgo, c) cota anual 3000, d) cota por siniestro 1200', values: { N_fam: 'binneg', N_binneg_mode: 'p', N_binneg_p_a: '1', N_binneg_p_th: '0,4', S_fam: 'lognormal', S_lognormal_mode: 'mom', S_lognormal_mom_E: '1000', S_lognormal_mom_sd: '250', m_rho: 'CVaR', m_lvl: '95', A: '1,03', B: '0,05', limMode: 'sep', F: '3000', L: '1200' },
         expect: [{ k: 'prima_F', l: 'Π con F = 3000', v: 1344.795601 }, { k: 'prima_L', l: 'Π con L = 1200', v: 1851.963488 }]
+      },
+      {
+        id: 'e19-3', label: 'Enero 2019 · Ej. 3 · tres grupos (30.000 / 30.000 / 40.000), severidad 1000, VaR 85 %: cuadro de la cartera', values: { grOn: true, grX: '0; 1; 2', grRows: [{ w: '30.000', p: '0,5; 0,4; 0,1' }, { w: '30.000', p: '0,4; 0,4; 0,2' }, { w: '40.000', p: '0,4; 0,3; 0,3' }], S_fam: 'constante', S_cte: '1000', m_rho: 'VaR', m_lvl: '85', A: '1', B: '0' },
+        expect: [{ k: 'Eg1', l: '𝔼 G1', v: 600 }, { k: 'sdg2', l: 'σ G2', v: 748.3314774 }, { k: 'rg3', l: 'VaR₈₅ G3', v: 2000 }]
       },
       {
         id: 'j26-2ab', label: 'Junio 2026 · Ej. 2a-b · BN(1; 0,4) y log-normal(1000; 250)',
