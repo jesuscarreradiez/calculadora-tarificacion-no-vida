@@ -678,6 +678,11 @@
         R.tile(`IP(ganar ≥ ${f(gfr)}·Π)`, pg); R.key('pgan', pg);
         R.step(`Probabilidad de ganar al menos ${f(gfr)}·Π`, eq(`IP(Π − y ≥ ${f(gfr)}Π) = IP(y ≤ ${f(1 - gfr)} × ${f(Pi)}) = IP(y ≤ ${f(thr)}) = ${vv(pg)}`));
         R.sec('Probabilidad de ganar una parte de la prima').ans(`Ganar al menos ${pct(gfr)} de la prima.`, `La compañía gana al menos ${f(gfr)}·Π si Π − y ≥ ${f(gfr)}Π, es decir, si y ≤ (1 − ${f(gfr)}) × ${f(Pi)} = ${f(thr)}. Con la distribución de y,` + eq(`IP(y ≤ ${f(thr)}) = F<sub>y</sub>(${f(thr)}) = ${vv(pg)}`));
+        if (A2 !== null || B2 !== null) {
+          const P2g = (A2 === null ? 1 : A2) * Ey + (B2 === null ? 0 : B2) * rho, thr2 = (1 - gfr) * P2g, pg2 = D.cdf(thr2);
+          R.tile(`IP(ganar ≥ ${f(gfr)}·Π₂)`, pg2); R.key('pgan2', pg2);
+          R.ans(`Ganar al menos ${pct(gfr)} de la prima, con Π₂.`, `Con el segundo precio, Π₂ = ${f(P2g)}, la compañía gana al menos ${f(gfr)}·Π₂ si y ≤ (1 − ${f(gfr)}) × ${f(P2g)} = ${f(thr2)}:` + eq(`IP(y ≤ ${f(thr2)}) = F<sub>y</sub>(${f(thr2)}) = ${vv(pg2)}`) + `${pg2 > pg ? 'Es mayor que con Π₁: como Π₂ es más alto, el umbral de y por debajo del cual se conserva esa parte de la prima también es más alto.' : ''}`);
+        }
       }
       const nc = V.nOpt('ncond');
       if (nc !== null) {
@@ -891,6 +896,8 @@
         id: 'e19-3', label: 'Enero 2019 · Ej. 3 · tres grupos (30.000 / 30.000 / 40.000), severidad 1000, VaR 85 %: cuadro de la cartera', values: { grOn: true, grX: '0; 1; 2', grRows: [{ w: '30.000', p: '0,5; 0,4; 0,1' }, { w: '30.000', p: '0,4; 0,4; 0,2' }, { w: '40.000', p: '0,4; 0,3; 0,3' }], S_fam: 'constante', S_cte: '1000', m_rho: 'VaR', m_lvl: '85', A: '1', B: '0' },
         expect: [{ k: 'Eg1', l: '𝔼 G1', v: 600 }, { k: 'sdg2', l: 'σ G2', v: 748.3314774 }, { k: 'rg3', l: 'VaR₈₅ G3', v: 2000 }]
       },
+      {
+        id: 'j15-2', label: 'Junio 2015 · Ej. 2 · BN (media 3; varianza 15), Erlang (media 200; varianza 5000): simulación, VaR y CVaR 85 %, Π₁ y Π₂, ganar más del 30 %', values: { apSim: true, N_fam: 'binneg', N_binneg_mode: 'mv', N_binneg_mv_E: '3', N_binneg_mv_V: '15', S_fam: 'gamma', S_gamma_mode: 'mom', S_gamma_mom_E: '200', S_gamma_mom_sd: 'sqrt(5000)', m_rho: 'CVaR', m_lvl: '85', A: '1,05', B: '0', A2: '1,025', B2: '0,05', extra: 'VaR 85', gfrac: '0,3' } },
       {
         id: 'j26-2ab', label: 'Junio 2026 · Ej. 2a-b · BN(1; 0,4) y log-normal(1000; 250)',
         values: { N_fam: 'binneg', N_binneg_mode: 'p', N_binneg_p_a: '1', N_binneg_p_th: '0,4', S_fam: 'lognormal', S_lognormal_mode: 'mom', S_lognormal_mom_E: '1000', S_lognormal_mom_sd: '250', m_rho: 'CVaR', m_lvl: '95', A: '1,03', B: '0,05' },
