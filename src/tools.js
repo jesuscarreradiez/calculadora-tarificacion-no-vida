@@ -1074,6 +1074,14 @@
     binomial: { lab: 'Binomial(n; Λ)', c: V => [V.n('nb'), 0], d: V => [-V.n('nb'), V.n('nb'), 0], txt: '𝔼(y|Λ) = nΛ, σ²(y|Λ) = nΛ(1 − Λ)' },
     binneg: { lab: 'BN(α; θ = 1/(1+Λ))', c: V => [V.n('ab'), 0], d: V => [V.n('ab'), V.n('ab'), 0], txt: '𝔼(y|Λ) = αΛ, σ²(y|Λ) = α(Λ + Λ²)' },
     gamma: { lab: 'Gamma(α₀; β = Λ)', c: V => [V.n('ag'), 0], d: V => [V.n('ag'), 0, 0], txt: '𝔼(y|Λ) = α₀Λ, σ²(y|Λ) = α₀Λ²' },
+    poissonk: { lab: 'Poisson(k·Λ) (k = exposición o nº de años)', c: V => [V.n('kp'), 0], d: V => [0, V.n('kp'), 0], txt: '𝔼(y|Λ) = kΛ, σ²(y|Λ) = kΛ' },
+    bnmed: { lab: 'BN(α; π = α/(α + Λ)) de media Λ', c: () => [1, 0], d: V => [1 / V.n('ab'), 1, 0], txt: '𝔼(y|Λ) = Λ, σ²(y|Λ) = Λ + Λ²/α' },
+    gammamed: { lab: 'Gamma de media Λ y forma α₀ conocida', c: () => [1, 0], d: V => [1 / V.n('ag'), 0, 0], txt: '𝔼(y|Λ) = Λ, σ²(y|Λ) = Λ²/α₀' },
+    lognormalcv: { lab: 'Log-normal de media Λ y coeficiente de variación cv conocido', c: () => [1, 0], d: V => [V.n('cv') ** 2, 0, 0], txt: '𝔼(y|Λ) = Λ, σ²(y|Λ) = cv²·Λ²' },
+    lognormals: { lab: 'Log-normal de media Λ y s (desviación de log y) conocida', c: () => [1, 0], d: V => [Math.expm1(V.n('sl') ** 2), 0, 0], txt: '𝔼(y|Λ) = Λ, σ²(y|Λ) = (e^{s²} − 1)·Λ²' },
+    normalcv: { lab: 'Normal de media Λ y desviación c·Λ (proporcional a la media)', c: () => [1, 0], d: V => [V.n('cn') ** 2, 0, 0], txt: '𝔼(y|Λ) = Λ, σ²(y|Λ) = c²Λ²' },
+    unif0: { lab: 'Uniforme U(0; 2Λ) (media Λ)', c: () => [1, 0], d: () => [1 / 3, 0, 0], txt: '𝔼(y|Λ) = Λ, σ²(y|Λ) = Λ²/3' },
+    unifa: { lab: 'Uniforme U(Λ − a; Λ + a) con a conocida', c: () => [1, 0], d: V => [0, 0, V.n('ua') ** 2 / 3], txt: '𝔼(y|Λ) = Λ, σ²(y|Λ) = a²/3' },
     general: { lab: 'General: 𝔼(y|Λ) = c₁Λ + c₀, σ²(y|Λ) = d₂Λ² + d₁Λ + d₀', c: V => [V.n('c1'), V.n('c0')], d: V => [V.n('d2'), V.n('d1'), V.n('d0')], txt: 'según los coeficientes indicados' }
   };
   UI.tool({
@@ -1087,13 +1095,18 @@
           { id: 'cond', type: 'sel', label: 'y|Λ', def: 'exponencial', opts: Object.entries(COND).map(([k, o]) => [k, o.lab]), wide: true },
           { id: 's0', type: 'num', label: 'σ₀', def: '1', show: v => v.cond === 'normal' },
           { id: 'nb', type: 'num', label: 'n', def: '10', show: v => v.cond === 'binomial' },
-          { id: 'ab', type: 'num', label: 'α', def: '1', show: v => v.cond === 'binneg' },
-          { id: 'ag', type: 'num', label: 'α₀', def: '1', show: v => v.cond === 'gamma' },
+          { id: 'ab', type: 'num', label: 'α', def: '1', show: v => v.cond === 'binneg' || v.cond === 'bnmed' },
+          { id: 'kp', type: 'num', label: 'k', def: '1', show: v => v.cond === 'poissonk' },
+          { id: 'cv', type: 'num', label: 'cv = σ/𝔼', def: '0,5', show: v => v.cond === 'lognormalcv' },
+          { id: 'sl', type: 'num', label: 's', def: '0,5', show: v => v.cond === 'lognormals' },
+          { id: 'cn', type: 'num', label: 'c', def: '0,1', show: v => v.cond === 'normalcv' },
+          { id: 'ua', type: 'num', label: 'a', def: '10', show: v => v.cond === 'unifa' },
+          { id: 'ag', type: 'num', label: 'α₀', def: '1', show: v => v.cond === 'gamma' || v.cond === 'gammamed' },
           { id: 'c1', type: 'num', label: 'c₁', def: '1', show: v => v.cond === 'general' }, { id: 'c0', type: 'num', label: 'c₀', def: '0', show: v => v.cond === 'general' },
           { id: 'd2', type: 'num', label: 'd₂', def: '0', show: v => v.cond === 'general' }, { id: 'd1', type: 'num', label: 'd₁', def: '1', show: v => v.cond === 'general' }, { id: 'd0', type: 'num', label: 'd₀', def: '0', show: v => v.cond === 'general' }
         ]
       },
-      { title: 'Distribución del parámetro Λ', fields: P.famFields('L_', P.CF, ['gamma', 'normal', 'exponencial', 'uniforme', 'beta', 'lognormal', 'discreta'], 'normal', { L_normal_p_m: '100', L_normal_p_s: '10' }) },
+      { title: 'Distribución del parámetro Λ', fields: P.famFields('L_', P.CF, [...new Set(['gamma', 'exponencial', 'normal', 'uniforme', 'beta', 'lognormal', ...P.CF_POS, 'discreta', 'constante'])], 'normal', { L_normal_p_m: '100', L_normal_p_s: '10' }) },
       { title: 'Apartados adicionales', optional: true, openIf: v => v.apSim, fields: [{ id: 'apSim', type: 'check', label: 'Describir cómo se simularía y (Monte Carlo)', def: false, wide: true, tag: '1/16 exámenes' }] },
       { title: 'Con σ(y) dada en el enunciado (p. ej. simulada)', optional: true, openIf: v => v.sdy, fields: [{ id: 'sdy', type: 'num', label: 'σ(y) conocida (p. ej. simulada)', def: '', ph: 'opcional', help: 'Si el enunciado da σ(y), el índice se calcula también con ese dato', wide: true }] },
       {

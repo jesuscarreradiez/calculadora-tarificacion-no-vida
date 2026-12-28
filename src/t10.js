@@ -74,12 +74,17 @@
       {
         title: 'Bühlmann: momentos de la población', fields: [
           { id: 'bSrc', type: 'sel', label: '¿Qué da el enunciado?', def: 'mod', wide: true, show: isM('buhl'), opts: [['mod', 'El modelo: distribución de N|θ (o y|θ) y de θ (o 𝔼(θ) y 𝔼(θ²)) — la calculadora saca los momentos'], ['mom', 'Directamente los momentos (media, varianza de medias, media de varianzas)']] },
-          { id: 'bCond', type: 'sel', label: 'Distribución condicionada N|θ (o y|θ)', def: 'bn1', wide: true, show: v => v.modo === 'buhl' && v.bSrc !== 'mom', opts: [['poisson', 'Poisson de media θ (varianza θ)'], ['bn1', 'Binomial negativa BN(α = 1; π = 1/(1 + θ)) (media θ, varianza θ + θ²)'], ['bnA', 'Binomial negativa BN(α; π = α/(α + θ)) (media θ, varianza θ + θ²/α)'], ['exp', 'Exponencial de media θ (varianza θ²)'], ['normal', 'Normal N(θ; σ) con σ conocida (varianza σ²)']] },
+          { id: 'bCond', type: 'sel', label: 'Distribución condicionada N|θ (o y|θ)', def: 'bn1', wide: true, show: v => v.modo === 'buhl' && v.bSrc !== 'mom', opts: [['poisson', 'Poisson de media θ (varianza θ)'], ['bn1', 'Binomial negativa BN(α = 1; π = 1/(1 + θ)) (media θ, varianza θ + θ²)'], ['bnA', 'Binomial negativa BN(α; π = α/(α + θ)) (media θ, varianza θ + θ²/α)'], ['exp', 'Exponencial de media θ (varianza θ²)'], ['gammaA', 'Gamma de media θ y forma α₀ conocida (varianza θ²/α₀)'], ['lncv', 'Log-normal de media θ y coeficiente de variación cv conocido (varianza cv²θ²)'], ['poissonk', 'Poisson(k·θ) (k = exposición)'], ['normal', 'Normal N(θ; σ) con σ conocida (varianza σ²)']] },
+          { id: 'bCg', type: 'num', label: 'α₀ (forma)', def: '2', show: v => v.modo === 'buhl' && v.bSrc !== 'mom' && v.bCond === 'gammaA' },
+          { id: 'bCv', type: 'num', label: 'cv', def: '0,5', show: v => v.modo === 'buhl' && v.bSrc !== 'mom' && v.bCond === 'lncv' },
+          { id: 'bCk', type: 'num', label: 'k', def: '1', show: v => v.modo === 'buhl' && v.bSrc !== 'mom' && v.bCond === 'poissonk' },
           { id: 'bCa', type: 'num', label: 'α de la binomial negativa', def: '2', show: v => v.modo === 'buhl' && v.bSrc !== 'mom' && v.bCond === 'bnA' },
           { id: 'bCs', type: 'num', label: 'σ de la normal', def: '10', show: v => v.modo === 'buhl' && v.bSrc !== 'mom' && v.bCond === 'normal' },
-          { id: 'bTh', type: 'sel', label: 'θ (el parámetro aleatorio)', def: 'gamma', wide: true, show: v => v.modo === 'buhl' && v.bSrc !== 'mom', opts: [['gamma', 'Gamma(α; β) (exponencial de media β si α = 1)'], ['mom', 'Solo sus momentos: 𝔼(θ) y 𝔼(θ²) (o σ²(θ))']] },
-          { id: 'bTa', type: 'num', label: 'α de la gamma de θ', def: '1', show: v => v.modo === 'buhl' && v.bSrc !== 'mom' && v.bTh !== 'mom' },
-          { id: 'bTb', type: 'num', label: 'β de la gamma de θ', def: '2', show: v => v.modo === 'buhl' && v.bSrc !== 'mom' && v.bTh !== 'mom' },
+          { id: 'bTh', type: 'sel', label: 'θ (el parámetro aleatorio)', def: 'gamma', wide: true, show: v => v.modo === 'buhl' && v.bSrc !== 'mom', opts: [['gamma', 'Gamma(α; β) (exponencial de media β si α = 1)'], ['unif', 'Uniforme U(a; b)'], ['lnorm', 'Log-normal de media y desviación dadas'], ['norm', 'Normal N(m; s)'], ['mom', 'Solo sus momentos: 𝔼(θ) y 𝔼(θ²) (o σ²(θ))']] },
+          { id: 'bUa', type: 'num', label: 'a', def: '0', show: v => v.modo === 'buhl' && v.bSrc !== 'mom' && v.bTh === 'unif' }, { id: 'bUb', type: 'num', label: 'b', def: '4', show: v => v.modo === 'buhl' && v.bSrc !== 'mom' && v.bTh === 'unif' },
+          { id: 'bLm', type: 'num', label: 'Media de θ', def: '2', show: v => v.modo === 'buhl' && v.bSrc !== 'mom' && (v.bTh === 'lnorm' || v.bTh === 'norm') }, { id: 'bLs', type: 'num', label: 'Desviación de θ', def: '1', show: v => v.modo === 'buhl' && v.bSrc !== 'mom' && (v.bTh === 'lnorm' || v.bTh === 'norm') },
+          { id: 'bTa', type: 'num', label: 'α de la gamma de θ', def: '1', show: v => v.modo === 'buhl' && v.bSrc !== 'mom' && v.bTh === 'gamma' },
+          { id: 'bTb', type: 'num', label: 'β de la gamma de θ', def: '2', show: v => v.modo === 'buhl' && v.bSrc !== 'mom' && v.bTh === 'gamma' },
           { id: 'bTE', type: 'num', label: '𝔼(θ)', def: '2', show: v => v.modo === 'buhl' && v.bSrc !== 'mom' && v.bTh === 'mom' },
           { id: 'bTE2', type: 'num', label: '𝔼(θ²)', def: '8', ph: 'o deja vacío y da σ²(θ)', show: v => v.modo === 'buhl' && v.bSrc !== 'mom' && v.bTh === 'mom' },
           { id: 'bTV', type: 'num', label: 'o bien σ²(θ)', def: '', ph: 'opcional', show: v => v.modo === 'buhl' && v.bSrc !== 'mom' && v.bTh === 'mom' },
@@ -325,22 +330,27 @@
           const cond = V.s('bCond'), th = V.s('bTh');
           let Et, Et2, thTxt, ga = null;
           if (th === 'gamma') { const a = V.n('bTa', { pos: 1 }), b = V.n('bTb', { pos: 1 }); ga = { a, b }; Et = a * b; Et2 = a * b * b + Et * Et; thTxt = `θ ∼ Gamma(α = ${f(a)}; β = ${f(b)})${Math.abs(a - 1) < 1e-12 ? ` (una exponencial de media ${f(b)})` : ''}: 𝔼(θ) = αβ = ${f(Et)}, σ²(θ) = αβ² = ${f(a * b * b)} y 𝔼(θ²) = σ²(θ) + 𝔼(θ)² = ${f(Et2)}.`; }
+          else if (th === 'unif') { const a = V.n('bUa'), b = V.n('bUb'); if (!(b > a)) throw new Error('Debe ser a < b.'); Et = (a + b) / 2; const vt = (b - a) ** 2 / 12; Et2 = vt + Et * Et; thTxt = `θ ∼ U(${f(a)}; ${f(b)}): 𝔼(θ) = (a + b)/2 = ${f(Et)}, σ²(θ) = (b − a)²/12 = ${f(vt)} y 𝔼(θ²) = ${f(Et2)}.`; }
+          else if (th === 'lnorm' || th === 'norm') { Et = V.n('bLm'); const sd = V.n('bLs', { pos: 1 }); Et2 = sd * sd + Et * Et; thTxt = `θ ${th === 'lnorm' ? 'log-normal' : 'normal'} de media ${f(Et)} y desviación ${f(sd)}: σ²(θ) = ${f(sd * sd)} y 𝔼(θ²) = σ²(θ) + 𝔼(θ)² = ${f(Et2)}.`; }
           else { Et = V.n('bTE'); const e2 = V.nOpt('bTE2'), vt = V.nOpt('bTV'); if (e2 === null && vt === null) throw new Error('Da 𝔼(θ²) o σ²(θ).'); Et2 = e2 !== null ? e2 : vt + Et * Et; thTxt = `Del enunciado, 𝔼(θ) = ${f(Et)} y ${e2 !== null ? `𝔼(θ²) = ${f(Et2)}` : `σ²(θ) = ${f(vt)}, así que 𝔼(θ²) = σ²(θ) + 𝔼(θ)² = ${f(Et2)}`}.`; }
           const Vt = Et2 - Et * Et; if (!(Vt > 0)) throw new Error('σ²(θ) = 𝔼(θ²) − 𝔼(θ)² debe ser positiva.');
           const ca = V.nOpt('bCa') || 1, cs = V.nOpt('bCs') || 0;
           const C = { poisson: { lab: 'N|θ ∼ Poisson(θ)', m: '𝔼(N|θ) = θ', v: 'σ²(N|θ) = θ', Ev: Et, evT: `𝔼(θ) = ${f(Et)}` },
             bn1: { lab: 'N|θ ∼ BN(α = 1; π = 1/(1 + θ))', m: '𝔼(N|θ) = α(1 − π)/π = θ', v: 'σ²(N|θ) = α(1 − π)/π² = θ(1 + θ) = θ + θ²', Ev: Et + Et2, evT: `𝔼(θ) + 𝔼(θ²) = ${f(Et)} + ${f(Et2)} = ${f(Et + Et2)}` },
             bnA: { lab: `N|θ ∼ BN(α = ${f(ca)}; π = α/(α + θ))`, m: '𝔼(N|θ) = α(1 − π)/π = θ', v: 'σ²(N|θ) = α(1 − π)/π² = θ + θ²/α', Ev: Et + Et2 / ca, evT: `𝔼(θ) + 𝔼(θ²)/α = ${f(Et)} + ${f(Et2)}/${f(ca)} = ${f(Et + Et2 / ca)}` },
+            gammaA: { lab: `y|θ gamma de media θ y forma α₀ = ${f(V.nOpt('bCg') || 1)}`, m: '𝔼(y|θ) = θ', v: 'σ²(y|θ) = θ²/α₀', Ev: Et2 / (V.nOpt('bCg') || 1), evT: `𝔼(θ²)/α₀ = ${f(Et2)}/${f(V.nOpt('bCg') || 1)} = ${f(Et2 / (V.nOpt('bCg') || 1))}` },
+            lncv: { lab: `y|θ log-normal de media θ y cv = ${f(V.nOpt('bCv') || 0)}`, m: '𝔼(y|θ) = θ', v: 'σ²(y|θ) = cv²·θ²', Ev: (V.nOpt('bCv') || 0) ** 2 * Et2, evT: `cv²·𝔼(θ²) = ${f((V.nOpt('bCv') || 0) ** 2)} × ${f(Et2)} = ${f((V.nOpt('bCv') || 0) ** 2 * Et2)}` },
+            poissonk: { lab: `N|θ ∼ Poisson(${f(V.nOpt('bCk') || 1)}θ)`, m: `𝔼(N|θ) = ${f(V.nOpt('bCk') || 1)}θ`, v: `σ²(N|θ) = ${f(V.nOpt('bCk') || 1)}θ`, Ev: (V.nOpt('bCk') || 1) * Et, evT: `k·𝔼(θ) = ${f(V.nOpt('bCk') || 1)} × ${f(Et)} = ${f((V.nOpt('bCk') || 1) * Et)}`, k: V.nOpt('bCk') || 1 },
             exp: { lab: 'y|θ exponencial de media θ', m: '𝔼(y|θ) = θ', v: 'σ²(y|θ) = θ²', Ev: Et2, evT: `𝔼(θ²) = ${f(Et2)}` },
             normal: { lab: `y|θ ∼ N(θ; ${f(cs)})`, m: '𝔼(y|θ) = θ', v: `σ²(y|θ) = σ² = ${f(cs * cs)}`, Ev: cs * cs, evT: `σ² = ${f(cs * cs)}` } }[cond];
-          E = Et; Ve = Vt; Ev = C.Ev;
+          const kk = C.k || 1; E = kk * Et; Ve = kk * kk * Vt; Ev = C.Ev;
           R.key('Ev', Ev).key('Ve', Ve);
           R.sec('Momentos de la población').ans('Momentos a partir del modelo.', `Cada asegurado tiene su propio θ. Para un θ fijo, ${C.lab}, así que ${C.m} y ${C.v}. ${thTxt} Condicionando a θ (leyes de la esperanza y de la varianza total), los ingredientes de Bühlmann son:` +
-            eq(`𝔼 a priori = 𝔼(𝔼(N|θ)) = 𝔼(θ) = ${vv(E)}`) +
-            eq(`Varianza de medias: σ²(𝔼(N|θ)) = σ²(θ) = 𝔼(θ²) − 𝔼(θ)² = ${f(Et2)} − ${f(Et)}² = ${vv(Ve)}`) +
+            eq(`𝔼 a priori = 𝔼(𝔼(N|θ)) = ${kk !== 1 ? f(kk) + '·' : ''}𝔼(θ) = ${vv(E)}`) +
+            eq(`Varianza de medias: σ²(𝔼(N|θ)) = ${kk !== 1 ? f(kk) + '²·' : ''}σ²(θ) = ${kk !== 1 ? f(kk) + '² × ' : ''}(𝔼(θ²) − 𝔼(θ)²) = ${kk !== 1 ? f(kk) + '² × ' : ''}(${f(Et2)} − ${f(Et)}²) = ${vv(Ve)}`) +
             eq(`Media de varianzas: 𝔼(σ²(N|θ)) = ${C.evT.includes('=') ? C.evT.replace(/ = [^=]*$/, '') + ' = ' + vv(Ev) : C.evT}`) +
             `La varianza de medias mide cuánto se diferencian unos asegurados de otros; la media de varianzas, cuánto varía N de un año a otro para un mismo asegurado. (Comprobación: σ²(N) = ${f(Ev)} + ${f(Ve)} = ${f(Ev + Ve)}.)`);
-          if (ga && obs.length) {   // Bayes exacto (numérico) para comparar
+          if (ga && obs.length && ['poisson', 'bn1', 'bnA', 'exp', 'normal'].includes(cond)) {   // Bayes exacto (numérico) para comparar
             const lik = { poisson: (n, t) => -t + n * Math.log(t), bn1: (n, t) => -Math.log1p(t) + n * (Math.log(t) - Math.log1p(t)), bnA: (n, t) => ca * (Math.log(ca) - Math.log(ca + t)) + n * (Math.log(t) - Math.log(ca + t)), exp: (y, t) => -Math.log(t) - y / t, normal: (y, t) => -((y - t) ** 2) / (2 * cs * cs) }[cond];
             const G = T.gammaD(ga.a, ga.b), K = 20000; let lm = -Infinity; const L = [];
             for (let k = 0; k < K; k++) { const t = G.q((k + 0.5) / K); if (!(t > 0)) { L.push(null); continue; } const l = obs.reduce((a, o) => a + lik(o, t), 0); L.push([t, l]); if (l > lm) lm = l; }
