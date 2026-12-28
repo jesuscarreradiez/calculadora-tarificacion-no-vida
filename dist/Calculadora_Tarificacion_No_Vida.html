@@ -3484,6 +3484,7 @@ const P = (function () {
   });
 
   /* ═════════ T3 · Mixtura paramétrica ═════════ */
+  const sq = c => (c < 0 ? `(${f(c)})` : f(c)) + '²';
   const COND = {
     poisson: { lab: 'Poisson(Λ)', c: () => [1, 0], d: () => [0, 1, 0], txt: '𝔼(y|Λ) = Λ, σ²(y|Λ) = Λ' },
     exponencial: { lab: 'Exponencial de media Λ', c: () => [1, 0], d: () => [1, 0, 0], txt: '𝔼(y|Λ) = Λ, σ²(y|Λ) = Λ²' },
@@ -3552,7 +3553,7 @@ const P = (function () {
       R.step('Planteamiento', `y|Λ: ${C.lab} ⇒ ${C.txt}.<br>Λ: ${Lb.ex}` + eq(`𝔼(Λ) = ${vv(EL)}, &nbsp; σ²(Λ) = ${vv(VL)}, &nbsp; 𝔼(Λ²) = σ²(Λ) + 𝔼(Λ)² = ${vv(EL2)}`));
       R.step('Esperanza (ec. 27)', eq(`𝔼(y) = 𝔼(𝔼(y|Λ)) = ${c1 !== 1 ? f(c1) + '·' : ''}𝔼(Λ)${c0 ? ' + ' + f(c0) : ''} = ${vv(Ey)}`));
       R.step('Varianza (ec. 27)', eq(`𝔼(σ²(y|Λ)) = ${[d2 ? f(d2) + '·𝔼(Λ²)' : '', d1 ? f(d1) + '·𝔼(Λ)' : '', d0 ? f(d0) : ''].filter(Boolean).join(' + ') || '0'} = ${vv(Ev)}`) +
-        eq(`σ²(𝔼(y|Λ)) = ${c1 !== 1 ? f(c1) + '²·' : ''}σ²(Λ) = ${vv(Ve)}`) + eq(`σ²(y) = 𝔼(σ²(y|Λ)) + σ²(𝔼(y|Λ)) = ${f(Ev)} + ${f(Ve)} = ${vv(Vy)} ⇒ σ(y) = ${vv(Math.sqrt(Vy))}`));
+        eq(`σ²(𝔼(y|Λ)) = ${c1 !== 1 ? sq(c1) + '·' : ''}σ²(Λ) = ${vv(Ve)}`) + eq(`σ²(y) = 𝔼(σ²(y|Λ)) + σ²(𝔼(y|Λ)) = ${f(Ev)} + ${f(Ve)} = ${vv(Vy)} ⇒ σ(y) = ${vv(Math.sqrt(Vy))}`));
       R.step('Índice de mixtura (ec. 28)', eq(`I = σ²(𝔼(y|Λ))/𝔼(σ²(y|Λ)) = ${f(Ve)}/${f(Ev)} = ${vv(I)}`) +
         `Algunos enunciados llaman «índice de mixtura» al cociente inverso, media de varianzas entre varianza de medias: 1/I = ${f(Ev)}/${f(Ve)} = ${vv(1 / I)} (es el h̃ de la credibilidad de Bühlmann). ` +
         `Cuanto menor es I, más homogénea es la población (las medias condicionadas apenas varían) y menos necesario es un sistema <i>bonus–malus</i>. I no tiene unidades.`);
@@ -3562,10 +3563,10 @@ const P = (function () {
       R.ans('Esperanza.', `Por la ley de la esperanza total,` + eq(`𝔼(y) = 𝔼(𝔼(y|Λ)) = ${c1 !== 1 ? f(c1) + '·' : ''}𝔼(Λ)${c0 ? ' + ' + f(c0) : ''} = ${c1 !== 1 || c0 ? `${c1 !== 1 ? f(c1) + ' × ' : ''}${f(EL)}${c0 ? ' + ' + f(c0) : ''} = ` : ''}${vv(Ey)}`));
       R.ans('Varianza.', `Por la ley de la varianza total, σ²(y) = 𝔼(σ²(y|Λ)) + σ²(𝔼(y|Λ)) (media de las varianzas + varianza de las medias):` +
         eq(`𝔼(σ²(y|Λ)) = ${[d2 ? (d2 !== 1 ? f(d2) + '·' : '') + '𝔼(Λ²)' : '', d1 ? (d1 !== 1 ? f(d1) + '·' : '') + '𝔼(Λ)' : '', d0 ? f(d0) : ''].filter(Boolean).join(' + ') || '0'} = ${[d2 ? (d2 !== 1 ? f(d2) + ' × ' : '') + f(EL2) : '', d1 ? (d1 !== 1 ? f(d1) + ' × ' : '') + f(EL) : '', d0 ? f(d0) : ''].filter(Boolean).join(' + ') || '0'}${(d2 && d2 !== 1) || (d1 && d1 !== 1) || [d2, d1, d0].filter(Boolean).length > 1 ? ' = ' + vv(Ev) : ''}`) +
-        eq(`σ²(𝔼(y|Λ)) = ${c1 !== 1 ? f(c1) + '²·' : ''}σ²(Λ) = ${c1 !== 1 ? f(c1) + '² × ' + f(VL) + ' = ' : ''}${vv(Ve)}`) +
+        eq(`σ²(𝔼(y|Λ)) = ${c1 !== 1 ? sq(c1) + '·' : ''}σ²(Λ) = ${c1 !== 1 ? sq(c1) + ' × ' + f(VL) + ' = ' : ''}${vv(Ve)}`) +
         eq(`σ²(y) = ${f(Ev)} + ${f(Ve)} = ${vv(Vy)} ⇒ σ(y) = ${vv(Math.sqrt(Vy))}`));
       R.uses('mixt28');
-      R.ans('Índice de mixtura.', `I = σ²(𝔼(y|Λ))/𝔼(σ²(y|Λ)) = ${f(Ve)}/${f(Ev)} = ${vv(I)}. ${I < 0.1 ? 'Es pequeño: la cartera es bastante homogénea.' : 'Indica una heterogeneidad apreciable entre asegurados, que justifica un sistema <i>bonus–malus</i>.'}`);
+      R.ans('Índice de mixtura.', `Según la ec. 28 del curso, I = σ²(𝔼(y|Λ))/𝔼(σ²(y|Λ)) = ${f(Ve)}/${f(Ev)} = ${vv(I)}. Si el enunciado lo define al revés, como <b>media de las varianzas entre varianza de las medias</b>, es el inverso: 𝔼(σ²(y|Λ))/σ²(𝔼(y|Λ)) = ${f(Ev)}/${f(Ve)} = ${vv(1 / I)}, que es justo el h̃ de Bühlmann; usa la definición del enunciado. ${I < 0.1 ? 'Es pequeño: la cartera es bastante homogénea.' : 'Indica una heterogeneidad apreciable entre asegurados, que justifica un sistema <i>bonus–malus</i>.'}`);
       if (V.b('apSim')) R.sec('Simulación').ans('Simulación (si la piden).', `Para simular y: (1) se genera un valor λ de Λ (${Lb.ex.split(':')[0].replace(/<[^>]+>/g, '').replace(/^y ∼/, 'Λ ∼').replace(/\.$/, '')}) — p. ej. por inversión, λ = F<sub>Λ</sub><sup>−1</sup>(u) con u ∼ U(0, 1)${Lb.fam === 'normal' ? ', descartando valores no positivos' : ''}; (2) dado λ, se genera y|λ (${C.lab}), p. ej. también por inversión con otro uniforme independiente; (3) se repite M veces (p. ej. M = 100.000) y se estiman 𝔼(y) y σ(y) con la media y la desviación muestrales, y el índice de mixtura con I = σ²(𝔼(y|Λ))/(σ̂²(y) − σ²(𝔼(y|Λ))).`);
       if (V.s('cond') === 'poisson' && Lb.fam === 'gamma') R.note(`Poisson–Gamma: N ∼ BN(α = ${f(Lam.al)}; θ = 1/(1+β) = ${f(1 / (1 + Lam.be))}) y el índice de mixtura es β = ${f(Lam.be)} (ec. 29).`);
       if (Lb.fam === 'normal' && Lam.cdf(0) > 1e-6) R.warn(`Λ normal toma valores negativos con probabilidad ${f(Lam.cdf(0))}; el cálculo usa sólo sus momentos.`);
