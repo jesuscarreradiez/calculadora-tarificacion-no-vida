@@ -5078,7 +5078,7 @@ const P = (function () {
     let m = null; if (r.mcDist) { const rm = T.risk(r.mcDist, sp); m = { E: r.mcDist.mean, rho: rm, Pi: A * r.mcDist.mean + B * rm }; }
     return { E, rho, Pi, m };
   }
-  function premiumBlock(R, V, fPri, fPost, txtPri, txtPost) {
+  function premiumBlock(R, V, fPri, fPost, txtPri, txtPost, alt) {
     const Sb = P.buildFam(V, 'S_', P.CF), sp = P.buildMeas(V, 'm_'), A = V.n('A'), B = V.n('B');
     const mc = V.b('mc') ? { n: Math.min(2e6, Math.round(V.n('mcn', { pos: 1 }))), seed: 12345 } : null;
     const a = premium(fPri, Sb, sp, A, B, mc), b = premium(fPost, Sb, sp, A, B, mc), red = (a.Pi - b.Pi) / a.Pi, RN = rn(sp);
@@ -5092,6 +5092,11 @@ const P = (function () {
       `${RN} no tiene fórmula cerrada, así que se obtiene de la distribución numérica de y (Panjer tras discretizar la severidad${mc ? `; por ${f(mc.n)} simulaciones de Monte Carlo sale ${f(a.m.rho)} y ${f(b.m.rho)}` : ', o simulando por Monte Carlo'}): ${RN} = ${vv(a.rho)} a priori y ${vv(b.rho)} a posteriori. Las primas son` +
       eq(`Π a priori = ${f(A)} × ${f(a.E)} + ${f(B)} × ${f(a.rho)} = ${vv(a.Pi)}<br>Π a posteriori = ${f(A)} × ${f(b.E)} + ${f(B)} × ${f(b.rho)} = ${vv(b.Pi)}`) +
       `y el porcentaje de ${redTxt(red)} es (${f(a.Pi)} − ${f(b.Pi)})/${f(a.Pi)} = ${vv(Math.abs(red))} ≈ ${pct(Math.abs(red))}.`);
+    if (alt) { const a2 = premium(alt.fPri, Sb, sp, A, B, null), b2 = premium(alt.fPost, Sb, sp, A, B, null), red2 = (a2.Pi - b2.Pi) / a2.Pi;
+      R.key('primaPriAlt', a2.Pi).key('primaPostAlt', b2.Pi).key('redPAlt', red2);
+      R.ans('¿Poisson con la media de λ o binomial negativa?', `${alt.bnMain ? `Aquí se ha tomado la frecuencia rigurosa: la distribución predictiva de N para un asegurado del que solo se conoce su grupo es la mixtura Poisson–Gamma, una binomial negativa, que recoge la incertidumbre sobre λ.` : `Aquí se ha tomado N ∼ Poisson con la media de λ (a priori ${f(fPri.mean)} y a posteriori ${f(fPost.mean)}), el criterio habitual de las soluciones oficiales.`} Con la otra elección (${alt.lab}) saldría:` +
+        eq(`Π a priori = ${f(a2.Pi)}; &nbsp; Π a posteriori = ${f(b2.Pi)}; &nbsp; ${redTxt(red2)} = ${pct(Math.abs(red2))}`) +
+        `La binomial negativa es la distribución predictiva exacta: tiene más varianza, así que da un riesgo y una prima algo mayores. Usa el criterio del enunciado o de la solución oficial y, si piden justificarlo, explica esta diferencia.`); }
     if (!mc) R.note('Si el enunciado pide simular, marca «Comprobar también por simulación de Monte Carlo»: el valor simulado difiere del exacto en la 3ª–4ª cifra.');
   }
 
@@ -5238,7 +5243,7 @@ const P = (function () {
         if (V.b('prOn')) {
           const bn = V.s('fq') !== 'pois';
           const fPri = bn ? T.negbin(al, 1 / (1 + be)) : T.poisson(E0), fPost = bn ? T.negbin(als, 1 / (1 + bes)) : T.poisson(E1);
-          premiumBlock(R, V, fPri, fPost, bn ? `BN(α = ${f(al)}; θ = 1/(1 + β) = ${f(1 / (1 + be))})` : `Poisson(${f(E0)})`, bn ? `BN(α* = ${f(als)}; θ* = 1/(1 + β*) = 1/(1 + ${f(bes)}) = ${f(1 / (1 + bes))})` : `Poisson(${f(E1)})`);
+          premiumBlock(R, V, fPri, fPost, bn ? `BN(α = ${f(al)}; θ = 1/(1 + β) = ${f(1 / (1 + be))})` : `Poisson(${f(E0)})`, bn ? `BN(α* = ${f(als)}; θ* = 1/(1 + β*) = 1/(1 + ${f(bes)}) = ${f(1 / (1 + bes))})` : `Poisson(${f(E1)})`, { bnMain: bn, lab: bn ? `Poisson(${f(E0)}) y Poisson(${f(E1)})` : `BN(${f(al)}; ${f(1 / (1 + be))}) y BN(${f(als)}; ${f(1 / (1 + bes))})`, fPri: bn ? T.poisson(E0) : T.negbin(al, 1 / (1 + be)), fPost: bn ? T.poisson(E1) : T.negbin(als, 1 / (1 + bes)) });
         }
         return R;
       }
@@ -5412,7 +5417,7 @@ const P = (function () {
           R.sec('Años sin siniestros para un descuento').ans(`Años sin siniestros para un descuento del ${pct(X)}.`, `Con h̃ = ${f(ht)}, tras h años sin siniestros 𝔼 a posteriori = h̃/(h + h̃)·𝔼; la reducción h/(h + h̃) ≥ ${f(X)} exige h ≥ h̃·${f(X)}/(1 − ${f(X)}) = ${vv(hx)}: ${Math.ceil(hx - 1e-9)} años.`);
         }
         if (bay !== null) { const zb = h / (h + Ev / Ve), Eb = zb * xb + (1 - zb) * E, redBay = (E - bay) / E;
-          R.sec('Comparación con Bayes exacto').ans('¿Por qué Bühlmann?', `Con esta distribución condicionada, la gamma no es conjugada (salvo con la Poisson), así que la distribución a posteriori de θ no tiene una forma cerrada sencilla. Por eso se usa la credibilidad de Bühlmann, que solo necesita la media, la varianza de medias y la media de varianzas; el dato 𝔼(θ²) del enunciado es la pista. Si se calcula Bayes de forma exacta (integrando numéricamente la verosimilitud por la densidad de θ), sale 𝔼(θ | datos) = ${vv(bay)}, una ${redBay >= 0 ? 'reducción' : 'recargo'} del ${(Math.abs(redBay) * 100).toFixed(2).replace('.', ',')} %, frente a ${f(Eb)} con Bühlmann. Bühlmann es la mejor aproximación lineal en la media muestral; ${Math.abs(bay - Eb) / E < 0.02 ? 'aquí las dos casi coinciden' : 'la diferencia muestra que la posterior exacta no es lineal en los datos'}.`); }
+          R.sec('Comparación con Bayes exacto').ans(V.s('bCond') === 'poisson' ? 'Bühlmann es exacto.' : '¿Por qué Bühlmann?', V.s('bCond') === 'poisson' ? `Con N|θ Poisson y θ gamma (modelo Poisson–Gamma), la media a posteriori de Bayes es lineal en la media muestral, así que <b>Bühlmann es exacto</b>: coincide con Bayes (𝔼 a posteriori = ${f(Eb)} con las dos; la integración numérica de Bayes da ${f(bay, 6)}). Por eso h̃ = 1/β y z = hβ/(1 + hβ) son las mismas en los dos métodos.` : `Con esta distribución condicionada, la gamma no es conjugada (salvo con la Poisson), así que la distribución a posteriori de θ no tiene una forma cerrada sencilla. Por eso se usa la credibilidad de Bühlmann, que solo necesita la media, la varianza de medias y la media de varianzas; el dato 𝔼(θ²) del enunciado es la pista. Si se calcula Bayes de forma exacta (integrando numéricamente la verosimilitud por la densidad de θ), sale 𝔼(θ | datos) = ${vv(bay)}, una ${redBay >= 0 ? 'reducción' : 'recargo'} del ${(Math.abs(redBay) * 100).toFixed(2).replace('.', ',')} %, frente a ${f(Eb)} con Bühlmann. Bühlmann es la mejor aproximación lineal en la media muestral; ${Math.abs(bay - Eb) / E < 0.02 ? 'aquí las dos casi coinciden' : 'la diferencia muestra que la posterior exacta no es lineal en los datos'}.`); }
         return R;
       }
 
@@ -5456,7 +5461,7 @@ const P = (function () {
       { id: 'e14-4a', label: 'Enero 2014 · Ej. 4a · λ ∼ Gamma(10; 0,2), diez datos', values: { apPeso: true, modo: 'gp', ga: '10', gb: '0,2', obs: '3; 3; 4; 3; 4; 3; 0; 3; 3; 4' } },
       { id: 'e24-4', label: 'Enero 2024 · Ej. 4 · 𝔼(y|Λ) ∼ Gamma(5; 8), 𝔼(σ²(y|Λ)) = 256, y = 10, 20, 30', values: { modo: 'buhl', bSrc: 'mom', bE: '40', bVm: '320', bEv: '256', obs: '10; 20; 30' }, expect: [{ k: 'ht', l: 'h̃', v: 0.8, src: 'cálculo' }, { k: 'Eb', l: '𝔼 a posteriori', v: (3 * 20 + 0.8 * 40) / 3.8 }],
         note: 'Como 𝔼(y|Λ) = Λ ∼ Gamma(5; 8): 𝔼(Λ) = 40 y σ²(𝔼(y|Λ)) = σ²(Λ) = 5 × 8² = 320.' },
-      { id: 'e25-3c', label: 'Enero 2025 · Ej. 3c · Bühlmann con λ ∼ Gamma(4; 0,2), dos años sin siniestros', values: { modo: 'buhl', bSrc: 'mom', bE: '0,8', bVm: '0,16', bEv: '0,8', obs: '0; 0' }, expect: [{ k: 'ht', l: 'h̃', v: 5 }, { k: 'Eb', l: '𝔼 a posteriori', v: 0.571428571 }, { k: 'redB', l: 'Reducción', v: 0.285714286 }] },
+      { id: 'e25-3c', label: 'Enero 2025 · Ej. 3c · Bühlmann con λ ∼ Gamma(4; 0,2), dos años sin siniestros', values: { modo: 'buhl', bSrc: 'mod', bCond: 'poisson', bTh: 'gamma', bTa: '4', bTb: '0,2', obs: '0; 0' }, expect: [{ k: 'ht', l: 'h̃', v: 5 }, { k: 'Eb', l: '𝔼 a posteriori', v: 0.571428571 }, { k: 'redB', l: 'Reducción', v: 0.285714286 }] },
       { id: 'nov4', label: 'Clase 4 nov. 2026 · λ ∼ Gamma(5; 0,2), N = 0, 1, 0; prima 1,04𝔼 + 0,02CVaR90 con log-normal(1; 3)', values: { apPeso: true, modo: 'gp', ga: '5', gb: '0,2', obs: '0; 1; 0', prOn: true, fq: 'bn', S_fam: 'lognormal', S_lognormal_mode: 'mom', S_lognormal_mom_E: '1', S_lognormal_mom_sd: '3', m_rho: 'CVaR', m_lvl: '90', A: '1,04', B: '0,02' },
         expect: [{ k: 'red', l: 'Reducción (PPVE)', v: 0.25 }, { k: 'rhoPri', l: 'CVaR<sub>90%</sub> a priori', v: 6.671699511, src: 'Monte Carlo' }, { k: 'rhoPost', l: 'CVaR<sub>90%</sub> a posteriori', v: 5.359464668, src: 'Monte Carlo' }, { k: 'redP', l: 'Reducción con Π', v: 0.243937622, src: 'Monte Carlo' }] },
       { id: 'nov-beta', label: 'Clase · betas para IP(N = n), n ≤ 3, con N Poisson(1); N = 0, 1, 0, 2; prima con CVaR98', values: { modo: 'beta', noPri: false, N_fam: 'poisson', N_poisson_p_lam: '1', bt: [{ n: '0', u: '2*exp(-1)/(1-exp(-1))', v: '2' }, { n: '1', u: '2*exp(-1)/(1-exp(-1))', v: '2' }, { n: '2', u: '2*exp(-1)/(2-exp(-1))', v: '2' }, { n: '3', u: '2*exp(-1)/(6-exp(-1))', v: '2' }], obs: '0; 1; 0; 2', grp: true, prOn: true, S_fam: 'exponencial', S_exponencial_p_b: '100', m_rho: 'CVaR', m_lvl: '98', A: '1,05', B: '0,05' },
