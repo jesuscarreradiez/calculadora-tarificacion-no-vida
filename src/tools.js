@@ -1082,6 +1082,9 @@
     normalcv: { lab: 'Normal de media Λ y desviación c·Λ (proporcional a la media)', c: () => [1, 0], d: V => [V.n('cn') ** 2, 0, 0], txt: '𝔼(y|Λ) = Λ, σ²(y|Λ) = c²Λ²' },
     unif0: { lab: 'Uniforme U(0; 2Λ) (media Λ)', c: () => [1, 0], d: () => [1 / 3, 0, 0], txt: '𝔼(y|Λ) = Λ, σ²(y|Λ) = Λ²/3' },
     unifa: { lab: 'Uniforme U(Λ − a; Λ + a) con a conocida', c: () => [1, 0], d: V => [0, 0, V.n('ua') ** 2 / 3], txt: '𝔼(y|Λ) = Λ, σ²(y|Λ) = a²/3' },
+    p0: { lab: 'N con IP(N = 0) = Λ y el resto (1 − Λ) repartido entre los demás valores en proporciones fijas', mq: V => { const xs = V.list('p0x'), ws = V.list('p0w'); if (xs.length !== ws.length) throw new Error('Pon un peso por cada valor de N.'); const W = ws.reduce((a, b) => a + b, 0); return { xs, q: ws.map(w => w / W), m: xs.reduce((a, x, i) => a + x * ws[i] / W, 0), m2: xs.reduce((a, x, i) => a + x * x * ws[i] / W, 0) }; },
+      c: V => { const q = COND.p0.mq(V); return [-q.m, q.m]; }, d: V => { const q = COND.p0.mq(V); return [-q.m * q.m, 2 * q.m * q.m - q.m2, q.m2 - q.m * q.m]; },
+      txt: 'con m = Σ n·qₙ y m₂ = Σ n²·qₙ (qₙ = reparto de IP(N > 0)): 𝔼(N|Λ) = (1 − Λ)m, 𝔼(N²|Λ) = (1 − Λ)m₂ y σ²(N|Λ) = (1 − Λ)m₂ − (1 − Λ)²m²' },
     general: { lab: 'General: 𝔼(y|Λ) = c₁Λ + c₀, σ²(y|Λ) = d₂Λ² + d₁Λ + d₀', c: V => [V.n('c1'), V.n('c0')], d: V => [V.n('d2'), V.n('d1'), V.n('d0')], txt: 'según los coeficientes indicados' }
   };
   UI.tool({
@@ -1097,6 +1100,8 @@
           { id: 'nb', type: 'num', label: 'n', def: '10', show: v => v.cond === 'binomial' },
           { id: 'ab', type: 'num', label: 'α', def: '1', show: v => v.cond === 'binneg' || v.cond === 'bnmed' },
           { id: 'kp', type: 'num', label: 'k', def: '1', show: v => v.cond === 'poissonk' },
+          { id: 'p0x', type: 'text', label: 'Valores de N distintos de 0 (separados por «;»)', def: '1; 2', show: v => v.cond === 'p0' },
+          { id: 'p0w', type: 'text', label: 'Cómo se reparte 1 − Λ entre ellos (pesos; «1; 1» = a partes iguales)', def: '1; 1', show: v => v.cond === 'p0' },
           { id: 'cv', type: 'num', label: 'cv = σ/𝔼', def: '0,5', show: v => v.cond === 'lognormalcv' },
           { id: 'sl', type: 'num', label: 's', def: '0,5', show: v => v.cond === 'lognormals' },
           { id: 'cn', type: 'num', label: 'c', def: '0,1', show: v => v.cond === 'normalcv' },
@@ -1135,6 +1140,7 @@
         `Algunos enunciados llaman «índice de mixtura» al cociente inverso, media de varianzas entre varianza de medias: 1/I = ${f(Ev)}/${f(Ve)} = ${vv(1 / I)} (es el h̃ de la credibilidad de Bühlmann). ` +
         `Cuanto menor es I, más homogénea es la población (las medias condicionadas apenas varían) y menos necesario es un sistema <i>bonus–malus</i>. I no tiene unidades.`);
       R.uses('mixt27');
+      if (V.s('cond') === 'p0') { const q = COND.p0.mq(V); R.ans('Momentos condicionados.', `Para un Λ fijo, IP(N = 0) = Λ e IP(N = n) = (1 − Λ)·qₙ para ${q.xs.map((x, i) => `n = ${f(x)} (q = ${f(q.q[i])})`).join(', ')}. Así` + eq(`𝔼(N|Λ) = (1 − Λ)·Σ n·qₙ = (1 − Λ)·${f(q.m)} = ${f(q.m)} − ${f(q.m)}Λ<br>𝔼(N²|Λ) = (1 − Λ)·Σ n²·qₙ = (1 − Λ)·${f(q.m2)}<br>σ²(N|Λ) = 𝔼(N²|Λ) − 𝔼(N|Λ)² = (1 − Λ)·${f(q.m2)} − (1 − Λ)²·${f(q.m)}² = ${f(-q.m * q.m)}Λ² + ${f(2 * q.m * q.m - q.m2)}Λ + ${f(q.m2 - q.m * q.m)}`)); }
       R.ans('Planteamiento.', `y es una mixtura: condicionado a Λ, y|Λ es ${C.lab}, de modo que ${C.txt}; y Λ es ${Lb.ex}<br>Necesitamos los momentos de Λ:` + eq(`𝔼(Λ) = ${vv(EL)}; &nbsp; σ²(Λ) = ${vv(VL)}; &nbsp; 𝔼(Λ²) = σ²(Λ) + 𝔼(Λ)² = ${f(VL)} + ${f(EL)}² = ${vv(EL2)}`));
       R.ans('Esperanza.', `Por la ley de la esperanza total,` + eq(`𝔼(y) = 𝔼(𝔼(y|Λ)) = ${c1 !== 1 ? f(c1) + '·' : ''}𝔼(Λ)${c0 ? ' + ' + f(c0) : ''} = ${c1 !== 1 || c0 ? `${c1 !== 1 ? f(c1) + ' × ' : ''}${f(EL)}${c0 ? ' + ' + f(c0) : ''} = ` : ''}${vv(Ey)}`));
       R.ans('Varianza.', `Por la ley de la varianza total, σ²(y) = 𝔼(σ²(y|Λ)) + σ²(𝔼(y|Λ)) (media de las varianzas + varianza de las medias):` +
@@ -1159,13 +1165,21 @@
         const h = bob.length || bh || 0, xb = bob.length ? bob.reduce((a, b) => a + b, 0) / bob.length : (V.nOpt('bxb') || 0);
         const EvB = sdy !== null ? sdy * sdy - Ve : Ev;
         if (h > 0) P.buhlmann(R, { E: Ey, Ev: EvB, Ve, h, xb, sym: 'y', target: btg });
+        if (h > 0 && V.s('cond') === 'p0' && Lb.fam === 'beta') {
+          const obsL = V.list('bobs', { opt: true }) || [], w0 = obsL.filter(x => Math.abs(x) < 1e-12).length, u = Lam.a ?? Lam.u, v = Lam.b ?? Lam.v;
+          if (obsL.length && u > 0 && v > 0) {
+            const q = COND.p0.mq(V), pPost = (u + w0) / (u + v + obsL.length), Ebay = (1 - pPost) * q.m, rb = (Ey - Ebay) / Ey, zb = h / (h + EvB / Ve), Eb = zb * xb + (1 - zb) * Ey, rbu = (Ey - Eb) / Ey;
+            R.key('EbayP0', Ebay);
+            R.sec('¿Por qué Bühlmann no da lo mismo?').ans('Comparación con Bayes.', `Con Bayes (beta conjugada), Λ = IP(N = 0) pasa a Beta(${f(u)} + ${w0}; ${f(v)} + ${obsL.length - w0}) = Beta(${f(u + w0)}; ${f(v + obsL.length - w0)}) y 𝔼(N | datos) = (1 − 𝔼(Λ | datos))·${f(q.m)} = ${vv(Ebay)}: ${rb >= 0 ? 'una reducción' : 'un recargo'} del ${(Math.abs(rb) * 100).toFixed(2).replace('.', ',')} %. Con Bühlmann sale ${f(Eb)}, ${rbu >= 0 ? 'una reducción' : 'un recargo'} del ${(Math.abs(rbu) * 100).toFixed(2).replace('.', ',')} %. No coinciden porque Bayes solo usa <b>cuántos años hubo sin siniestros</b> (${w0} de ${obsL.length}), mientras que Bühlmann usa la <b>media muestral</b> x̄ = ${f(xb)}, que además depende de si los años con siniestro tuvieron 1 o 2. La media a posteriori de Bayes no es una función lineal de x̄, así que la aproximación lineal de Bühlmann no es exacta.`);
+          }
+        }
         else if (btg !== null) { const ht = EvB / Ve, X = btg >= 1 ? btg / 100 : btg, hx = ht * X / (1 - X); R.tile(`Años para un descuento del ${pct(X)}`, String(Math.ceil(hx - 1e-9))); R.key('hTarget', hx); R.uses('buhl'); R.sec('Años sin siniestros para un descuento').ans(`Años sin siniestros para un descuento del ${pct(X)}.`, `Por Bühlmann, sin siniestros 𝔼 a posteriori = 𝔼(y)/(Ih + 1) con I = ${f(1 / ht)}. La reducción hI/(hI + 1) ≥ ${f(X)} exige h ≥ (1/I)(1/(1 − ${f(X)}) − 1) = ${vv(hx)}, es decir, ${Math.ceil(hx - 1e-9)} años.`); }
         if (sdy !== null) R.note('Bühlmann se ha calculado con la σ(y) dada en el enunciado.');
       }
       return R;
     },
     examples: [
-      { id: 'e20-4c', label: 'Enero 2020 · Ej. 4c · N ∈ {0, 1, 2} con p = IP(N = 0) ∼ Beta(1; 1)', values: { cond: 'general', c1: '−1,5', c0: '1,5', d2: '−2,25', d1: '2', d0: '0,25', L_fam: 'beta', L_beta_mode: 'p', L_beta_p_u: '1', L_beta_p_v: '1', bobs: '2; 2; 2; 0' },
+      { id: 'e20-4c', label: 'Enero 2020 · Ej. 4c · N ∈ {0, 1, 2} con p = IP(N = 0) ∼ Beta(1; 1)', values: { cond: 'p0', p0x: '1; 2', p0w: '1; 1', L_fam: 'beta', L_beta_mode: 'p', L_beta_p_u: '1', L_beta_p_v: '1', bobs: '2; 2; 2; 0' },
         expect: [{ k: 'E', l: '𝔼(N)', v: 0.75 }, { k: 'V', l: 'σ²(N)', v: 0.6875 }, { k: 'Iinv', l: '«Índice» = media de varianzas / varianza de medias', v: 2.666666667 }, { k: 'Eb', l: '𝔼(N|2, 2, 2, 0) por Bühlmann', v: 1.2, src: 'cálculo' }],
         note: '𝔼(N|p) = (3/2)(1 − p) = 1,5 − 1,5p y σ²(N|p) = (5/2)(1 − p) − (9/4)(1 − p)² = 0,25 + 2p − 2,25p². El examen llama «índice de mixtura» al cociente inverso del de la ec. (28).' },
       {
