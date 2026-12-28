@@ -276,7 +276,7 @@ const VIEWS = (function () {
   const ORD = {
     't3-agregado': ['Procedimiento para estimar', 'Coste agregado', 'Distribución exacta por Panjer', 'Otras medidas de riesgo', 'Segunda prima', 'Cuadro de la cartera', 'Con ', 'Franquicia anual', 'Probabilidad de ganar', 'Condicionando al número de siniestros', 'Recargo mínimo', 'Pérdidas superiores', 'Cartera de n pólizas', 'Cartera con reaseguro', 'Número mínimo de pólizas', 'Cartera con parte', 'Riesgo colectivo', 'Distribución del coste global', 'Relación entre recargos', 'Contraste por Monte Carlo'],
     't8-recargos': ['Medida en función del nivel',  'Recargos de cada póliza', 'Recargos con k₁ o k₂ fijado', 'Reaseguro: comonotonía', 'Comonotonía', 'Tratado', 'Riesgo del tratado', 'Precio del reaseguro', 'Recargos con reaseguro', 'Dos carteras', 'Reaseguro óptimo', 'Inversión de las primas', 'Parámetro de la medida', 'Apreciación'],
-    't10-cred': ['Bonus-malus', '¿Qué observación', 'Años sin siniestros', 'Prima con severidad', 'Peso de la información', 'Comparación con Bühlmann'],
+    't10-cred': ['Coherencia entre', 'Bonus-malus', '¿Qué observación', 'Años sin siniestros', 'Prima con severidad', 'Peso de la información', 'Comparación con Bühlmann'],
     't3-tipos': ['Asegurado genérico', 'Asegurado observado', 'Credibilidad de Bühlmann', 'Cuadro por grupo'],
     't3-mixtura': ['Credibilidad de Bühlmann', 'Años sin siniestros', 'Simulación']
   };
