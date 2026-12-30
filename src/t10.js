@@ -243,6 +243,10 @@
           R.uses('beta104');
           R.sec('Coherencia de la información').ans('Coherencia de la información.', `Para que no haya contradicción, la esperanza de cada beta debe coincidir con la probabilidad que da la distribución de N: ${B.map(b => `IP(N = ${b.n}) = ${f(b.pn)} ${Math.abs(b.pri - b.pn) < 1e-6 ? '=' : '≠'} u/(u + v) = ${f(b.u)}/(${f(b.u)} + ${f(b.v)}) = ${f(b.pri)}`).join('; ')}. ${ok ? 'Se cumple: no hay contradicción.' : '<b>No se cumple</b>: la información es contradictoria (revisa u y v o usa «Calcular u»).'}`);
         } else R.uses('beta104');
+        const b0 = B.find(b => b.n === 0);
+        if (b0) R.ans('Distribución de IP(N > 0).', `IP(N > 0) = 1 − IP(N = 0). Si p ∼ Beta(u; v), con densidad ∝ p<sup>u−1</sup>(1 − p)<sup>v−1</sup>, el cambio q = 1 − p intercambia los dos exponentes: q<sup>v−1</sup>(1 − q)<sup>u−1</sup>. Por tanto` +
+          eq(`IP(N > 0) = 1 − IP(N = 0) ∼ Beta(v; u) = Beta(${f(b0.v)}; ${f(b0.u)}), &nbsp; de media v/(u + v) = ${f(b0.v)}/${f(b0.u + b0.v)} = ${vv(b0.v / (b0.u + b0.v))}`) +
+          (Math.abs(b0.u - b0.v) < 1e-12 ? `Como u = v, la beta es simétrica y IP(N > 0) tiene la misma distribución que IP(N = 0).` : ''));
         R.ans('Distribución a posteriori.', `Para cada n con beta, p = IP(N = n) ∼ Beta(u; v) a priori, de media u/(u + v). Cada año el suceso «N = n» ocurre con probabilidad p, así que en h = ${hh} años el número de veces w que ocurre es binomial(h; p). Por el teorema de Bayes, π(p | w) ∝ p<sup>w</sup>(1 − p)<sup>h−w</sup>·p<sup>u−1</sup>(1 − p)<sup>v−1</sup>, que es otra beta (la beta es conjugada de la binomial): p | datos ∼ Beta(u + w; v + h − w). Con los datos (${obs.map(o => f(o)).join(', ')}):` +
           eq(B.map(b => `IP(N = ${b.n}): a priori Beta(${f(b.u)}; ${f(b.v)}), media ${f(b.pri)}; w = ${b.w} ⇒ Beta(${f(b.u)} + ${b.w}; ${f(b.v)} + ${hh} − ${b.w}) = Beta(${f(b.us)}; ${f(b.vs)}), media ${f(b.us)}/(${f(b.us)} + ${f(b.vs)}) = ${vv(b.post)}`).join('<br>')));
         const sPri = noPri ? B[0].pri : B.reduce((a, b) => a + b.pn, 0), sPost = B.reduce((a, b) => a + b.post, 0), alpha = (1 - sPost) / (1 - sPri);
