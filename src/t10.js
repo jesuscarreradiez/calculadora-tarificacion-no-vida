@@ -178,7 +178,7 @@
           eq(`π(λ | N₁, …, N<sub>h</sub>) ∝ e<sup>−hλ</sup>λ<sup>ΣNⱼ</sup> · λ<sup>α−1</sup>e<sup>−λ/β</sup> = λ<sup>α + ΣNⱼ − 1</sup>e<sup>−λ(1 + hβ)/β</sup>`) +
           `que es de nuevo una gamma (la gamma es conjugada de la Poisson), con parámetros` + eq(`α* = α + ΣNⱼ = ${f(al)} + ${f(sumN)} = ${vv(als)}; &nbsp; β* = β/(1 + hβ) = ${f(be)}/(1 + ${f(h)} × ${f(be)}) = ${vv(bes)}`) +
           `La frecuencia esperada a posteriori es` + eq(`𝔼(λ | datos) = α*β* = ${f(als)} × ${f(bes)} = ${vv(E1)}`));
-        R.ans('Bonus-malus.', `Bajo el principio del valor esperado (PPVE), la prima es proporcional a la frecuencia esperada, así que el porcentaje de ${redTxt(red)} es` + eq(`(𝔼 a priori − 𝔼 a posteriori)/𝔼 a priori = (${f(E0)} − ${f(E1)})/${f(E0)} = ${vv(red)}`) + `es decir, un${red >= 0 ? 'a reducción' : ' recargo'} del ${pct(Math.abs(red))}${red >= 0 ? ', porque el asegurado ha tenido menos siniestros que la media (x̄ = ' + f(xb) + ' < ' + f(E0) + ')' : ', porque el asegurado ha tenido más siniestros que la media (x̄ = ' + f(xb) + ' > ' + f(E0) + ')'}.`);
+        R.ans('Bonus-malus.', `Bajo el principio del valor esperado (PPVE), la prima es proporcional a la frecuencia esperada, así que el porcentaje de ${redTxt(red)} es` + eq(red >= 0 ? `(𝔼 a priori − 𝔼 a posteriori)/𝔼 a priori = (${f(E0)} − ${f(E1)})/${f(E0)} = ${vv(red)}` : `(𝔼 a posteriori − 𝔼 a priori)/𝔼 a priori = (${f(E1)} − ${f(E0)})/${f(E0)} = ${vv(-red)}`) + `es decir, un${red >= 0 ? 'a reducción' : ' recargo'} del ${pct(Math.abs(red))}${red >= 0 ? ', porque el asegurado ha tenido menos siniestros que la media (x̄ = ' + f(xb) + ' < ' + f(E0) + ')' : ', porque el asegurado ha tenido más siniestros que la media (x̄ = ' + f(xb) + ' > ' + f(E0) + ')'}.`);
         if (V.b('apCoh')) {
           const u = V.n('cohU', { pos: 1 }), v = V.n('cohV', { pos: 1 });
           const m1g = Math.pow(1 + be, -al), m2g = Math.pow(1 + 2 * be, -al), m1b = u / (u + v), m2b = u * (u + 1) / ((u + v) * (u + v + 1));
@@ -310,7 +310,7 @@
           (fac.length && fac.every(x => /^\(p\)/.test(x)) && !trunc ? `que es otra beta, Beta(${f(u + obs.filter(o => /^p$/.test(rows.find(x => Math.abs(x.n - o) < 1e-9).txt)).length)}; ${f(v)}). ` : 'Integrando numéricamente (o identificando la beta, si la verosimilitud solo tiene potencias de p y de 1 − p): ') +
           eq(`𝔼(p | datos) = ${vv(P1)}; &nbsp; 𝔼(N | datos) = ${vv(E1)}`))
           .ans('Variación de la prima.', `Con prima pura 𝔼(y) = 𝔼(N)·𝔼(S) y con el principio del valor esperado (Π = (1 + k)𝔼(y)), el porcentaje de variación es el mismo, porque 𝔼(S) y (1 + k) se simplifican:` +
-          eq(`(${f(E0)} − ${f(E1)})/${f(E0)} = ${vv(red)} ⇒ ${redTxt(red)} del ${pct(Math.abs(red))}`));
+          eq(red >= 0 ? `(${f(E0)} − ${f(E1)})/${f(E0)} = ${vv(red)} ⇒ ${redTxt(red)} del ${pct(red)}` : `(${f(E1)} − ${f(E0)})/${f(E0)} = ${vv(-red)} ⇒ ${redTxt(red)} del ${pct(-red)}`));
         return R;
       }
       if (modo === 'grp') {
