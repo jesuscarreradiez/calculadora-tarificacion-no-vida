@@ -139,8 +139,10 @@ const UI = (function () {
       s(id) { return raw[id] === undefined ? '' : String(raw[id]); },
       b(id) { return !!raw[id]; },
       list(id, opt) {
-        const s = R.s(id).trim();
+        let s = R.s(id).trim();
         if (!s) { if (opt && opt.opt) return []; throw new Error(`Falta la lista «${lab[id] || id}».`); }
+        // «100,150,200»: sin «;» ni espacios y con dos o más comas, las comas separan valores
+        if (!/[;|\s]/.test(s) && (s.match(/,/g) || []).length >= 2 && !/\./.test(s)) s = s.replace(/,/g, ';');
         const out = s.split(/[;|\n\t]+|\s{1,}(?=[\d+−-])/).map(x => x.trim()).filter(Boolean).map(x => { const v = T.parseNum(x); if (isNaN(v)) throw new Error(`«${x}» no es un número en «${lab[id] || id}». Separa los valores con «;».`); return v; });
         return out;
       },
