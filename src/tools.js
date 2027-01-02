@@ -1213,7 +1213,7 @@
       {
         title: 'Tipos', fields: [
           { id: 'vals', type: 'text', label: 'Valores de N (separados por «;»)', def: '0; 1; 2; 3', wide: true },
-          { id: 'tipos', type: 'rows', label: 'Cada tipo: peso en la cartera y probabilidades de cada valor', cols: [{ id: 'w', label: 'Peso', w: '22%' }, { id: 'p', label: 'Probabilidades (separadas por «;»)', type: 'text' }], def: [{ w: '0,5', p: '0,5; 0,3; 0,2; 0' }, { w: '0,5', p: '0,3; 0,4; 0,2; 0,1' }] }
+          { id: 'tipos', type: 'rows', label: 'Cada tipo: peso en la cartera y probabilidades de cada valor', cols: [{ id: 'w', label: 'Peso (prob. o % del tipo)', w: '22%' }, { id: 'p', label: 'Probabilidades (separadas por «;»)', type: 'text' }], def: [{ w: '0,5', p: '0,5; 0,3; 0,2; 0' }, { w: '0,5', p: '0,3; 0,4; 0,2; 0,1' }] }
         ]
       },
       {
@@ -1244,13 +1244,14 @@
     solve(V, { result }) {
       const R = result();
       const xs = V.list('vals'); const tipos = (V.raw.tipos || []).map((r, i) => {
-        const w = T.parseNum(r.w); if (!(w >= 0)) throw new Error(`Peso no válido en el tipo ${i + 1}.`);
+        const blank = String(r.w ?? '').trim() === '', w = blank ? 1 : T.parseNum(r.w); if (!(w >= 0)) throw new Error(`Peso no válido en el tipo ${i + 1}.`);
         const ps = String(r.p || '').split(/[;|]+/).map(s => s.trim()).filter(Boolean).map(T.parseNum);
         if (ps.length !== xs.length || ps.some(isNaN)) throw new Error(`El tipo ${i + 1} debe tener ${xs.length} probabilidades.`);
         const nP = P.normP(ps, `el tipo ${i + 1}`);
         return { w, w0: w, ps: nP.ps, note: nP.note };
       });
       tipos.forEach(t => { if (t.note) R.warn(t.note.trim()); });
+      if ((V.raw.tipos || []).some(r => String(r.w ?? '').trim() === '')) R.warn('Hay tipos sin peso: se ha tomado el mismo peso para todos los que no lo tienen. Si el enunciado da la «probabilidad» o el «porcentaje» de cada tipo, ponlo en «Peso».');
       const cS = V.n('sevc'), ys = xs.map(x => x * cS), yl = cS === 1 ? 'N' : 'y';
       if (!tipos.length) throw new Error('Añade al menos un tipo.');
       const sw = tipos.reduce((a, t) => a + t.w, 0); tipos.forEach(t => t.w /= sw);
@@ -1331,7 +1332,7 @@
         expect: [{ k: 'post1', l: 'IP(A | Λ = 2)', v: 0.727272727 }, { k: 'redE', l: 'Bayes: recargo (negativo)', v: -0.045454545 }, { k: 'ht', l: 'h̃', v: 17 }, { k: 'redB', l: 'Bühlmann: recargo (negativo)', v: -0.083333333 }] },
       { id: 'bu-ej2', label: 'Clase · Bühlmann frente a Bayes · grupos A/B/C con valores del coste, y = 1000, 3000, 3000, 2000; Π = 1,1𝔼 + 0,09VaR99', values: { rpOn: true, buOn: true, apCuadro: true, apPorque: true,  vals: '1000; 1500; 2000; 3000', tipos: [{ w: '0,5', p: '0,1; 0,3; 0,4; 0,2' }, { w: '0,4', p: '0,2; 0,3; 0,4; 0,1' }, { w: '0,1', p: '0,4; 0,3; 0,3; 0' }], obs: '1000; 3000; 3000; 2000', buOn: true, sevc: '1', m_rho: 'VaR', m_lvl: '99', A: '1,1', B: '0,09' },
         expect: [{ k: 'ht', l: 'h̃', v: 13.63070539 }, { k: 'z', l: 'z', v: 0.226876912 }, { k: 'Eb', l: '𝔼 Bühlmann', v: 1917.557072 }, { k: 'redB', l: 'Bühlmann: recargo (negativo)', v: -0.053602787 }, { k: 'post1', l: 'IP(A | datos)', v: 0.714285714 }, { k: 'redE', l: 'Bayes: recargo (negativo)', v: -0.040031397 }, { k: 'prima', l: 'Prima a priori', v: 2272 }, { k: 'primaPost', l: 'Prima a posteriori', v: 2352.142857 }, { k: 'redP', l: 'Recargo con Π (negativo)', v: -0.035274145 }] },
-      { id: 'e15-4', label: 'Enero 2015 · Ej. 4 · tres tipos k (30/30/40 %), datos 0, 1, 0, 2, 0: Bühlmann y Bayes', values: { rpOn: true, buOn: true, apPorque: true,  vals: '0; 1; 2; 3', tipos: [{ w: '0,3', p: '0,1; 0,2; 0,3; 0,4' }, { w: '0,3', p: '0,15; 0,25; 0,3; 0,3' }, { w: '0,4', p: '0,2; 0,2; 0,3; 0,3' }], obs: '0; 1; 0; 2; 0', buOn: true, sevc: '1', m_rho: 'CVaR', m_lvl: '90', A: '1', B: '0' } },
+      { id: 'e15-4', label: 'Enero 2015 · Ej. 4 · tres tipos k (30/30/40 %), datos 0, 1, 0, 2, 0: Bühlmann y Bayes', values: { buOn: true, apPorque: true,  vals: '0; 1; 2; 3', tipos: [{ w: '0,3', p: '0,1; 0,2; 0,3; 0,4' }, { w: '0,3', p: '0,15; 0,25; 0,3; 0,3' }, { w: '0,4', p: '0,2; 0,2; 0,3; 0,3' }], obs: '0; 1; 0; 2; 0', buOn: true, sevc: '1' } },
       { id: 'e14-4b', label: 'Enero 2014 · Ej. 4b · dos distribuciones del coste (50/50), y = 100, 150, 100: Bühlmann', values: { rpOn: true, buOn: true, vals: '100; 150; 200', tipos: [{ w: '0,5', p: '0,8; 0,2; 0' }, { w: '0,5', p: '0,5; 0,3; 0,2' }], obs: '100; 150; 100', buOn: true, sevc: '1', m_rho: 'CVaR', m_lvl: '90', A: '1', B: '0' }, note: 'El peso de la muestra en función de h es z = h/(h + h̃), con el h̃ que da la calculadora.' },
       { id: 'e17-4a', label: 'Enero 2017 · Ej. 4a-b · cuatro grupos, observaciones N = 3 y N = 2: Bayes y Bühlmann', values: { buOn: true, apPorque: true, vals: '0; 1; 2; 3; 4', tipos: [{ w: '50', p: '0,5; 0,2; 0,2; 0,1; 0' }, { w: '30', p: '0,4; 0,2; 0,2; 0,1; 0,1' }, { w: '15', p: '0,3; 0,2; 0,2; 0,2; 0,1' }, { w: '5', p: '0,1; 0,2; 0,2; 0,2; 0,3' }], obs: '3; 2', sevc: '1' } },{
       id: 'j23-3', label: 'Junio 2023 · Ej. 3 · dos tipos, dos años sin siniestros',

@@ -98,6 +98,7 @@ const VIEWS = (function () {
     ['Enero 2017', '3c', 'Franquicia de 800', 3, 't3-agregado', 'e17-3c'],
     ['Enero 2017', '4a', 'Cuatro grupos, Bayes con N = 3 y N = 2', 3, 't3-tipos', 'e17-4a'],
     ['Enero 2017', '4b', 'Credibilidad de Bühlmann con cuatro grupos', 3, 't3-tipos', 'e17-4a'],
+    ['Junio 2015', '4', 'Poisson–Gamma: peso z, recargo y Bühlmann', 10, 't10-cred', 'j15-4'],
     ['Enero 2016', '2a', 'Distribución de la cartera y SW₁ (recargos: tema 8)', 4, 't4-medidas', 'e16-2a'],
     ['Enero 2016', '2b', 'Recargos con SW₁ (cartera y pólizas)', 8, 't8-recargos', 'e16-2'],
     ['Enero 2016', '2c-d', 'Reaseguro 0,7y − 0,2(y − 2.000.000)⁺; pérdidas de la reaseguradora', 5, 't8-recargos', 'e16-2cd'],
