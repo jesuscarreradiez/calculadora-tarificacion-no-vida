@@ -141,9 +141,10 @@
     const est = [];
     if (L || M) R.sec('Estimaciones en el cliente');
     if (L) { const s = lin(L), t = V.s('eqLt'), p = t === 'logit' ? 1 / (1 + Math.exp(-s)) : t === 'probit' ? T.Phi(s) : s; est.push({ m: '(1) regresión lineal', v: p }); R.key('p1', p);
-      R.ans(`${yl} por (1).`, `Evaluando (1) en ${xt} (ε₁ tiene esperanza nula):` + eq(`${t === 'logit' ? `logit(${yl})` : t === 'probit' ? `Φ<sup>−1</sup>(${yl})` : yl} ≈ ${lt(L)} = ${vv(s)}`) + (t === 'logit' ? eq(`${yl} = 1/(1 + e<sup>−(${f(s)})</sup>) = ${vv(p)} ≈ ${pct(p)}`) : t === 'probit' ? eq(`${yl} = Φ(${f(s)}) = ${vv(p)}`) : '')); }
+      R.ans(`${yl} por (1).`, `Evaluando (1) en ${xt} (ε₁ tiene esperanza nula):` + eq(`${t === 'logit' ? `logit(${yl})` : t === 'probit' ? `Φ<sup>−1</sup>(${yl})` : yl} ≈ ${lt(L)} = ${vv(s)}`) + (t === 'logit' ? eq(`${yl} = 1/(1 + e<sup>−(${f(s)})</sup>) = ${vv(p)} ≈ ${pct(p)}`) : t === 'probit' ? eq(`${yl} = Φ(${f(s)}) = ${vv(p)}`) : '') + (V.nOpt('eqR2') !== null ? `El coeficiente de determinación R² = ${f(V.nOpt('eqR2'))} indica que la recta explica un ${pct(V.nOpt('eqR2'))} de la variabilidad ${t === 'lin' ? 'de la respuesta' : 'del ' + (t === 'logit' ? 'logit' : 'probit')} en la muestra${V.nOpt('eqR2') > 0.9 ? ': el ajuste es muy bueno' : V.nOpt('eqR2') > 0.7 ? ': el ajuste es aceptable' : ': el ajuste es pobre, y la estimación hay que tomarla con cautela'}. No interviene en el cálculo de ${yl}.` : '')); }
     if (M) { const s = lin(M), t = V.s('eqMt'), p = t === 'neg' ? 1 / (1 + Math.exp(s)) : t === 'pos' ? 1 / (1 + Math.exp(-s)) : T.Phi(s); est.push({ m: '(2) máxima verosimilitud', v: p }); R.key('p2', p);
       R.ans(`${yl} por (2).`, `Evaluando (2) en ${xt} (ε₂ tiene esperanza nula):` + eq(`${t === 'probit' ? `Φ(${lt(M)}) = Φ(${f(s)})` : t === 'neg' ? `1/(1 + e^(${lt(M)})) = 1/(1 + e<sup>${f(s)}</sup>)` : `1/(1 + e^(−(${lt(M)}))) = 1/(1 + e<sup>−(${f(s)})</sup>)`} = ${vv(p)} ≈ ${pct(p)}`)); }
+    { const a = est.find(e => e.m.startsWith('(1)')), b = est.find(e => e.m.startsWith('(2)')); if (a && b && Math.max(a.v, b.v) / Math.max(1e-300, Math.min(a.v, b.v)) > 5) R.warn(`(1) y (2) dan valores muy distintos (${pct(a.v)} frente a ${pct(b.v)}). Suele ser un signo mal copiado en algún coeficiente: revísalos.`); }
     if (Q.length) {
       let prev = 0; const pts = Q.map(o => { const lv = o.h > 1 ? o.h / 100 : o.h, r = { from: prev, to: lv, q: lin(o.b) }; prev = lv; return r; });
       pts[pts.length - 1].to = 1;
@@ -180,6 +181,7 @@
           { id: 'eqInfo', type: 'info', html: 'Escribe los coeficientes separados por «;»: constante; coef. de X₁; coef. de X₂ (…). Deja vacía la ecuación que no dé el enunciado.' },
           { id: 'eqL', type: 'text', label: '(1) Regresión lineal: coeficientes', def: '', ph: 'p. ej. −2,006742049; −0,137222479; 0,139018994', wide: true },
           { id: 'eqLt', type: 'sel', label: '(1) está escrita sobre', def: 'logit', opts: [['logit', 'logit(P(A)) = …'], ['probit', 'Φ⁻¹(P(A)) = …'], ['lin', 'directamente P(A) o 𝔼(y) = …']] },
+          { id: 'eqR2', type: 'num', label: 'R² de (1), si lo da (opcional)', def: '', ph: 'p. ej. 0,9532774457' },
           { id: 'eqM', type: 'text', label: '(2) Máxima verosimilitud: coeficientes', def: '', ph: 'p. ej. 1,934499335; 0,120755781; −0,114551651', wide: true },
           { id: 'eqMt', type: 'sel', label: '(2) tiene la forma', def: 'neg', opts: [['neg', 'P(A) = 1/(1 + e^(c₀ + c₁X₁ + …)) (exponente con +)'], ['pos', 'P(A) = 1/(1 + e^(−(c₀ + c₁X₁ + …)))'], ['probit', 'P(A) = Φ(c₀ + c₁X₁ + …)']] },
           { id: 'eqQ', type: 'rows', label: '(3) Regresión cuantílica por tramos: coeficientes y nivel 1 − μ hasta el que vale cada tramo (el último, vacío = hasta 1)', cols: [{ id: 'b', label: 'Coeficientes', type: 'text', w: '70%' }, { id: 'h', label: 'Hasta 1 − μ', type: 'text' }], def: [], wide: true },
@@ -424,7 +426,7 @@
       },
       {
         id: 'e26-3-ecu', label: 'Enero 2026 · Ej. 3 · con las ecuaciones del enunciado (sin reestimar): F de −P(A), P(A) por (1) y (2), caso peor',
-        values: { fuente: 'ecu', eqL: '−2,006742049; −0,137222479; 0,139018994', eqLt: 'logit', eqM: '1,934499335; 0,120755781; −0,114551651', eqMt: 'neg', eqQ: [{ b: '0,082666667; −0,004133333; 0,004333333', h: '0,51' }, { b: '0,087777778; −0,003888889; 0,003888889', h: '0,64' }, { b: '0,09; −0,004; 0,004', h: '' }], cli: [{ n: '', x1: '55', x2: '40', x3: '' }], worst: true, wdir: 'min' },
+        values: { fuente: 'ecu', eqL: '−2,006742049; −0,137222479; 0,139018994', eqLt: 'logit', eqR2: '0,9532774457', eqM: '1,934499335; 0,120755781; −0,114551651', eqMt: 'neg', eqQ: [{ b: '0,082666667; −0,004133333; 0,004333333', h: '0,51' }, { b: '0,087777778; −0,003888889; 0,003888889', h: '0,64' }, { b: '0,09; −0,004; 0,004', h: '' }], cli: [{ n: '', x1: '55', x2: '40', x3: '' }], worst: true, wdir: 'min' },
         expect: [{ k: 'p1', l: 'P(A) por (1)', v: 0.01810638 }, { k: 'p2', l: 'P(A) por (2)', v: 0.018092471 }, { k: 'Ey0', l: '𝔼(P(A)) por (3)', v: 0.029247778 }]
       },
       {
