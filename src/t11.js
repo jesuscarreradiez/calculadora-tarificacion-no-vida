@@ -256,6 +256,7 @@
       else if (resp === 'logy') { if (rows.some(r => !(r.y > 0))) throw new Error('Para usar log(y), y debe ser positiva.'); y = rows.map(r => Math.log(r.y)); ylab = 'log(y)'; back = Math.exp; ytxt = 'log(y)'; }
       else if (resp === 'bin') { rows.forEach((r, i) => { if (!(r.y >= 0 && r.y <= r.w)) throw new Error(`Fila ${i + 1}: los casos favorables deben estar entre 0 y la frecuencia.`); }); y = rows.map(r => r.y / r.w); ylab = 'P(A)'; ytxt = 'p = k/n'; }
       else { y = rows.map(r => r.y / r.w); ylab = '𝔼(N)'; ytxt = 'media = total/n'; }
+      if (V.rows('cli').some(r => r.n !== null && use.every(c => r[c] === null))) throw new Error('En «Clientes / pólizas a evaluar» has puesto un número en «Pólizas» pero ningún factor. El valor del cliente (p. ej. H = 2000) va en la columna X₁; «Pólizas» solo se usa para formar una cartera de varias pólizas.');
       const CL = V.rows('cli').filter(r => use.some(c => r[c] !== null)).map((r, i) => {
         use.forEach(c => { if (r[c] === null) throw new Error(`Cliente ${i + 1}: falta ${c.toUpperCase()} (hay que dar ${names.join(', ')}).`); });
         const x = use.map(c => r[c]); return { n: r.n, x, txt: `(${names.map((nm, j) => `${nm} = ${f(x[j])}`).join('; ')})` };
