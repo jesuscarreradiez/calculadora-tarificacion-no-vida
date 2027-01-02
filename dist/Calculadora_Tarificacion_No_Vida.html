@@ -356,6 +356,8 @@ button.ex-row:hover{background:var(--accent-ll)}
 .ce-sec-h{font-size:12.5px;padding:6px 10px;background:var(--surface-2);border-left:4px solid var(--tc,var(--accent));border-radius:0 6px 6px 0}
 .ce-sec{margin-top:20px}
 
+.ce-t .xl{color:var(--muted);font-size:.92em;font-style:italic}
+
 </style>
 </head>
 <body>
@@ -1457,19 +1459,42 @@ const UI = (function () {
   /* ───────── Registro ───────── */
   function tema(t) { TEMAS.push(t); }
   function tool(t) { TOOLS.push(t); }
-  const toolById = id => TOOLS.find(t => t.id === id);
+  const ALIAS = {}, EXALIAS = {};
+  const toolById = id => TOOLS.find(t => t.id === (ALIAS[id] || id));
+  // Integra una herramienta pequeña (guest) dentro de otra (host) como apartado opcional con una casilla.
+  // o = { flag, title, label, tag, shared: [ids de campos del guest que reutilizan los del host] }
+  function merge(hostId, guestId, o) {
+    const H = TOOLS.find(t => t.id === hostId), G = TOOLS.find(t => t.id === guestId); if (!H || !G) return;
+    const flag = o.flag, shared = new Set(o.shared || []), hostIds = new Set(allFields(H).map(f => f.id)), pre = 'g' + guestId.replace(/\W/g, '') + '_';
+    const ren = {};
+    G.groups.forEach(g => g.fields.forEach(f => { if (!shared.has(f.id)) ren[f.id] = hostIds.has(f.id) ? pre + f.id : f.id; }));
+    const back = v => { const w = Object.assign({}, v); for (const k in ren) if (ren[k] !== k) w[k] = v[ren[k]]; return w; };
+    const sharedGroups = new Set(H.groups.filter(g => g.fields.some(f => shared.has(f.id))));
+    const hostGroups = H.groups.map(g => sharedGroups.has(g) ? g : Object.assign({}, g, { show: v => !v[flag] && (!g.show || g.show(v)) }));
+    const sw = { title: o.title, optional: true, openIf: v => v[flag], tag: o.tag, fields: [{ id: flag, type: 'check', label: o.label, def: false, wide: true }] };
+    const guestGroups = G.groups.map(g => Object.assign({}, g, { show: v => v[flag] && (!g.show || g.show(back(v))), openIf: g.openIf ? (v => g.openIf(back(v))) : g.openIf,
+      fields: g.fields.filter(f => !shared.has(f.id)).map(f => Object.assign({}, f, { id: ren[f.id], show: f.show ? (v => f.show(back(v))) : f.show })) })).filter(g => g.fields.length);
+    H.groups = [...hostGroups, sw, ...guestGroups];
+    const hs = H.solve;
+    H.solve = (V, ctx) => V.b(flag) ? G.solve(reader(G, back(V.raw)), ctx) : hs(V, ctx);
+    const exIds = new Set((H.examples || []).map(e => e.id));
+    H.examples = (H.examples || []).concat((G.examples || []).map(e => { const id = exIds.has(e.id) ? guestId + ':' + e.id : e.id; EXALIAS[guestId + '|' + e.id] = id; const vals = { [flag]: true }; for (const k in e.values) vals[ren[k] || k] = e.values[k]; return Object.assign({}, e, { id, values: vals }); }));
+    ALIAS[guestId] = hostId; ALIAS['flag:' + guestId] = flag; ALIAS['ren:' + guestId] = ren;
+    TOOLS.splice(TOOLS.indexOf(G), 1);
+    PRACTICOS.forEach(p => { p.tools = [...new Set(p.tools.map(t => ALIAS[t] || t))]; });
+  }
   const temaOf = n => TEMAS.find(t => t.n === n);
   function practico(p) { PRACTICOS.push(p); }
   const practicoOf = id => PRACTICOS.find(p => p.id === id);
-  const practicoOfTool = id => PRACTICOS.find(p => p.tools.includes(id));
+  const practicoOfTool = id => PRACTICOS.find(p => p.tools.includes(ALIAS[id] || id));
   const ctxTools = n => { const p = practicoOf(n); return p ? p.tools.map(toolById) : TOOLS.filter(t => t.tema === n); };
   // Abre una herramienta dentro de su ejercicio práctico (o de su tema si no pertenece a ninguno)
-  const goTool = (id, exId) => { const p = practicoOfTool(id); go(p ? p.id : toolById(id).tema, id, exId); };
+  const goTool = (id, exId) => { if (ALIAS[id]) { exId = exId && (EXALIAS[id + '|' + exId] || exId); const fl = ALIAS['flag:' + id]; id = ALIAS[id]; if (!exId) { const t = toolById(id); valsOf(t)[fl] = true; save(t); } } const p = practicoOfTool(id); go(p ? p.id : toolById(id).tema, id, exId); };
   const allFields = t => t.groups.flatMap(g => g.fields);
   // Etiqueta de procedencia de un apartado: «6/16 exámenes», «clase», «propuesto», «apoyo»…
   const tagHtml = tg => tg ? ` <span class="src-tag${/clase|propuesto|apoyo|macro/i.test(tg) && !/\d+\/16/.test(tg) ? ' src-cl' : ''}">${tg}</span>` : '';
   // Abre otra herramienta con unos datos ya cargados (p. ej. la cartera obtenida por regresión → Recargos)
-  const openWith = (id, vals) => { const t = toolById(id); state.vals[id] = Object.assign(defaults(t), JSON.parse(JSON.stringify(vals))); save(t); delete state.lastRes[id]; delete state.lastEx[id]; goTool(id); setTimeout(solveCurrent, 0); };
+  const openWith = (id, vals) => { if (ALIAS[id]) { const ren = ALIAS['ren:' + id], v2 = { [ALIAS['flag:' + id]]: true }; for (const k in vals) v2[ren[k] || k] = vals[k]; vals = v2; id = ALIAS[id]; } const t = toolById(id); state.vals[id] = Object.assign(defaults(t), JSON.parse(JSON.stringify(vals))); save(t); delete state.lastRes[id]; delete state.lastEx[id]; goTool(id); setTimeout(solveCurrent, 0); };
 
   /* ───────── Valores ───────── */
   function defaults(t) {
@@ -1727,7 +1752,24 @@ const UI = (function () {
     return h('div');
   }
   // Respuestas más legibles: viñetas «<br>• …» → lista; párrafos largos partidos entre frases (sin tocar fórmulas ni números)
+  // «De dónde sale cada valor»: la primera vez que aparece en un apartado una función que se mira en tablas o en Excel, se indica entre paréntesis
+  function excelHints(html) {
+    const N = '[−-]?\\d[\\d.]*(?:,\\d+)?', xl = a => a.replace(/−/g, '-').replace(/\.(?=\d{3}(?!\d))/g, '');
+    const ins = [];   // [posición, texto]: la nota se coloca al final de la frase o de la fórmula en que aparece el valor
+    const end = i => { const rest = html.slice(i), m = rest.search(/\.(?=\s|<|$)|<\/div>|<br>|;\s/); return m < 0 ? html.length : i + m; };
+    const once = (re, txt) => { const m = re.exec(html); if (m) ins.push([end(m.index + m[0].length), txt(m)]); };
+    once(new RegExp(`Φ<sup>−1</sup>\\((${N})\\)`), m => `Φ<sup>−1</sup>(${m[1]}): tabla de la N(0,1) o Excel =DISTR.NORM.ESTAND.INV(${xl(m[1])})`);
+    once(new RegExp(`(?:^|[^>])φ\\((${N})\\)`), m => `φ(${m[1]}): Excel =DISTR.NORM.ESTAND.N(${xl(m[1])};FALSO)`);
+    once(new RegExp(`(?:^|[^>−1])Φ\\((${N})\\)`), m => `Φ(${m[1]}): tabla de la N(0,1) o Excel =DISTR.NORM.ESTAND.N(${xl(m[1])};VERDADERO)`);
+    once(/F<sub>Gamma\(([^;)]+); ([^)]+)\)<\/sub>\(([−-]?\d[\d.]*(?:,\d+)?)\)/, m => `Excel =DISTR.GAMMA.N(${xl(m[3])};${xl(m[1])};${xl(m[2])};VERDADERO)`);
+    once(/[Rr]esolviendo numéricamente/, () => 'la ecuación se resuelve en Excel con «Buscar objetivo» o Solver');
+    once(/se discretiza la severidad y se aplica la recursión de Panjer/, () => 'en la hoja de cálculo: una columna con z = 0, 1, 2… y la recursión fila a fila');
+    const byPos = {}; ins.forEach(([p, t]) => (byPos[p] = byPos[p] || []).push(t));
+    Object.keys(byPos).map(Number).sort((x, y) => y - x).forEach(p => { html = html.slice(0, p) + ` <span class="xl">(${byPos[p].join('; ')})</span>` + html.slice(p); });
+    return html;
+  }
   function airy(el) {
+    el.innerHTML = excelHints(el.innerHTML);
     // 1) viñetas
     el.innerHTML = el.innerHTML.replace(/(?:(?:<br>\s*)?•\s*[\s\S]*?(?=<br>\s*•|<br>(?!\s*•)|$))+/g, m => {
       const items = m.split(/(?:<br>\s*)?•\s*/).map(x => x.trim()).filter(Boolean);
@@ -1977,7 +2019,7 @@ const UI = (function () {
     const t0 = nav ? nav.tema : 0;
     go(t0 === 'ex' || practicoOf(t0) ? t0 : (t0 && temaOf(t0) && !temaOf(t0).off ? t0 : 0));
   }
-  return { answerPlain, openWith, tema, tool, practico, start, go, goTool, h, eq, v, result, TOOLS, TEMAS, PRACTICOS, toolById, practicoOfTool };
+  return { merge, answerPlain, openWith, tema, tool, practico, start, go, goTool, h, eq, v, result, TOOLS, TEMAS, PRACTICOS, toolById, practicoOfTool };
 })();
 
 /* ════════════════════════════════════════════════════════════════
@@ -2213,12 +2255,12 @@ const P = (function () {
     let v; try { v = T.risk(MC01, sp); } catch (e) { v = NaN; }
     return (MCC[k] = v);
   }
-  const numTxt = sp => { const v = mc01(sp); return isFinite(v) ? `(integral numérica; por simulación de Monte Carlo, con 100.000 normales, se obtiene ≈ ${f(v, 4)}, igual salvo el error de simulación)` : '(integral numérica)'; };
+  const numTxt = sp => { const v = mc01(sp); return isFinite(v) ? `(integral numérica: en Excel, sumando el integrando sobre una rejilla fina de t; por simulación de Monte Carlo, con 100.000 normales, se obtiene ≈ ${f(v, 4)}, igual salvo el error de simulación)` : '(integral numérica: en Excel, sumando el integrando sobre una rejilla fina de t)'; };
   function std01Explain(sp) {
     const r = T.rhoStd(sp), L = sp.mu !== undefined ? T.fmtPctLevel(1 - sp.mu) : '';
     switch (sp.type) {
       case 'VaR': return `VaR<sub>${L}</sub>(−ỹ) = Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${vv(r)}`;
-      case 'CVaR': { const z = T.PhiInv(sp.mu); return `CVaR<sub>${L}</sub>(−ỹ) = φ(Φ<sup>−1</sup>(μ))/μ = φ(${f(z)})/${f(sp.mu)} = ${f(T.phi(z))}/${f(sp.mu)} = ${vv(r)}`; }
+      case 'CVaR': { const z = T.PhiInv(sp.mu); return `CVaR<sub>${L}</sub>(−ỹ) = φ(Φ<sup>−1</sup>(μ))/μ; aquí μ = ${f(sp.mu)} y Φ<sup>−1</sup>(${f(sp.mu)}) = ${f(z)}, así que φ(${f(z)})/${f(sp.mu)} = ${f(T.phi(z))}/${f(sp.mu)} = ${vv(r)}`; }
       case 'Wang': return `W<sub>${f(sp.a)}</sub>(−ỹ) = a = ${vv(r)}, porque la distorsión de Wang convierte la N(0,1) en una N(a; 1)`;
       case 'SW': return `SW<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·exp(−aΦ<sup>−1</sup>(t) − a²/2) dt = ${vv(r)} ${numTxt(sp)}`;
       case 'SDPT': return `SDPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} ${numTxt(sp)}`;
@@ -6346,6 +6388,11 @@ const VIEWS = (function () {
   }
   return { home, exams: examsView, PRAC };
 })();
+// Módulos pequeños integrados como apartados de los grandes (se activan con una casilla)
+UI.merge('t1-dist', 't1-suma', { flag: 'sumaOn', title: 'Apartado · Suma de variables independientes (normales, gammas, exponenciales)', label: 'Calcular la distribución de una suma de variables independientes (en lugar de una sola distribución)', tag: 'apoyo' });
+UI.merge('t2-freq', 't2-suma', { flag: 'sumaOn', title: 'Apartado · Suma de frecuencias independientes', label: 'Calcular la distribución de una suma de frecuencias independientes (en lugar de una sola)', tag: 'apoyo' });
+UI.merge('t4-medidas', 't4-param', { flag: 'paramOn', title: 'Apartado · Parámetro de la medida para un riesgo o recargo objetivo', label: 'Hallar μ o a para que el riesgo (o el recargo) tome un valor dado', tag: 'apoyo' });
+UI.merge('t3-agregado', 't3-momentos', { flag: 'momOn', title: 'Apartado · Solo momentos con severidad por tipos (leve/grave) o correlacionada', label: 'Trabajar solo con momentos: severidad mezcla de tipos o severidades correlacionadas (ejercicios de clase)', tag: 'clase', shared: [] });
 UI.start(VIEWS);
 
 </script>

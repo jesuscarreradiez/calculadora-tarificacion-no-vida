@@ -342,3 +342,5 @@ button.ex-row:hover{background:var(--accent-ll)}
 .caja-examen-body .v{background:var(--accent-ll);padding:1px 5px;border-radius:4px}
 .ce-sec-h{font-size:12.5px;padding:6px 10px;background:var(--surface-2);border-left:4px solid var(--tc,var(--accent));border-radius:0 6px 6px 0}
 .ce-sec{margin-top:20px}
+
+.ce-t .xl{color:var(--muted);font-size:.92em;font-style:italic}

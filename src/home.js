@@ -337,4 +337,9 @@ const VIEWS = (function () {
   }
   return { home, exams: examsView, PRAC };
 })();
+// Módulos pequeños integrados como apartados de los grandes (se activan con una casilla)
+UI.merge('t1-dist', 't1-suma', { flag: 'sumaOn', title: 'Apartado · Suma de variables independientes (normales, gammas, exponenciales)', label: 'Calcular la distribución de una suma de variables independientes (en lugar de una sola distribución)', tag: 'apoyo' });
+UI.merge('t2-freq', 't2-suma', { flag: 'sumaOn', title: 'Apartado · Suma de frecuencias independientes', label: 'Calcular la distribución de una suma de frecuencias independientes (en lugar de una sola)', tag: 'apoyo' });
+UI.merge('t4-medidas', 't4-param', { flag: 'paramOn', title: 'Apartado · Parámetro de la medida para un riesgo o recargo objetivo', label: 'Hallar μ o a para que el riesgo (o el recargo) tome un valor dado', tag: 'apoyo' });
+UI.merge('t3-agregado', 't3-momentos', { flag: 'momOn', title: 'Apartado · Solo momentos con severidad por tipos (leve/grave) o correlacionada', label: 'Trabajar solo con momentos: severidad mezcla de tipos o severidades correlacionadas (ejercicios de clase)', tag: 'clase', shared: [] });
 UI.start(VIEWS);

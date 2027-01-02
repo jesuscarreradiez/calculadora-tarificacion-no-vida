@@ -231,12 +231,12 @@ const P = (function () {
     let v; try { v = T.risk(MC01, sp); } catch (e) { v = NaN; }
     return (MCC[k] = v);
   }
-  const numTxt = sp => { const v = mc01(sp); return isFinite(v) ? `(integral numérica; por simulación de Monte Carlo, con 100.000 normales, se obtiene ≈ ${f(v, 4)}, igual salvo el error de simulación)` : '(integral numérica)'; };
+  const numTxt = sp => { const v = mc01(sp); return isFinite(v) ? `(integral numérica: en Excel, sumando el integrando sobre una rejilla fina de t; por simulación de Monte Carlo, con 100.000 normales, se obtiene ≈ ${f(v, 4)}, igual salvo el error de simulación)` : '(integral numérica: en Excel, sumando el integrando sobre una rejilla fina de t)'; };
   function std01Explain(sp) {
     const r = T.rhoStd(sp), L = sp.mu !== undefined ? T.fmtPctLevel(1 - sp.mu) : '';
     switch (sp.type) {
       case 'VaR': return `VaR<sub>${L}</sub>(−ỹ) = Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${vv(r)}`;
-      case 'CVaR': { const z = T.PhiInv(sp.mu); return `CVaR<sub>${L}</sub>(−ỹ) = φ(Φ<sup>−1</sup>(μ))/μ = φ(${f(z)})/${f(sp.mu)} = ${f(T.phi(z))}/${f(sp.mu)} = ${vv(r)}`; }
+      case 'CVaR': { const z = T.PhiInv(sp.mu); return `CVaR<sub>${L}</sub>(−ỹ) = φ(Φ<sup>−1</sup>(μ))/μ; aquí μ = ${f(sp.mu)} y Φ<sup>−1</sup>(${f(sp.mu)}) = ${f(z)}, así que φ(${f(z)})/${f(sp.mu)} = ${f(T.phi(z))}/${f(sp.mu)} = ${vv(r)}`; }
       case 'Wang': return `W<sub>${f(sp.a)}</sub>(−ỹ) = a = ${vv(r)}, porque la distorsión de Wang convierte la N(0,1) en una N(a; 1)`;
       case 'SW': return `SW<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·exp(−aΦ<sup>−1</sup>(t) − a²/2) dt = ${vv(r)} ${numTxt(sp)}`;
       case 'SDPT': return `SDPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} ${numTxt(sp)}`;
