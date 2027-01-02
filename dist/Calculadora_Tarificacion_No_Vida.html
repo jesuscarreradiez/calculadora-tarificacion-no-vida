@@ -5671,7 +5671,7 @@ const P = (function () {
     const lin = c => { if (c.length !== x.length + 1) throw new Error(`Cada ecuación necesita ${x.length + 1} coeficientes (constante y uno por factor).`); return c[0] + x.reduce((a, v, j) => a + c[j + 1] * v, 0); };
     const lt = c => `${f(c[0])}${x.map((v, j) => ` ${c[j + 1] < 0 ? '−' : '+'} ${f(Math.abs(c[j + 1]))} × ${f(v)}`).join('')}`;
     const est = [];
-    if (L || M) R.sec('Estimaciones en el cliente');
+    if (L || M) R.sec(`${yl} con las ecuaciones ${L && M ? '(1) y (2)' : L ? '(1)' : '(2)'}`);
     if (L) { const s = lin(L), t = V.s('eqLt'), p = t === 'logit' ? 1 / (1 + Math.exp(-s)) : t === 'probit' ? T.Phi(s) : s; est.push({ m: '(1) regresión lineal', v: p }); R.key('p1', p);
       R.ans(`${yl} por (1).`, `Evaluando (1) en ${xt} (ε₁ tiene esperanza nula):` + eq(`${t === 'logit' ? `logit(${yl})` : t === 'probit' ? `Φ<sup>−1</sup>(${yl})` : yl} ≈ ${lt(L)} = ${vv(s)}`) + (t === 'logit' ? eq(`${yl} = 1/(1 + e<sup>−(${f(s)})</sup>) = ${vv(p)} ≈ ${pct(p)}`) : t === 'probit' ? eq(`${yl} = Φ(${f(s)}) = ${vv(p)}`) : '') + (V.nOpt('eqR2') !== null ? `El coeficiente de determinación R² = ${f(V.nOpt('eqR2'))} indica que la recta explica un ${pct(V.nOpt('eqR2'))} de la variabilidad ${t === 'lin' ? 'de la respuesta' : 'del ' + (t === 'logit' ? 'logit' : 'probit')} en la muestra${V.nOpt('eqR2') > 0.9 ? ': el ajuste es muy bueno' : V.nOpt('eqR2') > 0.7 ? ': el ajuste es aceptable' : ': el ajuste es pobre, y la estimación hay que tomarla con cautela'}. No interviene en el cálculo de ${yl}.` : '')); }
     if (M) { const s = lin(M), t = V.s('eqMt'), p = t === 'neg' ? 1 / (1 + Math.exp(s)) : t === 'pos' ? 1 / (1 + Math.exp(-s)) : T.Phi(s); est.push({ m: '(2) máxima verosimilitud', v: p }); R.key('p2', p);
@@ -5683,7 +5683,8 @@ const P = (function () {
       const Ey = pts.reduce((a, o) => a + o.q * (o.to - o.from), 0); R.key('Ey0', Ey);
       const segs = pts.map(o => ({ a: 1 - o.to, b: 1 - o.from, x: -o.q })).sort((A, B) => A.x - B.x);
       let acc = 0; const Fr = segs.map(sg => { acc += sg.b - sg.a; return [sg.x, Math.min(1, acc)]; });
-      R.sec('Función de distribución de −' + yl).ans(`Función de distribución de −${yl} | ${xt}.`, `Evaluando cada tramo de (3) en ${xt}:` + eq(pts.map(o => `Q<sub>1−μ</sub>(${yl}) = ${vv(o.q)} &nbsp; si ${f(o.from, 4)} < 1 − μ ≤ ${f(o.to, 4)}`).join('<br>')) +
+      for (let i = 1; i < pts.length; i++) if (pts[i].q < pts[i - 1].q - 1e-12) { R.warn(`Los cuantiles de (3) en el cliente no crecen con el nivel (${f(pts[i - 1].q)} y luego ${f(pts[i].q)}): un cuantil nunca puede bajar al subir 1 − μ. Revisa los coeficientes de los tramos (un cero o un signo mal copiado).`); break; }
+      R.sec(`Basándose solo en (3): función de distribución de −${yl} y 𝔼(${yl})`).ans(`Función de distribución de −${yl} | ${xt}.`, `Este apartado usa solo la regresión cuantílica (3). Evaluando cada tramo de (3) en ${xt}:` + eq(pts.map(o => `Q<sub>1−μ</sub>(${yl}) = ${vv(o.q)} &nbsp; si ${f(o.from, 4)} < 1 − μ ≤ ${f(o.to, 4)}`).join('<br>')) +
         `Así ${yl} toma cada valor con una probabilidad igual a la longitud de su tramo, y −${yl} toma los valores opuestos. «Girando la gráfica» del cuantil (la función de distribución es continua por la derecha):` +
         eq(`F<sub>−${yl}</sub>(x) = 0 si x < ${f(Fr[0][0])}` + Fr.map((r, i) => `<br>F<sub>−${yl}</sub>(x) = ${f(r[1])} si ${f(r[0])} ≤ x${i + 1 < Fr.length ? ' < ' + f(Fr[i + 1][0]) : ''}`).join('')) +
         `y la esperanza, como media de los cuantiles:` + eq(`𝔼(${yl}) ≈ Σ Q<sub>τ</sub>·Δτ = ${pts.map(o => `${f(o.q)} × ${f(o.to - o.from, 4)}`).join(' + ')} = ${vv(Ey)} ≈ ${pct(Ey)}`));
@@ -5692,7 +5693,7 @@ const P = (function () {
     if (est.length > 1) {
       const dir = V.s('wdir') || 'min', wv = est.reduce((b, e) => (dir === 'min' ? e.v < b.v : e.v > b.v) ? e : b); R.key('worst', wv.v);
       R.tile('Criterio del caso peor', wv.v, { main: true, hint: wv.m });
-      R.sec('Caso peor').ans('Criterio más desfavorable.', `Las estimaciones son ${est.map(e => `${e.m}: ${f(e.v)} (${pct(e.v)})`).join('; ')}. Con el criterio del caso peor (<i>worst case approach</i>) se elige ${dir === 'min' ? 'la menor' : 'la mayor'}, <b>${f(wv.v)} ≈ ${pct(wv.v)}</b> (${wv.m}), ${dir === 'min' ? 'porque predice menos clientes aceptando la campaña y es la previsión más prudente' : 'por ser la más desfavorable para la compañía'}.`);
+      R.sec('Caso peor (compara las tres)').ans('Criterio más desfavorable.', `Las estimaciones son ${est.map(e => `${e.m}: ${f(e.v)} (${pct(e.v)})`).join('; ')}. Con el criterio del caso peor (<i>worst case approach</i>) se elige ${dir === 'min' ? 'la menor' : 'la mayor'}, <b>${f(wv.v)} ≈ ${pct(wv.v)}</b> (${wv.m}), ${dir === 'min' ? 'porque predice menos clientes aceptando la campaña y es la previsión más prudente' : 'por ser la más desfavorable para la compañía'}.`);
     }
     est.forEach(e => R.tile(e.m, e.v));
     return R;
