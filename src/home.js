@@ -62,7 +62,7 @@ const VIEWS = (function () {
     ['Junio 2023', '2a-b', 'BN + log-normal, CVaR94, cartera de 10.000 pólizas', 3, 't3-agregado', 'j23-2'],
     ['Junio 2023', '2c', 'Reaseguro por capas (y − 950.000)⁺ − (y − 1.150.000)⁺ sobre la cartera', 3, 't3-agregado', 'j23-2'],
     ['Junio 2023', '3', 'Dos tipos de asegurados, Bayes y CVaR86', 3, 't3-tipos', 'j23-3'],
-    ['Junio 2023', '4', 'Regresión logística por MV a partir de casos favorables (falta el PDF; se resuelve con «Casos favorables» + MV)', 11, 't11-reg', null],
+    ['Junio 2023', '4', 'IP(N ≥ 3) por regresión logística con casos favorables; fiabilidad (extrapolación)', 11, 't11-reg', 'j23-4'],
     ['Enero 2023', '2a', 'Recargos con SW₁', 8, 't8-recargos', 'e23-2'],
     ['Enero 2023', '2b-c', 'Compara cuota-parte, stop-loss y mixto', 5, 't8-recargos', 'e23-2b'],
     ['Enero 2023', '3a-b', 'BN + exponencial: franquicia, límite, k mínimo', 3, 't3-agregado', 'e23-3i'], ['Enero 2023', '3c', 'Cartera con 1.000 pólizas de cada modalidad: distribución y CVaR90', 3, 't3-agregado', 'e23-3c'],

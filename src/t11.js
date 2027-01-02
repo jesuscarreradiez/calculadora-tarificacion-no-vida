@@ -383,6 +383,15 @@
         R.tile('Criterio del caso peor', wv.v, { main: true, hint: wv.m }); R.key('worst', wv.v);
         R.sec('Caso peor').ans('Criterio más desfavorable.', `Las estimaciones son ${est.map(e => `${e.m}: ${f(e.v)}${resp === 'bin' ? ' (' + pct(e.v) + ')' : ''}`).join('; ')}. Con el criterio del caso peor (<i>worst case approach</i>) se elige ${dir === 'min' ? 'la menor' : 'la mayor'}, ${vv(wv.v)}${resp === 'bin' ? ' ≈ ' + pct(wv.v) : ''} (${wv.m}), por ser la más desfavorable para la compañía.`);
       }
+      // ── Fiabilidad de la estimación en el cliente (extrapolación) ──
+      if (has0) {
+        const out = use.map((c, j) => { const vals = rows.map(r => r[c]), lo = Math.min(...vals), hi = Math.max(...vals), v = x0s[j]; return { n: names[j], v, lo, hi, fuera: v < lo - 1e-12 || v > hi + 1e-12 }; });
+        const fu = out.filter(o => o.fuera);
+        R.sec('¿Es fiable la estimación?').ans('Fiabilidad de la estimación.', `Los datos cubren ${out.map(o => `${o.n} ∈ [${f(o.lo)}; ${f(o.hi)}]`).join(' y ')}, y el punto pedido es ${x0txt}. ` +
+          (fu.length ? `<b>No es del todo fiable:</b> ${fu.map(o => `${o.n} = ${f(o.v)} está fuera del rango observado`).join(' y ')}, así que se está <b>extrapolando</b>: la relación lineal se ha comprobado solo dentro de la muestra y nada garantiza que se mantenga fuera de ella. ` : `El punto está dentro del rango de los datos (se interpola), lo que favorece la fiabilidad. `) +
+          `${rows.length <= use.length + 2 ? `Además hay solo ${rows.length} grupos de datos para estimar ${use.length + 1} coeficientes, muy pocos grados de libertad. ` : ''}Un R² alto mide el ajuste dentro de la muestra, no la calidad de la predicción fuera de ella.`);
+        R.key('extrap', fu.length ? 1 : 0);
+      }
       // ── Prima ──
       if (!has0 && V.b('prOn')) R.warn('Para calcular la prima hace falta el cliente: escribe sus valores (p. ej. H = 2000 en la columna X₁) en «Clientes / pólizas a evaluar».');
       if (has0 && V.b('prOn')) {
@@ -429,6 +438,11 @@
         values: { dat: [[2000, 5, -8, 20], [5000, -1, 0, 40], [500, 2, 4, 30], [2000, 7, 10, 90]].map(r => tab([r], ['w', 'x1', 'x2', 'y'])[0]), resp: 'logy', mLin: true, mQR: true, qrl: '90', mTr: false, cli: [{ n: '', x1: '6', x2: '8', x3: '' }], prOn: true, A: '1,1', B: '0,02', prm: 'var' },
         expect: [{ k: 'b0', l: 'β₀', v: 3.651340048 }, { k: 'b1', l: 'β₁', v: -0.001753092 }, { k: 'b2', l: 'β₂', v: 0.08056854 }, { k: 'q0_900', l: 'β̃₀ (VaR 90 %)', v: 3.685298566 }, { k: 'q1_900', l: 'β̃₁', v: -0.003580888 }, { k: 'q2_900', l: 'β̃₂', v: 0.083957732 }, { k: 'prima', l: 'Π(y)', v: 81.41956583 }],
         note: 'La solución escribe «VaR<sub>95%</sub>» en c), pero usa (como pide el enunciado) la regresión al 90 %. 𝔼(y) se aproxima por e<sup>𝔼(log y)</sup>, como en la solución.'
+      },
+      {
+        id: 'j23-4', label: 'Junio 2023 · Ej. 4 · IP(N ≥ 3) con casos favorables, F₁ = 2 y F₂ = 6: logit por MCO y MV y fiabilidad',
+        values: { dat: [[1000, 1, 4, 600], [2000, 2, 4, 1400], [1000, 1, 5, 500], [2000, 2, 5, 1300]].map(r => tab([r], ['w', 'x1', 'x2', 'y'])[0]), resp: 'bin', link: 'logit', nom: 'F₁; F₂', mLin: true, mML: true, mQR: false, cli: [{ n: '', x1: '2', x2: '6', x3: '' }] },
+        expect: [{ k: 'extrap', l: 'Extrapola', v: 1 }]
       },
       {
         id: 'e26-3-ecu', label: 'Enero 2026 · Ej. 3 · con las ecuaciones del enunciado (sin reestimar): F de −P(A), P(A) por (1) y (2), caso peor',
