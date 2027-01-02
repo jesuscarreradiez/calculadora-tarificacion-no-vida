@@ -384,6 +384,7 @@
         R.sec('Caso peor').ans('Criterio más desfavorable.', `Las estimaciones son ${est.map(e => `${e.m}: ${f(e.v)}${resp === 'bin' ? ' (' + pct(e.v) + ')' : ''}`).join('; ')}. Con el criterio del caso peor (<i>worst case approach</i>) se elige ${dir === 'min' ? 'la menor' : 'la mayor'}, ${vv(wv.v)}${resp === 'bin' ? ' ≈ ' + pct(wv.v) : ''} (${wv.m}), por ser la más desfavorable para la compañía.`);
       }
       // ── Prima ──
+      if (!has0 && V.b('prOn')) R.warn('Para calcular la prima hace falta el cliente: escribe sus valores (p. ej. H = 2000 en la columna X₁) en «Clientes / pólizas a evaluar».');
       if (has0 && V.b('prOn')) {
         const A = V.n('A'), B = V.n('B'), L = wls(X, y, w), E0 = back(at0(L.be));
         let rho, rn;
