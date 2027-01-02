@@ -198,14 +198,14 @@
         }
         if (V.b('apLet')) {
           const A_ = f(al), H = f(h), a1 = Math.abs(al - 1) < 1e-12;
-          const ab = a1 ? 'β' : `${A_}β`, num = `${H}(x̄ − ${ab})`, den = `${a1 ? '' : A_ + '·'}(1 + ${H}β)`;
+          const ab = a1 ? 'β' : `${A_}β`, num = `${H}(x̄ − ${ab})`, den = a1 ? `(1 + ${H}β)` : `(${A_}(1 + ${H}β))`;
           R.sec('Resultado con letras').ans('Porcentaje de reducción o recargo en función de β y x̄.', `Con N|θ ∼ Poisson(θ) y θ ∼ Gamma(α = ${A_}; β), a priori 𝔼(N) = αβ = ${ab}. Tras h = ${H} años con media x̄, la gamma a posteriori tiene α* = α + hx̄ = ${A_} + ${H}x̄ y β* = β/(1 + hβ) = β/(1 + ${H}β), así que` +
             eq(`𝔼(N | datos) = α*β* = (${A_} + ${H}x̄)β/(1 + ${H}β)`) + `Bajo el PPVE la prima es proporcional a la frecuencia esperada, y el porcentaje de recargo (negativo = reducción) es` +
             eq(`r(β, x̄) = 𝔼(N | datos)/𝔼(N) − 1 = (${A_} + ${H}x̄)/${den} − 1 = ${num}/${den}`) +
-            `Por ejemplo, con β = ${f(be)} y x̄ = ${f(xb)}: r = ${f(h)} × (${f(xb)} − ${f(al * be)})/${a1 ? '' : f(al) + '·'}(1 + ${f(h)} × ${f(be)}) = ${vv(-red)}.`)
+            `Por ejemplo, con β = ${f(be)} y x̄ = ${f(xb)}: r = ${f(h)} × (${f(xb)} − ${f(al * be)})/${a1 ? `(1 + ${f(h)} × ${f(be)})` : `(${f(al)} × (1 + ${f(h)} × ${f(be)}))`} = ${vv(-red)}.`)
             .ans('¿Cuándo hay recargo y cuándo reducción?', `El denominador ${den} es siempre positivo, así que el signo de r es el de x̄ − ${ab}:<br>• hay <b>recargo</b> (r > 0) si x̄ > ${ab}${a1 ? ', es decir, si β < x̄' : ''};<br>• hay <b>reducción</b> (r < 0) si x̄ < ${ab}${a1 ? ', es decir, si β > x̄' : ''};<br>• no cambia la prima si x̄ = ${ab}.<br>Intuición: ${ab} = 𝔼(N) es la frecuencia media de la cartera; si el asegurado ha tenido más siniestros de media que la cartera, se le recarga, y si ha tenido menos, se le reduce.`)
             .ans('Crecimiento y decrecimiento.', `Derivando r(β, x̄) = ${num}/${den}:` +
-            eq(`∂r/∂x̄ = ${H}/${den} > 0`) + eq(`∂r/∂β = −${H}(${A_} + ${H}x̄)/${a1 ? '' : A_ + '·'}(1 + ${H}β)² < 0`) +
+            eq(`∂r/∂x̄ = ${H}/${den} > 0`) + eq(`∂r/∂β = −${H}(${A_} + ${H}x̄)/${a1 ? `(1 + ${H}β)²` : `(${A_}(1 + ${H}β)²)`} < 0`) +
             `• r <b>crece con x̄</b>: cuantos más siniestros tenga el asegurado, mayor recargo (o menor reducción), y lo hace de forma lineal.<br>• r <b>decrece con β</b>: un β mayor significa una cartera con más siniestralidad media (𝔼(N) = ${ab}) y más heterogénea (σ²(θ) = ${a1 ? 'β²' : A_ + 'β²'}). La misma experiencia x̄ queda entonces más por debajo de la media y se premia más. Además, el peso de la experiencia del asegurado, z = hβ/(1 + hβ), aumenta con β.<br>• Cuando h → ∞, r → (x̄ − ${ab})/(${ab}): la prima acaba dependiendo solo de la experiencia propia.`);
         }
         if (V.b('apPeso')) R.sec('Peso de la información muestral').ans('Peso de la información muestral.', `La media a posteriori es una media ponderada de la información muestral y la a priori: α*β* = z·x̄ + (1 − z)αβ, con` + eq(`z = hβ/(1 + hβ) = ${f(h)} × ${f(be)}/(1 + ${f(h)} × ${f(be)}) = ${vv(z)}; &nbsp; comprobación: ${f(z)} × ${f(xb)} + ${f(1 - z)} × ${f(E0)} = ${f(z * xb + (1 - z) * E0)}`) + `La información muestral pesa un ${pct(z)} y la a priori un ${pct(1 - z)}. z crece con h y con β (a mayor β, mayor índice de mixtura de N y mayor heterogeneidad, luego menos estable es la información a priori). En general, el porcentaje de recargo es z(x̄ − αβ)/(αβ) = hβ(x̄ − αβ)/(αβ(1 + hβ)): hay recargo si x̄ > αβ y reducción si x̄ < αβ.`);
