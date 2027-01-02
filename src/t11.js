@@ -126,6 +126,44 @@
   const S = v => String(v).replace('.', ',');   // los ejemplos se guardan con coma decimal (el punto es separador de miles)
   const tab = (a, ks) => a.map(r => { const o = { x1: '', x2: '', x3: '' }; ks.forEach((k, j) => { o[k] = S(r[j]); }); return o; });
 
+  function solveEq(V, R) {
+    const eq = UI.eq, yl = (V.s('eqNames') || 'P(A)').trim() || 'P(A)';
+    const co = id => { const t = String(V.s(id) || '').trim(); return t ? t.split(/[;|]+/).map(x => T.parseNum(x.trim())) : null; };
+    const L = co('eqL'), M = co('eqM'), Q = (V.raw.eqQ || []).filter(r => String(r.b || '').trim()).map((r, i) => { const b = String(r.b).split(/[;|]+/).map(x => T.parseNum(x.trim())); if (b.some(isNaN)) throw new Error(`Tramo ${i + 1}: coeficientes no válidos.`); const h = String(r.h || '').trim(); return { b, h: h ? T.parseNum(h) : 1 }; });
+    [L, M].forEach(c => { if (c && c.some(isNaN)) throw new Error('Revisa los coeficientes: separa cada uno con «;».'); });
+    if (!L && !M && !Q.length) throw new Error('Escribe al menos una ecuación.');
+    const cli = (V.raw.cli || []).find(r => ['x1', 'x2', 'x3'].some(c => String(r[c] || '').trim()));
+    if (!cli) throw new Error('Escribe el cliente en «Clientes / pólizas a evaluar» (sus valores de X₁, X₂…).');
+    const x = ['x1', 'x2', 'x3'].map(c => String(cli[c] || '').trim()).filter(Boolean).map(T.parseNum);
+    const xt = `(${x.map((v, j) => `X${'₁₂₃'[j]} = ${f(v)}`).join('; ')})`;
+    const lin = c => { if (c.length !== x.length + 1) throw new Error(`Cada ecuación necesita ${x.length + 1} coeficientes (constante y uno por factor).`); return c[0] + x.reduce((a, v, j) => a + c[j + 1] * v, 0); };
+    const lt = c => `${f(c[0])}${x.map((v, j) => ` ${c[j + 1] < 0 ? '−' : '+'} ${f(Math.abs(c[j + 1]))} × ${f(v)}`).join('')}`;
+    const est = [];
+    if (L || M) R.sec('Estimaciones en el cliente');
+    if (L) { const s = lin(L), t = V.s('eqLt'), p = t === 'logit' ? 1 / (1 + Math.exp(-s)) : t === 'probit' ? T.Phi(s) : s; est.push({ m: '(1) regresión lineal', v: p }); R.key('p1', p);
+      R.ans(`${yl} por (1).`, `Evaluando (1) en ${xt} (ε₁ tiene esperanza nula):` + eq(`${t === 'logit' ? `logit(${yl})` : t === 'probit' ? `Φ<sup>−1</sup>(${yl})` : yl} ≈ ${lt(L)} = ${vv(s)}`) + (t === 'logit' ? eq(`${yl} = 1/(1 + e<sup>−(${f(s)})</sup>) = ${vv(p)} ≈ ${pct(p)}`) : t === 'probit' ? eq(`${yl} = Φ(${f(s)}) = ${vv(p)}`) : '')); }
+    if (M) { const s = lin(M), t = V.s('eqMt'), p = t === 'neg' ? 1 / (1 + Math.exp(s)) : t === 'pos' ? 1 / (1 + Math.exp(-s)) : T.Phi(s); est.push({ m: '(2) máxima verosimilitud', v: p }); R.key('p2', p);
+      R.ans(`${yl} por (2).`, `Evaluando (2) en ${xt} (ε₂ tiene esperanza nula):` + eq(`${t === 'probit' ? `Φ(${lt(M)}) = Φ(${f(s)})` : t === 'neg' ? `1/(1 + e^(${lt(M)})) = 1/(1 + e<sup>${f(s)}</sup>)` : `1/(1 + e^(−(${lt(M)}))) = 1/(1 + e<sup>−(${f(s)})</sup>)`} = ${vv(p)} ≈ ${pct(p)}`)); }
+    if (Q.length) {
+      let prev = 0; const pts = Q.map(o => { const lv = o.h > 1 ? o.h / 100 : o.h, r = { from: prev, to: lv, q: lin(o.b) }; prev = lv; return r; });
+      pts[pts.length - 1].to = 1;
+      const Ey = pts.reduce((a, o) => a + o.q * (o.to - o.from), 0); R.key('Ey0', Ey);
+      const segs = pts.map(o => ({ a: 1 - o.to, b: 1 - o.from, x: -o.q })).sort((A, B) => A.x - B.x);
+      let acc = 0; const Fr = segs.map(sg => { acc += sg.b - sg.a; return [sg.x, Math.min(1, acc)]; });
+      R.sec('Función de distribución de −' + yl).ans(`Función de distribución de −${yl} | ${xt}.`, `Evaluando cada tramo de (3) en ${xt}:` + eq(pts.map(o => `Q<sub>1−μ</sub>(${yl}) = ${vv(o.q)} &nbsp; si ${f(o.from, 4)} < 1 − μ ≤ ${f(o.to, 4)}`).join('<br>')) +
+        `Así ${yl} toma cada valor con una probabilidad igual a la longitud de su tramo, y −${yl} toma los valores opuestos. «Girando la gráfica» del cuantil (la función de distribución es continua por la derecha):` +
+        eq(`F<sub>−${yl}</sub>(x) = 0 si x < ${f(Fr[0][0])}` + Fr.map((r, i) => `<br>F<sub>−${yl}</sub>(x) = ${f(r[1])} si ${f(r[0])} ≤ x${i + 1 < Fr.length ? ' < ' + f(Fr[i + 1][0]) : ''}`).join('')) +
+        `y la esperanza, como media de los cuantiles:` + eq(`𝔼(${yl}) ≈ Σ Q<sub>τ</sub>·Δτ = ${pts.map(o => `${f(o.q)} × ${f(o.to - o.from, 4)}`).join(' + ')} = ${vv(Ey)} ≈ ${pct(Ey)}`));
+      est.push({ m: '(3) 𝔼 por la regresión cuantílica', v: Ey });
+    }
+    if (est.length > 1) {
+      const dir = V.s('wdir') || 'min', wv = est.reduce((b, e) => (dir === 'min' ? e.v < b.v : e.v > b.v) ? e : b); R.key('worst', wv.v);
+      R.tile('Criterio del caso peor', wv.v, { main: true, hint: wv.m });
+      R.sec('Caso peor').ans('Criterio más desfavorable.', `Las estimaciones son ${est.map(e => `${e.m}: ${f(e.v)} (${pct(e.v)})`).join('; ')}. Con el criterio del caso peor (<i>worst case approach</i>) se elige ${dir === 'min' ? 'la menor' : 'la mayor'}, <b>${f(wv.v)} ≈ ${pct(wv.v)}</b> (${wv.m}), ${dir === 'min' ? 'porque predice menos clientes aceptando la campaña y es la previsión más prudente' : 'por ser la más desfavorable para la compañía'}.`);
+    }
+    est.forEach(e => R.tile(e.m, e.v));
+    return R;
+  }
   UI.tool({
     id: 't11-reg', tema: 11, title: 'Regresión: lineal, logit/probit, cuantiles y expectiles', tag: 'Caso 4',
     short: 'Datos agrupados con frecuencias: MCO, máxima verosimilitud (logit, probit, logaritmo), VaR por regresión cuantílica, CVaR por tramos, expectiles, predicción para un cliente, prima y criterio del caso peor.',
@@ -133,7 +171,23 @@
     que: 'Ajusta a los datos agrupados (cada fila se repite tantas veces como su frecuencia) los modelos que pida el enunciado. La regresión lineal estima la esperanza; la logística, probit y logarítmica estiman una probabilidad o una frecuencia media mediante una función de enlace; la regresión de cuantiles estima el VaR (y, integrando sus tramos, el CVaR); la de expectiles, el expectil. Después evalúa los modelos para el cliente que se pida.',
     groups: [
       {
-        title: 'Datos (una fila por grupo)', fields: [
+        title: '¿Qué da el enunciado?', fields: [
+          { id: 'fuente', type: 'sel', label: 'Punto de partida', def: 'datos', wide: true, opts: [['datos', 'Los datos: la calculadora estima las regresiones'], ['ecu', 'Las ecuaciones ya estimadas (solo hay que evaluarlas en el cliente)']] }
+        ]
+      },
+      {
+        title: 'Ecuaciones del enunciado', show: v => v.fuente === 'ecu', fields: [
+          { id: 'eqInfo', type: 'info', html: 'Escribe los coeficientes separados por «;»: constante; coef. de X₁; coef. de X₂ (…). Deja vacía la ecuación que no dé el enunciado.' },
+          { id: 'eqL', type: 'text', label: '(1) Regresión lineal: coeficientes', def: '', ph: 'p. ej. −2,006742049; −0,137222479; 0,139018994', wide: true },
+          { id: 'eqLt', type: 'sel', label: '(1) está escrita sobre', def: 'logit', opts: [['logit', 'logit(P(A)) = …'], ['probit', 'Φ⁻¹(P(A)) = …'], ['lin', 'directamente P(A) o 𝔼(y) = …']] },
+          { id: 'eqM', type: 'text', label: '(2) Máxima verosimilitud: coeficientes', def: '', ph: 'p. ej. 1,934499335; 0,120755781; −0,114551651', wide: true },
+          { id: 'eqMt', type: 'sel', label: '(2) tiene la forma', def: 'neg', opts: [['neg', 'P(A) = 1/(1 + e^(c₀ + c₁X₁ + …)) (exponente con +)'], ['pos', 'P(A) = 1/(1 + e^(−(c₀ + c₁X₁ + …)))'], ['probit', 'P(A) = Φ(c₀ + c₁X₁ + …)']] },
+          { id: 'eqQ', type: 'rows', label: '(3) Regresión cuantílica por tramos: coeficientes y nivel 1 − μ hasta el que vale cada tramo (el último, vacío = hasta 1)', cols: [{ id: 'b', label: 'Coeficientes', type: 'text', w: '70%' }, { id: 'h', label: 'Hasta 1 − μ', type: 'text' }], def: [], wide: true },
+          { id: 'eqNames', type: 'text', label: 'Nombre de la variable', def: 'P(A)', help: 'Solo para la redacción' }
+        ]
+      },
+      {
+        show: v => v.fuente !== 'ecu', title: 'Datos (una fila por grupo)', fields: [
           { id: 'dat', type: 'rows', label: 'Frecuencia (nº de casos de la fila), factores X₁, X₂, X₃ (deja vacíos los que no haya) y la respuesta', cols: [{ id: 'w', label: 'Frecuencia' }, { id: 'x1', label: 'X₁' }, { id: 'x2', label: 'X₂', opt: true }, { id: 'x3', label: 'X₃', opt: true }, { id: 'y', label: 'y (o k)' }],
             def: [{ w: '700', x1: '200', x2: '', x3: '', y: '390' }, { w: '500', x1: '250', x2: '', x3: '', y: '485' }, { w: '5', x1: '250', x2: '', x3: '', y: '20.000' }], wide: true },
           { id: 'resp', type: 'sel', label: 'La última columna es', def: 'y', opts: RESP, wide: true },
@@ -141,7 +195,7 @@
         ]
       },
       {
-        title: 'Modelos que pide el enunciado', fields: [
+        title: 'Modelos que pide el enunciado', show: v => v.fuente !== 'ecu', fields: [
           { id: 'mSd', tag: 'clase', type: 'check', label: 'σ(y) por regresión de y²: σ(y) = √(𝔼(y²) − 𝔼(y)²)', def: false, wide: true, show: v => v.resp === 'y' },
           { id: 'mLin', tag: '3/4 exámenes de regresión', type: 'check', label: 'Regresión lineal (mínimos cuadrados) — con casos favorables: sobre logit(p) / Φ⁻¹(p)', def: true, wide: true },
           { id: 'mML', tag: '2/4 exámenes de regresión', type: 'check', label: 'Máxima verosimilitud (logit, probit o logaritmo)', def: false, wide: true, show: isB },
@@ -165,7 +219,7 @@
         ]
       },
       {
-        title: 'Prima para ese cliente (opcional)', optional: true, openIf: v => v.prOn, fields: [
+        title: 'Prima para ese cliente (opcional)', optional: true, openIf: v => v.prOn, show: v => v.fuente !== 'ecu', fields: [
           { id: 'prOn', type: 'check', label: 'Calcular Π(y) = a·𝔼(y) + b·ρ(−y)', def: false, wide: true },
           { id: 'A', type: 'num', label: 'a', def: '1,04', show: v => v.prOn }, { id: 'B', type: 'num', label: 'b', def: '0,02', show: v => v.prOn },
           { id: 'prm', type: 'sel', label: 'ρ es', def: 'cvar', opts: [['var', 'el VaR del primer nivel de la regresión cuantílica'], ['cvar', 'el CVaR por tramos']], show: v => v.prOn }
@@ -174,6 +228,7 @@
     ],
     solve(V, { result }) {
       const R = result();
+      if (V.s('fuente') === 'ecu') return solveEq(V, R);
       const rows = V.rows('dat'); if (rows.length < 2) throw new Error('Introduce al menos dos filas de datos.');
       const use = ['x1', 'x2', 'x3'].filter(c => rows.some(r => r[c] !== null && r[c] !== undefined && !isNaN(r[c])));
       if (!use.length) throw new Error('Falta al menos un factor (columna X₁).');
@@ -366,6 +421,11 @@
         values: { dat: [[2000, 5, -8, 20], [5000, -1, 0, 40], [500, 2, 4, 30], [2000, 7, 10, 90]].map(r => tab([r], ['w', 'x1', 'x2', 'y'])[0]), resp: 'logy', mLin: true, mQR: true, qrl: '90', mTr: false, cli: [{ n: '', x1: '6', x2: '8', x3: '' }], prOn: true, A: '1,1', B: '0,02', prm: 'var' },
         expect: [{ k: 'b0', l: 'β₀', v: 3.651340048 }, { k: 'b1', l: 'β₁', v: -0.001753092 }, { k: 'b2', l: 'β₂', v: 0.08056854 }, { k: 'q0_900', l: 'β̃₀ (VaR 90 %)', v: 3.685298566 }, { k: 'q1_900', l: 'β̃₁', v: -0.003580888 }, { k: 'q2_900', l: 'β̃₂', v: 0.083957732 }, { k: 'prima', l: 'Π(y)', v: 81.41956583 }],
         note: 'La solución escribe «VaR<sub>95%</sub>» en c), pero usa (como pide el enunciado) la regresión al 90 %. 𝔼(y) se aproxima por e<sup>𝔼(log y)</sup>, como en la solución.'
+      },
+      {
+        id: 'e26-3-ecu', label: 'Enero 2026 · Ej. 3 · con las ecuaciones del enunciado (sin reestimar): F de −P(A), P(A) por (1) y (2), caso peor',
+        values: { fuente: 'ecu', eqL: '−2,006742049; −0,137222479; 0,139018994', eqLt: 'logit', eqM: '1,934499335; 0,120755781; −0,114551651', eqMt: 'neg', eqQ: [{ b: '0,082666667; −0,004133333; 0,004333333', h: '0,51' }, { b: '0,087777778; −0,003888889; 0,003888889', h: '0,64' }, { b: '0,09; −0,004; 0,004', h: '' }], cli: [{ n: '', x1: '55', x2: '40', x3: '' }], worst: true, wdir: 'min' },
+        expect: [{ k: 'p1', l: 'P(A) por (1)', v: 0.01810638 }, { k: 'p2', l: 'P(A) por (2)', v: 0.018092471 }, { k: 'Ey0', l: '𝔼(P(A)) por (3)', v: 0.029247778 }]
       },
       {
         id: 'e26-3', label: 'Enero 2026 · Ej. 3 · P(A) de aceptar la campaña: logit por MCO y por MV, cuantílica, F de −P(A) y caso peor en (55; 40)',

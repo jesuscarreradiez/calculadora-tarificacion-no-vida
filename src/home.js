@@ -32,7 +32,7 @@ const VIEWS = (function () {
     ['Enero 2026', '2a-b', 'Bonus-malus Gamma–Poisson y prima con CVaR95', 10, 't10-cred', 'e26-2a'],
     ['Enero 2026', '2b', 'Prima a priori / a posteriori con CVaR (compuesta)', 3, 't3-agregado', 'e26-2b-pri'],
     ['Enero 2026', '2c', 'Bühlmann con N|λ binomial negativa (índice de mixtura)', 3, 't3-mixtura', 'e26-2c'],
-    ['Enero 2026', '3', 'P(A) de aceptar una campaña: logit por MCO y MV, cuantílica, F de −P(A), caso peor', 11, 't11-reg', 'e26-3'],
+    ['Enero 2026', '3', 'P(A) de aceptar una campaña: logit por MCO y MV, cuantílica, F de −P(A), caso peor', 11, 't11-reg', 'e26-3-ecu'],
     ['Junio 2025', '1', 'Normal: m y s a partir de dos primas; prima con 𝔈₀,₁₅', 4, 't4-normal', 'j25-1'],
     ['Junio 2025', '2a', 'Recargos de la cartera y primas por póliza con SW₁', 8, 't8-recargos', 'j25-2a'],
     ['Junio 2025', '2b', 'Stop-loss (y − 500.000)⁺ con SW₁', 5, 't8-recargos', 'j25-2b'],
