@@ -164,3 +164,9 @@ engine.js (numérica, distribuciones, medidas, FFT/Panjer, MC) · ui.js (formula
 - Los ejemplos de t5 se convierten en t8 (P.T5EX → conv en t8.js); si el id choca se añade «-re» (e26-1-re). Claves de expect renombradas para un tratado (prima→primaRe, Pr→PR, seg→k1Re, r0→k2Re, r1→k2m1Re, rhoY→rho).
 - t8: columna «Riesgo» opcional; apMu (VaR/CVaR en función de μ y sensibilidad, Enero 2014 2a).
 - test/varied.py: casos R5 ahora contra t8-recargos (src dist).
+
+## Reorganización y redacción (ene. 2027)
+- `UI.merge(host, guest, {flag, title, label, tag})` (ui.js): integra una herramienta pequeña como apartado con casilla; renombra campos que chocan, redirige ejemplos (EXALIAS), goTool y openWith. Aplicado en home.js: t1-suma→t1-dist (sumaOn), t2-suma→t2-freq (sumaOn), t4-param→t4-medidas (paramOn), t3-momentos→t3-agregado (momOn). Quedan 11 herramientas.
+- `excelHints` (ui.js): la primera aparición en cada apartado de Φ⁻¹(x), φ(x), Φ(x), F_Gamma, «resolviendo numéricamente» y Panjer añade entre paréntesis la tabla/función de Excel (=DISTR.NORM.ESTAND.INV…), al final de la frase.
+- Percentiles con su función de Excel (INV.GAMMA, DISTR.LOGNORM.INV); CVaR log-normal con sustitución; VaR de la capa derivado; regresión con ESTIMACION.LINEAL/Solver; fmtPct a 6 cifras.
+- test/runcases.js usa openWith para herramientas integradas; varied.py con bSrc 'mom' en Bühlmann.

@@ -965,7 +965,7 @@ const TNV = (function () {
     return NF[sig].format(x).replace('-', '−');
   }
   function fmtPlain(x, sig) { return fmt(x, sig).replace(/<sup>(.*?)<\/sup>/g, '^$1'); }
-  function fmtPct(x, sig) { return isFinite(x) ? fmt(100 * x, sig || 8) + ' %' : '—'; }
+  function fmtPct(x, sig) { return isFinite(x) ? fmt(100 * x, sig || 6) + ' %' : '—'; }
   function fmtPctLevel(l) { return fmt(Math.round(l * 1e10) / 1e8, 8) + '%'; }
 
   return {

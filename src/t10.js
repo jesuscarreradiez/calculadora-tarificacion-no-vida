@@ -399,7 +399,7 @@
         }
         if (bay !== null) R.key('Ebayes', bay);
         if (!(h > 0) && tg === null) throw new Error('Escribe las observaciones (o h y la media muestral).');
-        if (h > 0) P.buhlmann(R, { E, Ev, Ve, h, xb, sym: 'y', target: tg, quien: 'este asegurado' });
+        if (h > 0) P.buhlmann(R, { E, Ev, Ve, h, xb, sym: V.s('bSrc') !== 'mom' && ['poisson', 'bn1', 'bnA', 'poissonk'].includes(V.s('bCond')) ? 'N' : 'y', par: V.s('bSrc') !== 'mom' ? 'θ' : 'Λ', target: tg, quien: 'este asegurado' });
         else {
           const ht = Ev / Ve, X = tg >= 1 ? tg / 100 : tg, hx = ht * X / (1 - X);
           R.tile('h̃', ht).tile(`Años para ${pct(X)}`, String(Math.ceil(hx - 1e-9))); R.key('ht', ht).key('hTarget', hx); R.uses('buhl');

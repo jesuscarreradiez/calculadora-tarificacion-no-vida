@@ -11,12 +11,12 @@ const fs = require('fs');
   const out = [];
   for (const c of cases) {
     const r = await p.evaluate(async ([tool, values]) => {
-      const t = UI.toolById(tool), id = 'c' + Math.random().toString(36).slice(2);
-      t.examples.push({ id, label: id, values });
+      const t = UI.toolById(tool), id = 'c' + Math.random().toString(36).slice(2), merged = t.id !== tool;
+      if (!merged) t.examples.push({ id, label: id, values });
       window.__TNV_LAST = null;
-      UI.goTool(tool, id);
+      if (merged) UI.openWith(tool, values); else UI.goTool(tool, id);
       for (let i = 0; i < 1200 && !window.__TNV_LAST; i++) await new Promise(r => setTimeout(r, 25));
-      const R = window.__TNV_LAST; t.examples.pop();
+      const R = window.__TNV_LAST; if (!merged) t.examples.pop();
       if (!R) return { err: 'sin respuesta' };
       if (R.error) return { err: R.error };
       const body = document.querySelector('.caja-examen-body');

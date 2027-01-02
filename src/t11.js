@@ -218,6 +218,7 @@
           { id: 'cli', type: 'rows', label: 'Una fila por cliente o grupo de pólizas: nº de pólizas (sólo si se forma una cartera) y valores de los factores', cols: [{ id: 'n', label: 'Pólizas', opt: true }, { id: 'x1', label: 'X₁', opt: true }, { id: 'x2', label: 'X₂', opt: true }, { id: 'x3', label: 'X₃', opt: true }], def: [], wide: true },
           { id: 'fd', tag: '1/4 exámenes', type: 'check', label: 'Función de distribución en ese punto a partir de las rectas cuantílicas (todos los niveles)', def: false, wide: true },
           { id: 'fneg', type: 'check', label: '… de −y (o −P(A)) en lugar de y', def: false, show: v => v.fd },
+          { id: 'fiab', tag: '1/4 exámenes', type: 'check', label: '¿Es fiable la estimación en ese punto? (extrapolación fuera del rango de los datos)', def: false, wide: true },
           { id: 'worst', tag: '1/4 exámenes', type: 'check', label: 'Criterio del caso peor entre los modelos (P(A) o 𝔼)', def: false, wide: true },
           { id: 'wdir', type: 'sel', label: 'Lo más desfavorable es', def: 'min', opts: [['min', 'el valor más bajo (p. ej. menos clientes aceptan)'], ['max', 'el valor más alto (p. ej. más siniestralidad)']], show: v => v.worst }
         ]
@@ -281,7 +282,7 @@
           R.tile(`MCO: R²${lk ? ' (' + lk + ')' : ''}`, L.R2); R.key('R2' + tag, L.R2); L.be.forEach((v, j) => R.key(`b${j}${tag}`, v));
           R.table(`Regresión lineal por mínimos cuadrados${lk ? ' sobre ' + zl : ''}`, ['Coeficiente', 'Valor'], [['β₀ (término independiente, «Jensen Alfa»)', L.be[0]], ...names.map((n, j) => [`β de ${n}`, L.be[j + 1]]), ['R² («Accuracy»)', L.R2]], { top: true });
           R.uses('ols');
-          let txt = `Por mínimos cuadrados ponderados por las frecuencias${lk ? `, aplicados a ${zl}` : resp === 'cnt' ? ', aplicados a log(media)' : ''}, β̂ = (XᵗWX)<sup>−1</sup>XᵗWy da` + eq(fmtEq(resp === 'y' ? '𝔼(y)' : resp === 'logy' ? '𝔼(log(y))' : zl, L.be, names)) + `con R² = ${vv(L.R2)}${L.R2 > 0.9 ? ' (muy cercano a 1: el ajuste es muy bueno)' : ''}.`;
+          let txt = `Por mínimos cuadrados ponderados por las frecuencias${lk ? `, aplicados a ${zl}` : resp === 'cnt' ? ', aplicados a log(media)' : ''}, β̂ = (XᵗWX)<sup>−1</sup>XᵗWy (en Excel, =ESTIMACION.LINEAL repitiendo cada fila tantas veces como su frecuencia, o con las sumas ponderadas) da` + eq(fmtEq(resp === 'y' ? '𝔼(y)' : resp === 'logy' ? '𝔼(log(y))' : zl, L.be, names)) + `con R² = ${vv(L.R2)}${L.R2 > 0.9 ? ' (muy cercano a 1: el ajuste es muy bueno)' : L.R2 > 0.7 ? ' (el ajuste es aceptable)' : ' (ajuste modesto: la recta explica menos del 70 % de la variabilidad, así que la estimación de la media es orientativa)'}.`;
           if (has0) {
             const e0 = at0(L.be), v0 = inv(e0);
             R.tile(`${resp === 'y' || resp === 'logy' ? '𝔼(y)' : ylab + (lk ? ' ' + lk : '') + ' (MCO)'} en ${x0txt}`, v0, { main: true }); R.key('pred' + tag, v0);
@@ -332,7 +333,7 @@
           EV.push({ h: `VaR<sub>${T.fmtPctLevel(tau)}</sub>(−${resp === 'logy' ? 'y' : ylab})`, f: x => back(dot(q.be, x)), k: 'VaR' + Math.round(tau * 1000) });
           q.be.forEach((v, j) => R.key(`q${j}_${Math.round(tau * 1000)}`, v));
           R.uses('qreg');
-          let txt = `La regresión de cuantiles al nivel ${T.fmtPctLevel(tau)} minimiza Σwᵢρ<sub>τ</sub>(yᵢ − β₀ − βXᵢ) con τ = ${f(tau)} (un problema de programación lineal; la solución pasa por ${p} de las observaciones) y da` + eq(fmtEq(nm, q.be, names));
+          let txt = `La regresión de cuantiles al nivel ${T.fmtPctLevel(tau)} minimiza Σwᵢρ<sub>τ</sub>(yᵢ − β₀ − βXᵢ) con τ = ${f(tau)} (un problema de programación lineal, que en Excel se resuelve con Solver; la solución pasa por ${p} de las observaciones) y da` + eq(fmtEq(nm, q.be, names));
           if (has0) { const v0 = back(at0(q.be)); R.tile(`${nm.replace('log(y)', 'y')} en ${x0txt}`, v0, { main: true }); R.key(`var_${Math.round(tau * 1000)}`, v0); txt += `Para ${x0txt}:` + eq(`${nm} ≈ ${sub(q.be, x0s)}`) + `${resp === 'logy' ? `Como el VaR conserva las transformaciones crecientes, VaR<sub>${T.fmtPctLevel(tau)}</sub>(−y) ≈ e<sup>${f(at0(q.be))}</sup> = ${vv(v0)}` : ''}`; }
           R.sec(`Regresión de cuantiles al ${T.fmtPctLevel(tau)}`).ans(`Regresión de cuantiles al ${T.fmtPctLevel(tau)}.`, txt);
         });
@@ -384,7 +385,7 @@
         R.sec('Caso peor').ans('Criterio más desfavorable.', `Las estimaciones son ${est.map(e => `${e.m}: ${f(e.v)}${resp === 'bin' ? ' (' + pct(e.v) + ')' : ''}`).join('; ')}. Con el criterio del caso peor (<i>worst case approach</i>) se elige ${dir === 'min' ? 'la menor' : 'la mayor'}, ${vv(wv.v)}${resp === 'bin' ? ' ≈ ' + pct(wv.v) : ''} (${wv.m}), por ser la más desfavorable para la compañía.`);
       }
       // ── Fiabilidad de la estimación en el cliente (extrapolación) ──
-      if (has0) {
+      if (has0 && V.b('fiab')) {
         const out = use.map((c, j) => { const vals = rows.map(r => r[c]), lo = Math.min(...vals), hi = Math.max(...vals), v = x0s[j]; return { n: names[j], v, lo, hi, fuera: v < lo - 1e-12 || v > hi + 1e-12 }; });
         const fu = out.filter(o => o.fuera);
         R.sec('¿Es fiable la estimación?').ans('Fiabilidad de la estimación.', `Los datos cubren ${out.map(o => `${o.n} ∈ [${f(o.lo)}; ${f(o.hi)}]`).join(' y ')}, y el punto pedido es ${x0txt}. ` +
@@ -441,7 +442,7 @@
       },
       {
         id: 'j23-4', label: 'Junio 2023 · Ej. 4 · IP(N ≥ 3) con casos favorables, F₁ = 2 y F₂ = 6: logit por MCO y MV y fiabilidad',
-        values: { dat: [[1000, 1, 4, 600], [2000, 2, 4, 1400], [1000, 1, 5, 500], [2000, 2, 5, 1300]].map(r => tab([r], ['w', 'x1', 'x2', 'y'])[0]), resp: 'bin', link: 'logit', nom: 'F₁; F₂', mLin: true, mML: true, mQR: false, cli: [{ n: '', x1: '2', x2: '6', x3: '' }] },
+        values: { dat: [[1000, 1, 4, 600], [2000, 2, 4, 1400], [1000, 1, 5, 500], [2000, 2, 5, 1300]].map(r => tab([r], ['w', 'x1', 'x2', 'y'])[0]), resp: 'bin', link: 'logit', nom: 'F₁; F₂', mLin: true, mML: true, mQR: false, fiab: true, cli: [{ n: '', x1: '2', x2: '6', x3: '' }] },
         expect: [{ k: 'extrap', l: 'Extrapola', v: 1 }]
       },
       {

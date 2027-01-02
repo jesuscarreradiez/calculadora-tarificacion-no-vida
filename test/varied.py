@@ -312,7 +312,7 @@ for i in range(8):      # Betas para IP(N = n)
 for i in range(6):      # Bühlmann por momentos
     E, Vm, Ev = round(float(rng.uniform(1, 500)), 2), round(float(rng.uniform(1, 2000)), 2), round(float(rng.uniform(1, 5000)), 2); h = int(rng.integers(1, 8))
     obs = np.round(rng.uniform(0, 2 * E, h), 1).tolist(); ht = Ev / Vm; z = h / (h + ht); Eb = z * np.mean(obs) + (1 - z) * E
-    add('BU-%02d' % i, 't10-cred', {'modo': 'buhl', 'bE': ES(E), 'bVm': ES(Vm), 'bEv': ES(Ev), 'obs': '; '.join(ES(x) for x in obs)}, {'ht': (ht, 'exact'), 'z': (z, 'exact'), 'Eb': (Eb, 'exact')})
+    add('BU-%02d' % i, 't10-cred', {'modo': 'buhl', 'bSrc': 'mom', 'bE': ES(E), 'bVm': ES(Vm), 'bEv': ES(Ev), 'obs': '; '.join(ES(x) for x in obs)}, {'ht': (ht, 'exact'), 'z': (z, 'exact'), 'Eb': (Eb, 'exact')})
 for i in range(8):      # Grupos: Bayes y Bühlmann (2–4 grupos, 2–5 valores)
     ng, nv = int(rng.integers(2, 5)), int(rng.integers(2, 6)); xs = list(range(nv)); W = np.round(rng.dirichlet(np.ones(ng)), 3); W[-1] = round(1 - W[:-1].sum(), 3)
     PS = []

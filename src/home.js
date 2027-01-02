@@ -279,7 +279,7 @@ const VIEWS = (function () {
     't8-recargos': ['Medida en función del nivel',  'Recargos de cada póliza', 'Recargos con k₁ o k₂ fijado', 'Reaseguro: comonotonía', 'Comonotonía', 'Tratado', 'Riesgo del tratado', 'Precio del reaseguro', 'Recargos con reaseguro', 'Dos carteras', 'Reaseguro óptimo', 'Inversión de las primas', 'Parámetro de la medida', 'Apreciación'],
     't10-cred': ['Coherencia entre', 'Bonus-malus', '¿Qué observación', 'Años sin siniestros', 'Prima con severidad', 'Peso de la información', 'Comparación con Bühlmann'],
     't3-tipos': ['Asegurado genérico', 'Asegurado observado', 'Credibilidad de Bühlmann', 'Cuadro por grupo'],
-    't3-mixtura': ['Credibilidad de Bühlmann', 'Años sin siniestros', 'Simulación']
+    't3-mixtura': ['Con la desviación del enunciado', 'Credibilidad de Bühlmann', '¿Por qué Bühlmann', 'Años sin siniestros', 'Simulación']
   };
   for (const [id, o] of Object.entries(ORD)) { const t = UI.toolById(id); if (t) t.secOrder = o; }
   for (const [id, gm] of Object.entries(GTAG)) { const t = UI.toolById(id); if (t) t.groups.forEach(g => { if (gm[g.title]) g.tag = gm[g.title]; }); }

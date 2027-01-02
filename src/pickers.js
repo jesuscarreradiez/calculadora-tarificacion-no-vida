@@ -254,24 +254,24 @@ const P = (function () {
   /* Explicación general del cálculo de ρ(−y) para una distribución D */
   function genExplain(sp, D, val, kind) {
     const nm = rn(sp);
-    if (sp.type === 'VaR') return `${nm} = percentil ${T.fmtPctLevel(1 - sp.mu)} de y = ${vv(val)} (ec. 31)`;
+    if (sp.type === 'VaR') return `${nm} = percentil ${T.fmtPctLevel(1 - sp.mu)} de y = F<sup>−1</sup>(${f(1 - sp.mu)}) = ${vv(val)} (ec. 31; es el primer valor x con F(x) ≥ ${f(1 - sp.mu)})`;
     if (sp.type === 'CVaR') {
-      if (kind === 'lognormal') return `${nm} = (e<sup>m+s²/2</sup>/μ)·[1 − Φ(Φ<sup>−1</sup>(1 − μ) − s)] = ${vv(val)} (ec. 49)`;
+      if (kind === 'lognormal') { const z = T.PhiInv(1 - sp.mu), sg = D.sg ?? Math.sqrt(Math.log(1 + D.var / (D.mean * D.mean))); return `${nm} = (e<sup>m+s²/2</sup>/μ)·[1 − Φ(Φ<sup>−1</sup>(1 − μ) − s)] (ec. 49). Con e<sup>m+s²/2</sup> = 𝔼(y) = ${f(D.mean)}, μ = ${f(sp.mu)}, Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${f(z)} y s = ${f(sg)}: (${f(D.mean)}/${f(sp.mu)})·[1 − Φ(${f(z)} − ${f(sg)})] = ${f(D.mean / sp.mu)} × [1 − Φ(${f(z - sg)})] = ${f(D.mean / sp.mu)} × ${f(1 - T.Phi(z - sg))} = ${vv(val)}`; }
       const va = D.VaR(sp.mu);
-      return `${nm} = VaR + 𝔼((y − VaR)<sup>+</sup>)/μ = ${f(va)} + ${f(D.SL(va))}/${f(sp.mu)} = ${vv(val)} (media de y en el ${T.fmtPctLevel(sp.mu)} de peores casos, ec. 33)`;
+      return `${nm} = VaR + 𝔼((y − VaR)<sup>+</sup>)/μ = ${f(va)} + ${f(D.SL(va))}/${f(sp.mu)} = ${vv(val)} (media de y en el ${T.fmtPctLevel(sp.mu)} de peores casos: el VaR es el percentil ${T.fmtPctLevel(1 - sp.mu)} de y y 𝔼((y − VaR)<sup>+</sup>) se suma sobre los valores de y que lo superan)`;
     }
-    if (sp.type === 'Expectil') return `${nm} = z, solución de z = 𝔼(y) + ((1 − 2μ)/μ)·𝔼((y − z)<sup>+</sup>) (ec. 43) ⇒ ${vv(val)}`;
+    if (sp.type === 'Expectil') return `${nm} = z, solución de z = 𝔼(y) + ((1 − 2μ)/μ)·𝔼((y − z)<sup>+</sup>) (ec. 43) ⇒ ${vv(val)} (la ecuación se resuelve en Excel con «Buscar objetivo»: se cambia z hasta que las dos partes coinciden)`;
     if (sp.type === 'Wang' && kind === 'lognormal') return `${nm} = e<sup>m + as + s²/2</sup> = ${vv(val)}`;
-    if (sp.type === 'Wang') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y) g′(t) dt con g(t) = Φ(Φ<sup>−1</sup>(t) + a) (ec. 35) = ${vv(val)}`;
-    if (sp.type === 'DPT') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y)·a(1 − t)<sup>a−1</sup> dt (ec. 35) = ${vv(val)}`;
-    if (sp.type === 'SW') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·g′<sub>a</sub>(t) dt, g′<sub>a</sub>(t) = exp(−aΦ<sup>−1</sup>(t) − a²/2) (ec. 40, 36) = ${vv(val)}`;
-    if (sp.type === 'SDPT') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·a(1 − t)<sup>a−1</sup> dt (ec. 40) = ${vv(val)}`;
-    if (sp.type === 'SPow') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·a t<sup>a−1</sup> dt = ${vv(val)}`;
+    if (sp.type === 'Wang') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y) g′(t) dt con g(t) = Φ(Φ<sup>−1</sup>(t) + a) (ec. 35) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
+    if (sp.type === 'DPT') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y)·a(1 − t)<sup>a−1</sup> dt (ec. 35) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
+    if (sp.type === 'SW') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·g′<sub>a</sub>(t) dt, g′<sub>a</sub>(t) = exp(−aΦ<sup>−1</sup>(t) − a²/2) (ec. 40, 36) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
+    if (sp.type === 'SDPT') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·a(1 − t)<sup>a−1</sup> dt (ec. 40) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
+    if (sp.type === 'SPow') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·a t<sup>a−1</sup> dt = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
     if (sp.type === 'Entropica') return `${nm} = (1/μ)·log 𝔼(e<sup>μy</sup>) = ${vv(val)}${D.heavy ? ' (¡cola pesada! en teoría es +∞)' : ''}`;
     if (sp.type === 'WCVaR') return `${nm} = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(D.CVaR(m))}`).join(' + ')} = ${vv(val)} (ec. 34)`;
     if (sp.type === 'SigmaE') return `${nm} = σ(y) + 𝔼(y) = ${f(D.sd)} + ${f(D.mean)} = ${vv(val)}`;
-    if (sp.type === 'GDist') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y)·g′(t) dt (medida de distorsión) = ${vv(val)}`;
-    if (sp.type === 'GSpec') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·g′(t) dt (medida espectral) = ${vv(val)}`;
+    if (sp.type === 'GDist') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y)·g′(t) dt (medida de distorsión) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
+    if (sp.type === 'GSpec') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·g′(t) dt (medida espectral) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
     return `${nm} = ${vv(val)}`;
   }
 
@@ -397,9 +397,9 @@ const P = (function () {
   }
   function layerFormula(src, sp, U, val) {
     if (src.normal && sp.type === 'CVaR') {
-      const va = src.D.VaR(sp.mu), lv = T.fmtPctLevel(1 - sp.mu), cv = T.risk(src.D, sp);
-      if (va >= U) return `Como VaR<sub>${lv}</sub>(−y) = ${f(va)} ≥ ${f(U)}, en el ${T.fmtPctLevel(sp.mu)} de peores casos (y − ${f(U)})<sup>+</sup> = y − ${f(U)}, luego CVaR<sub>${lv}</sub>(−(y − ${f(U)})<sup>+</sup>) = CVaR<sub>${lv}</sub>(−y) − ${f(U)} = ${f(cv)} − ${f(U)} = ${vv(val)}`;
-      return `Como VaR<sub>${lv}</sub>(−y) = ${f(va)} < ${f(U)}, CVaR<sub>${lv}</sub>(−(y − ${f(U)})<sup>+</sup>) = 𝔼((y − ${f(U)})<sup>+</sup>)/μ = ${f(src.D.SL(U))}/${f(sp.mu)} = ${vv(val)}`;
+      const va = src.D.VaR(sp.mu), lv = T.fmtPctLevel(1 - sp.mu), cv = T.risk(src.D, sp), vaT = src.m !== undefined ? `VaR<sub>${lv}</sub>(−y) = m + s·Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${f(src.m)} + ${f(src.s)} × ${f(T.PhiInv(1 - sp.mu))} = ${f(va)}` : `VaR<sub>${lv}</sub>(−y) = ${f(va)}`;
+      if (va >= U) return `Como ${vaT} ≥ ${f(U)}, en el ${T.fmtPctLevel(sp.mu)} de peores casos (y − ${f(U)})<sup>+</sup> = y − ${f(U)}, luego CVaR<sub>${lv}</sub>(−(y − ${f(U)})<sup>+</sup>) = CVaR<sub>${lv}</sub>(−y) − ${f(U)} = ${f(cv)} − ${f(U)} = ${vv(val)}`;
+      return `Como ${vaT} < ${f(U)}, CVaR<sub>${lv}</sub>(−(y − ${f(U)})<sup>+</sup>) = 𝔼((y − ${f(U)})<sup>+</sup>)/μ = ${f(src.D.SL(U))}/${f(sp.mu)} = ${vv(val)}`;
     }
     if (src.normal && T.translationInvariant(sp) && sp.type !== 'Entropica') {
       const z = (U - src.m) / src.s, Zp = val / src.s;
@@ -413,17 +413,17 @@ const P = (function () {
   /* ───────── Credibilidad de Bühlmann (tema 10), compartida por varias herramientas ─────────
      o = {E, Ev, Ve, h, xb, sym ('N' o 'y'), target (descuento objetivo, opcional), quien} */
   function buhlmann(R, o) {
-    const eq = UI.eq, ht = o.Ev / o.Ve, z = o.h / (o.h + ht), Eb = z * o.xb + (1 - z) * o.E, red = (o.E - Eb) / o.E, Y = o.sym || 'y';
+    const eq = UI.eq, ht = o.Ev / o.Ve, z = o.h / (o.h + ht), Eb = z * o.xb + (1 - z) * o.E, red = (o.E - Eb) / o.E, Y = o.sym || 'y', Pn = o.par || 'Λ';
     if (!(o.Ve > 0)) throw new Error('La varianza de medias es 0: todos los asegurados son iguales (no hay heterogeneidad) y la credibilidad no se aplica.');
     R.tile('h̃ = 1/I (Bühlmann)', ht).tile('Peso z de la muestra', z).tile(`𝔼 a posteriori (Bühlmann)`, Eb, { main: true }).tile(red >= 0 ? 'Reducción (Bühlmann)' : 'Recargo (Bühlmann)', Math.abs(red), { pct: 1, main: true });
     R.key('ht', ht).key('z', z).key('Eb', Eb).key('redB', red);
-    R.step('Credibilidad de Bühlmann (ec. 114–116)', eq(`h̃ = 𝔼(σ²(${Y}|Λ))/σ²(𝔼(${Y}|Λ)) = ${f(o.Ev)}/${f(o.Ve)} = ${vv(ht)}`) +
+    R.step('Credibilidad de Bühlmann (ec. 114–116)', eq(`h̃ = 𝔼(σ²(${Y}|${Pn}))/σ²(𝔼(${Y}|${Pn})) = ${f(o.Ev)}/${f(o.Ve)} = ${vv(ht)}`) +
       eq(`z = h/(h + h̃) = ${f(o.h)}/(${f(o.h)} + ${f(ht)}) = ${vv(z)}; &nbsp; media muestral = ${vv(o.xb)}`) +
       eq(`𝔼 a posteriori = ${f(z)} × ${f(o.xb)} + ${f(1 - z)} × ${f(o.E)} = ${vv(Eb)} ⇒ ${red >= 0 ? 'reducción' : 'recargo'} = |${f(o.E)} − ${f(Eb)}|/${f(o.E)} = ${vv(Math.abs(red))}`));
     R.uses('buhl', 'redpp');
     const RR = o.noSec ? R : R.sec('Credibilidad de Bühlmann');
     RR.ans('Bühlmann: planteamiento.', `Bühlmann aproxima la esperanza a posteriori por una media ponderada de la experiencia del asegurado y la media de la cartera: 𝔼 a posteriori ≈ z·x̄ + (1 − z)·𝔼, con z = h/(h + h̃) y h̃ = media de varianzas / varianza de medias (el inverso del índice de mixtura).<br>` +
-      `• Paso 1 (media a priori): 𝔼(${Y}) = ${vv(o.E)}.<br>• Paso 2 (media de varianzas): 𝔼(σ²(${Y}|Λ)) = ${vv(o.Ev)}.<br>• Paso 3 (varianza de medias): σ²(𝔼(${Y}|Λ)) = ${vv(o.Ve)}.<br>• Paso 4: h̃ = ${f(o.Ev)}/${f(o.Ve)} = ${vv(ht)}.<br>• Paso 5: del asegurado hay h = ${f(o.h)} dato${o.h === 1 ? '' : 's'} con media muestral x̄ = ${vv(o.xb)}.`);
+      `• Paso 1 (media a priori): 𝔼(${Y}) = ${vv(o.E)}.<br>• Paso 2 (media de varianzas): 𝔼(σ²(${Y}|${Pn})) = ${o.evTxt ? o.evTxt + ' = ' : ''}${vv(o.Ev)}.<br>• Paso 3 (varianza de medias): σ²(𝔼(${Y}|${Pn})) = ${vv(o.Ve)}.<br>• Paso 4: h̃ = ${f(o.Ev)}/${f(o.Ve)} = ${vv(ht)}.<br>• Paso 5: del asegurado hay h = ${f(o.h)} dato${o.h === 1 ? '' : 's'} con media muestral x̄ = ${vv(o.xb)}.`);
     RR.ans('Peso z de la muestra y 1 − z de la información poblacional.', `En función del número de datos h: z(h) = h/(h + h̃) = h/(h + ${f(ht)}) y 1 − z(h) = ${f(ht)}/(h + ${f(ht)}). Crece con h y tiende a 1: cuantos más datos propios, más pesan. Para este asegurado:` + eq(`z = ${f(o.h)}/(${f(o.h)} + ${f(ht)}) = ${vv(z)} &nbsp;&nbsp;&nbsp; 1 − z = ${vv(1 - z)}`) + `La experiencia del asegurado pesa un <b>${T.fmtPct(z)}</b> y la información de la cartera un <b>${T.fmtPct(1 - z)}</b>. ${z < 0.5 ? 'z es bajo: hay pocos datos o la cartera es bastante homogénea (h̃ grande), así que se confía sobre todo en la media de la cartera.' : 'z es alto: hay bastantes datos o la cartera es heterogénea (h̃ pequeño), así que la experiencia propia pesa mucho.'}`);
     RR.ans('Prima y porcentaje de reducción o recargo.', eq(`𝔼 a posteriori = z·x̄ + (1 − z)·𝔼 = ${f(z)} × ${f(o.xb)} + ${f(1 - z)} × ${f(o.E)} = ${vv(Eb)}`) + `Bajo el PPVE la prima es proporcional a la esperanza, así que el porcentaje de ${red >= 0 ? 'reducción' : 'recargo'} es` + eq(`${red >= 0 ? `(${f(o.E)} − ${f(Eb)})/${f(o.E)}` : `(${f(Eb)} − ${f(o.E)})/${f(o.E)}`} = ${vv(Math.abs(red))} ≈ ${T.fmtPct(Math.abs(red))}`) + (!isFinite(red) || !isFinite(z) ? '' : Math.abs(red) < 1e-12 ? `<b>Conclusión:</b> la prima no cambia, porque la media observada coincide con la esperada a priori.` : `<b>Conclusión:</b> se debe <b>${red > 0 ? 'reducir' : 'recargar'}</b> la prima un ${(Math.abs(red) * 100).toFixed(2).replace('.', ',')} %, porque la media observada (${f(o.xb)}) es ${red > 0 ? 'inferior' : 'superior'} a la esperada a priori (${f(o.E)})${z >= 0.5 ? `, y como z es alta (${f(z, 2)}) la experiencia propia pesa mucho` : `; como z es baja (${f(z, 2)}), la experiencia propia pesa poco y el ajuste es moderado`}.`));
     if (o.target !== null && o.target !== undefined) {

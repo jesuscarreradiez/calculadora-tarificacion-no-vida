@@ -164,7 +164,8 @@
         else if (b.fam === 'gamma') how = `el x que cumple F(x) = ${f(p)} (F es la gamma incompleta), resolviendo numéricamente`;
         R.step(`Cuantil (percentil ${T.fmtPctLevel(p)})`, eq(`F<sup>−1</sup>(${f(p)}) = ${how} = ${vv(q)}`) + `Coincide con VaR<sub>${T.fmtPctLevel(p)}</sub>(−y) si y es una pérdida (ec. 31).`);
         R.key('q', q); R.uses('var31');
-        R.ans('Percentil.', `El percentil ${T.fmtPctLevel(p)} es F<sup>−1</sup>(${f(p)}) = ${how} = ${vv(q)}${p > 0.5 ? `, que coincide con VaR<sub>${T.fmtPctLevel(p)}</sub>(−y) si y representa pérdidas` : ''}.`);
+        const xl = x => f(x).replace(/−/g, '-'), xlq = { normal: () => `=DISTR.NORM.INV(${xl(p)};${xl(D.mean)};${xl(D.sd)})`, lognormal: () => `=DISTR.LOGNORM.INV(${xl(p)};${xl(D.mu)};${xl(D.sg)})`, gamma: () => `=INV.GAMMA(${xl(p)};${xl(D.al)};${xl(D.be)})`, exponencial: () => `=INV.GAMMA(${xl(p)};1;${xl(D.mean)})` }[b.fam];
+        R.ans('Percentil.', `El percentil ${T.fmtPctLevel(p)} es F<sup>−1</sup>(${f(p)}) = ${how.replace(', y resolviendo numéricamente', '').replace(', resolviendo numéricamente', '')} = ${vv(q)}${xlq ? ` (en Excel, ${xlq()})` : ''}${p > 0.5 ? `, que coincide con VaR<sub>${T.fmtPctLevel(p)}</sub>(−y) si y representa pérdidas` : ''}.`);
       }
       const s = V.nOpt('s');
       if (s !== null) {
@@ -561,8 +562,8 @@
           (Sb.fam === 'constante' ? `Como la severidad es constante, y es discreta: toma los valores ${Nb.D.pmTab.map((p, k) => p > 0 ? `${f(k * Sb.D.mean)} (prob. ${f(p)})` : null).filter(Boolean).join(', ')}. ` : `La distribución es mixta: tiene una masa de probabilidad IP(y = 0) = IP(N = 0) = ${f(closed.p0)} en el cero (años sin siniestros) y, para x > 0, ${closed.dens ? 'densidad' : 'una parte continua.'}` + (closed.dens ? eq(`f<sub>y</sub>(x) = ${closed.dens}`) : ' ')) + `Con ella se calculan los percentiles, el VaR y el CVaR.`);
         R.uses(MK(sp.type)); if (r.unit && !(Nb.D.ab && F === null)) R.uses('panjer65');
         R.ans(`${RN}.`, (closed ? `Con la distribución de y obtenida arriba,` + eq(closed.expr + ', x ≥ 0') + `${sp.type === 'VaR' || sp.type === 'CVaR' ? (closed.single && (1 - sp.mu) > closed.p0 ? (() => { const c = closed.single, q = (1 - sp.mu - closed.p0) / c.p1, z = T.PhiInv(q); return `El VaR es el x tal que F<sub>y</sub>(x) = ${f(1 - sp.mu)}:` + eq(`${f(closed.p0)} + ${f(c.p1)}·Φ((x − ${f(c.M)})/${f(c.Sd)}) = ${f(1 - sp.mu)} ⇒ Φ(z) = (${f(1 - sp.mu)} − ${f(closed.p0)})/${f(c.p1)} = ${f(q)} ⇒ z = ${f(z)} ⇒ x = ${f(c.M)} + ${f(c.Sd)} × ${f(z)} = ${f(c.M + c.Sd * z)}`) + (sp.type === 'CVaR' ? 'y con él' : ''); })() : `El VaR es el x tal que F<sub>y</sub>(x) = ${f(1 - sp.mu)}; resolviendo numéricamente:`) : 'Con esa distribución:'}`
-          : `La distribución de y no tiene expresión cerrada, así que se obtiene numéricamente: se discretiza la severidad y se aplica la recursión de Panjer (equivalente a simular por Monte Carlo con muchas simulaciones). Con esa distribución:`) + (closed && closed.single && sp.type === 'VaR' && (1 - sp.mu) > closed.p0 ? '' : eq(P.genExplain(sp, D, rho, 'compuesta').replace(/ \(ec\. [\d, ]+\)/g, '').replace(/ \(media de y en el [^)]*\)/, ''))) +
-          (sp.type === 'CVaR' ? `donde VaR<sub>${level(sp)}</sub>(−y) es el percentil ${level(sp)} de y y el CVaR es la media de y en el ${T.fmtPctLevel(sp.mu)} de peores casos.` : ''));
+          : `La distribución de y no tiene expresión cerrada, así que se obtiene numéricamente: se discretiza la severidad y se aplica la recursión de Panjer, que da lo mismo que simular por Monte Carlo con muchísimas simulaciones. Con esa distribución:`) + (closed && closed.single && sp.type === 'VaR' && (1 - sp.mu) > closed.p0 ? '' : eq(P.genExplain(sp, D, rho, 'compuesta').replace(/ \(ec\. [\d, ]+\)/g, '').replace(/ \(media de y en el [\s\S]*\)$/, ''))) +
+          (sp.type === 'CVaR' ? `donde VaR<sub>${level(sp)}</sub>(−y) es el percentil ${level(sp)} de y (en la tabla de la distribución acumulada, el primer valor z con F<sub>y</sub>(z) ≥ ${f(1 - sp.mu)}; con una muestra simulada, =PERCENTIL.INC(muestra; ${f(1 - sp.mu)})) y 𝔼((y − VaR)<sup>+</sup>) = Σ<sub>z > VaR</sub>(z − VaR)·IP(y = z), de modo que el CVaR es la media de y en el ${T.fmtPctLevel(sp.mu)} de peores casos.` : sp.type === 'VaR' ? `El VaR es el percentil ${level(sp)} de y: en la tabla de la distribución acumulada, el primer valor z con F<sub>y</sub>(z) ≥ ${f(1 - sp.mu)} (con una muestra simulada, =PERCENTIL.INC(muestra; ${f(1 - sp.mu)})).` : ''));
         if (V.b('apSim')) R.uses('mc72');
         if (A !== 1 || B !== 0) {
           R.uses('prima66');
@@ -1165,7 +1166,7 @@
       if (bob.length || bh !== null || btg !== null) {
         const h = bob.length || bh || 0, xb = bob.length ? bob.reduce((a, b) => a + b, 0) / bob.length : (V.nOpt('bxb') || 0);
         const EvB = sdy !== null ? sdy * sdy - Ve : Ev;
-        if (h > 0) P.buhlmann(R, { E: Ey, Ev: EvB, Ve, h, xb, sym: 'y', target: btg });
+        if (h > 0) P.buhlmann(R, { E: Ey, Ev: EvB, Ve, h, xb, sym: 'y', target: btg, evTxt: sdy !== null ? `σ²(y) del enunciado − varianza de medias = ${f(sdy)}² − ${f(Ve)}` : null });
         if (h > 0 && V.s('cond') === 'p0' && Lb.fam === 'beta') {
           const obsL = V.list('bobs', { opt: true }) || [], w0 = obsL.filter(x => Math.abs(x) < 1e-12).length, u = Lam.a ?? Lam.u, v = Lam.b ?? Lam.v;
           if (obsL.length && u > 0 && v > 0) {
@@ -1286,7 +1287,7 @@
         return `${quien === 'nuestro asegurado' ? 'Para nuestro asegurado se repite el cálculo con las probabilidades a posteriori de cada grupo' : 'Para un asegurado genérico no se sabe a qué grupo pertenece, así que, por el teorema de las probabilidades totales'}, IP(N = n) = Σ IP(G)·IP(N = n | G), con IP(G) = ${ws.map(w => f(w)).join(', ')}:` +
           eq(xs.map((x, j) => `IP(N = ${f(x)}) = ${tipos.map((t, i) => `${f(ws[i])} × ${f(t.ps[j])}`).join(' + ')} = ${vv(pm[j])}`).join('<br>')) +
           eq(`𝔼(${yl}) = ${ys.map((y, j) => `${f(y)} × ${f(pm[j])}`).join(' + ')} = ${vv(q.D.mean)}`) +
-          (B !== 0 ? eq(`${P.genExplain(sp, q.D, q.rho, 'discreta').replace(/ \(ec\. [\d, ]+\)/g, '').replace(/ \(media de y en el [^)]*\)/, '')}`) + eq(`Π = ${f(A)}·𝔼(${yl}) + ${f(B)}·${rn(sp)} = ${f(A)} × ${f(q.D.mean)} + ${f(B)} × ${f(q.rho)} = ${vv(q.Pi)}`) : A !== 1 ? eq(`Π = ${f(A)}·𝔼(${yl}) = ${f(A)} × ${f(q.D.mean)} = ${vv(q.Pi)}`) : ''); };
+          (B !== 0 ? eq(`${P.genExplain(sp, q.D, q.rho, 'discreta').replace(/ \(ec\. [\d, ]+\)/g, '').replace(/ \(media de y en el [\s\S]*\)$/, '')}`) + eq(`Π = ${f(A)}·𝔼(${yl}) + ${f(B)}·${rn(sp)} = ${f(A)} × ${f(q.D.mean)} + ${f(B)} × ${f(q.rho)} = ${vv(q.Pi)}`) : A !== 1 ? eq(`Π = ${f(A)}·𝔼(${yl}) = ${f(A)} × ${f(q.D.mean)} = ${vv(q.Pi)}`) : ''); };
       R.sec('Asegurado genérico (a priori)').ans('Asegurado genérico.', ansTipo(g, tipos.map(t => t.w), 'un asegurado genérico'));
       const obs = V.list('obs', { opt: true });
       if (obs.length) {
