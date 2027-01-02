@@ -5924,7 +5924,9 @@ const P = (function () {
         const rf = V.s('prm') === 'cvar' ? (x => back(dot(CV.cb, x))) : (x => back(dot(QR1.be, x)));
         EV.push({ h: 'Prima Π(y)', f: x => A * back(dot(L.be, x)) + B * rf(x), k: 'Pi' });
         R.uses('prima66');
-        R.sec('Prima').ans('Prima.', `Para ${x0txt}, con las aproximaciones anteriores 𝔼(y) ≈ ${f(E0)} y ${rn} ≈ ${f(rho)}, así que` + eq(`Π(y) = ${f(A)}·𝔼(y) + ${f(B)}·${rn} = ${f(A)} × ${f(E0)} + ${f(B)} × ${f(rho)} = ${vv(Pi)}`));
+        const subst = be => `${f(be[0])}${x0s.map((v, j) => ` ${be[j + 1] < 0 ? '−' : '+'} ${f(Math.abs(be[j + 1]))} × ${f(v)}`).join('')}`, logy = resp === 'logy';
+        const beR = V.s('prm') === 'cvar' ? CV.cb : QR1.be;
+        R.sec('Prima').ans('Prima.', `Para ${x0txt}, se evalúan en el cliente las dos estimaciones anteriores:` + eq(`𝔼(y) ≈ ${logy ? `e^(${subst(L.be)})` : subst(L.be)} = ${vv(E0)}`) + eq(`${rn} ≈ ${logy ? `e^(${subst(beR)})` : subst(beR)} = ${vv(rho)}`) + `y con el principio de prima dado` + eq(`Π(y) = ${f(A)}·𝔼(y) + ${f(B)}·${rn} = ${f(A)} × ${f(E0)} + ${f(B)} × ${f(rho)} = ${vv(Pi)}`));
       }
       // ── Cuadro con todos los clientes y paso a la cartera (Caso 1) ──
       if (multi && EV.length) {
