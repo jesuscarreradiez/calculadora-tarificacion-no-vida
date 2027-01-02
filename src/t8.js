@@ -150,6 +150,7 @@
       const isN = !Fy || Fy.fam === 'normal';
       if (!isN && (V.b('invOn') || V.b('parOn') || V.b('optOn'))) throw new Error('Con una y no normal solo están disponibles los recargos y el reaseguro (la inversión, el parámetro de la medida y el reaseguro óptimo usan la normal).');
       const r01o = isN ? V.nOpt('r01o') : null, D = isN ? T.normal(m, s) : Fy.D, rho = isN ? m + (r01o !== null ? r01o : T.rhoStd(sp)) * s : T.risk(D, sp), r01 = (rho - m) / s, P0 = rho - R0;
+      const LR = U => r01o !== null && isN && (sp.type === 'CVaR' || sp.type === 'VaR') && D.VaR(sp.mu) >= U ? rho - U : T.layerRisk(D, sp, U);
       const ratio = m / rho;
       const ext = (Pp) => ({ k1: (Pp - m) / m, k2: (Pp - m) / rho, k2m1: Pp / rho });
       const e0 = ext(P0 + 0); // con R0 la prima es ρ − R0
@@ -315,7 +316,7 @@
         const C = T.transformDist(D, yc), Rr = T.transformDist(D, yr);
         // Con medida comonótona aditiva y tratado comonótono: ρ(−y_c) = a₀ρ(−y) + Σ aᵢρ(−(y − Uᵢ)⁺), usando el ρ(0,1) indicado para la parte proporcional
         const addv = T.comonotoneAdditive(sp) && T.plSlopes(yc).every(x => x.slope >= -1e-12 && x.slope <= 1 + 1e-12);
-        const rhoc = addv ? yc.a0 * rho + yc.layers.reduce((a, l) => a + l.a * T.layerRisk(D, sp, l.U), 0) : T.risk(C, sp);
+        const rhoc = addv ? yc.a0 * rho + yc.layers.reduce((a, l) => a + l.a * LR(l.U), 0) : T.risk(C, sp);
         const spR = V.b('mrOn') ? P.buildMeas(V, 'mr_') : sp, otraR = V.b('mrOn');
         const rhocR = otraR ? T.risk(C, spR) : rhoc;
         const Eyc = C.mean, PR = (1 + k1r) * Eyc + k2r * rhocR, rhor = addv ? rho - rhoc : T.risk(Rr, sp);
@@ -336,15 +337,16 @@
         }
         const src = { D, normal: isN, m, s }, ycs = T.treatyToString(yc), lay = yc.layers;
         const sj = arr => arr.filter(Boolean).join(' + ').replace(/\+ −/g, '− ').replace(/\+ -/g, '− ');
-        const cf = a => a < 0 ? '−' + f(-a) : f(a);
+        const cfn = a => a < 0 ? '−' + f(-a) : f(a);
+        const cf = a => Math.abs(Math.abs(a) - 1) < 1e-12 ? (a < 0 ? '−' : '') : (a < 0 ? '−' + f(-a) : f(a)) + '·';
         const CM = P.comonoAns(yc, yr, V.s('reT'));
         R.sec('Reaseguro: comonotonía');
         R.ans('Requerimientos del reaseguro.', CM.html);
         R.tile('Comonotonía', CM.ok ? 'Sí ✓' : 'No ✗', { hint: 'pendientes de y<sub>c</sub> e y<sub>r</sub> en [0, 1]' }); R.key('comono', CM.ok ? 1 : 0);
         R.table('Pendientes por tramos', ['Tramo de y', 'Pendiente de y<sub>c</sub>', 'Pendiente de y<sub>r</sub>', '¿En [0, 1]?'], CM.sl.map(x => [`${x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`, x.slope, 1 - x.slope, x.slope >= -1e-12 && x.slope <= 1 + 1e-12 ? 'Sí' : 'No']));
         R.sec('Recargos con reaseguro');
-        const EycTxt = `𝔼(y<sub>c</sub>) = ${sj([yc.a0 ? `${cf(yc.a0)}𝔼(y)` : '', ...lay.map(l => `${cf(l.a)}𝔼((y − ${f(l.U)})<sup>+</sup>)`)])} = ${sj([yc.a0 ? `${cf(yc.a0)} × ${f(m)}` : '', ...lay.map(l => `${cf(l.a)} × ${f(D.SL(l.U))}`)])} = ${vv(Eyc)}`;
-        const rhocTxt = addv ? P.comonoLine(yc, sp) + eq(`${rn(sp, '−y<sub>c</sub>')} = ${sj([yc.a0 ? `${cf(yc.a0)}${Rn}` : '', ...lay.map(l => `${cf(l.a)}${rn(sp, '−(y − ' + f(l.U) + ')<sup>+</sup>')}`)])} = ${sj([yc.a0 ? `${cf(yc.a0)} × ${f(rho)}` : '', ...lay.map(l => `${cf(l.a)} × ${f(T.layerRisk(D, sp, l.U))}`)])} = ${vv(rhoc)}`) + lay.map(l => eq(P.layerFormula(src, sp, l.U, T.layerRisk(D, sp, l.U)))).join('')
+        const EycTxt = `𝔼(y<sub>c</sub>) = ${sj([yc.a0 ? `${cf(yc.a0)}𝔼(y)` : '', ...lay.map(l => `${cf(l.a)}𝔼((y − ${f(l.U)})<sup>+</sup>)`)])} = ${sj([yc.a0 ? `${cfn(yc.a0)} × ${f(m)}` : '', ...lay.map(l => `${cfn(l.a)} × ${f(D.SL(l.U))}`)])} = ${vv(Eyc)}`.replace(/ = 1 × [\d.,−]+(?= = )/, '');
+        const rhocTxt = addv ? P.comonoLine(yc, sp) + eq(`${rn(sp, '−y<sub>c</sub>')} = ${sj([yc.a0 ? `${cf(yc.a0)}${Rn}` : '', ...lay.map(l => `${cf(l.a)}${rn(sp, '−(y − ' + f(l.U) + ')<sup>+</sup>')}`)])} = ${sj([yc.a0 ? `${cfn(yc.a0)} × ${f(rho)}` : '', ...lay.map(l => `${cfn(l.a)} × ${f(LR(l.U))}`)])} = ${vv(rhoc)}`.replace(/ = 1 × [\d.,−]+(?= = )/, '')) + lay.map(l => eq(P.layerFormula(src, sp, l.U, LR(l.U), r01o !== null ? rho : null))).join('')
           : sp.type === 'Expectil' ? (() => { const cc = (1 - 2 * sp.mu) / sp.mu, sl = C.SL(rhoc); return `${Rn} no es comonótona aditiva, así que el riesgo cedido no es la suma de los riesgos de sus partes y se calcula directamente sobre la distribución de y<sub>c</sub>: el expectil es el valor z que cumple` + eq(`z = 𝔼(y<sub>c</sub>) + ((1 − 2μ)/μ)·𝔼((y<sub>c</sub> − z)<sup>+</sup>) = ${f(Eyc)} + ${f(cc)}·𝔼((y<sub>c</sub> − z)<sup>+</sup>)`) + `Resolviendo numéricamente, ${rn(sp, '−y<sub>c</sub>')} = z = ${vv(rhoc)} (comprobación: ${f(Eyc)} + ${f(cc)} × ${f(sl)} = ${f(Eyc + cc * sl)}).`; })()
           : `${Rn} no es comonótona aditiva, así que se calcula directamente sobre la distribución de y<sub>c</sub>:` + eq(P.genExplain(sp, C, rhoc, 'otra').replace(/\(−y\)/g, '(−y<sub>c</sub>)').replace(/ \(ec\. [\d, ]+\)/g, ''));
         R.ans('Riesgo cedido.', `${sE.used ? `El umbral del stop-loss es un ${T.fmt((sE.used.k - 1) * 100)} % por encima del coste esperado: U = ${T.fmt(sE.used.k)}·𝔼(y) = ${T.fmt(sE.used.k)} × ${f(m)} = ${f(sE.used.U)}. ` : ''}Como se ha visto, el riesgo cedido es y<sub>c</sub> = ${ycs}. Su esperanza es` + eq(EycTxt) +

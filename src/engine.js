@@ -611,13 +611,14 @@ const TNV = (function () {
   }
   function prettyF(t) { return String(t).replace(/\bmu\b/g, 'μ').replace(/PhiInv/g, 'Φ⁻¹').replace(/Phi/g, 'Φ').replace(/\s*-\s*/g, ' − ').replace(/\s*\+\s*/g, ' + ').replace(/\(\s*−\s*/g, '(−').replace(/\^\s*\(?\s*−\s*/g, m => m.replace(/\s/g, '')).replace(/^\s*−\s*/, '−').trim(); }
   // Notación del temario
+  function wcvarDef(sp, arg) { return sp.mus.map((m, i) => `${fmt(sp.ks[i], 6)}·CVaR<sub>${fmtPctLevel(1 - m)}</sub>(${arg || '−y'})`).join(' + '); }
   function riskName(sp, arg) {
     arg = arg || '−y';
     const pc = mu => fmtPctLevel(1 - mu);
     switch (sp.type) {
       case 'VaR': return `VaR<sub>${pc(sp.mu)}</sub>(${arg})`;
       case 'CVaR': return `CVaR<sub>${pc(sp.mu)}</sub>(${arg})`;
-      case 'WCVaR': return sp.mus.map((m, i) => `${fmt(sp.ks[i], 6)}·CVaR<sub>${fmtPctLevel(1 - m)}</sub>(${arg})`).join(' + ');
+      case 'WCVaR': return `WCVaR(${arg})`;
       case 'Media': return `𝔼(${arg.replace('−', '')})`;
       case 'Wang': return `W<sub>${fmt(sp.a, 6)}</sub>(${arg})`;
       case 'DPT': return `DPT<sub>${fmt(sp.a, 6)}</sub>(${arg})`;
@@ -970,7 +971,7 @@ const TNV = (function () {
 
   return {
     phi, Phi, PhiInv, logPhi, lgamma, gammaFn, gammaP, gammaQ, betaI, bisect, solveIncreasing, glNodes,
-    makeDisc, makeCont, fromQuantile, normal, lognormal, lognormalMoments, gammaD, wald, betaD, uniform, gumbel, frechet, weibull, pareto, gpd, student, constant, discreteTable,
+    wcvarDef, makeDisc, makeCont, fromQuantile, normal, lognormal, lognormalMoments, gammaD, wald, betaD, uniform, gumbel, frechet, weibull, pareto, gpd, student, constant, discreteTable,
     poisson, negbin, binomial, freqTable, rng, mixtureDist, sumIID, setProfPi, profPi: () => PROF_PI,
     risk, riskName, rhoStd, expectile, spectral, wangG, comonotoneAdditive, translationInvariant,
     plEval, plSlopes, plComplement, transformDist, layerRisk,

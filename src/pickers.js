@@ -231,7 +231,7 @@ const P = (function () {
     let v; try { v = T.risk(MC01, sp); } catch (e) { v = NaN; }
     return (MCC[k] = v);
   }
-  const numTxt = sp => { const v = mc01(sp); return isFinite(v) ? `(integral numérica: en Excel, sumando el integrando sobre una rejilla fina de t; por simulación de Monte Carlo, con 100.000 normales, se obtiene ≈ ${f(v, 4)}, igual salvo el error de simulación)` : '(integral numérica: en Excel, sumando el integrando sobre una rejilla fina de t)'; };
+  const numTxt = sp => { const v = mc01(sp); return isFinite(v) ? `(integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo el integrando en cada punto y sumo por trapecios; por simulación de Monte Carlo, con 100.000 normales, se obtiene ≈ ${f(v, 4)}, igual salvo el error de simulación)` : '(integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo el integrando en cada punto y sumo por trapecios)'; };
   function std01Explain(sp) {
     const r = T.rhoStd(sp), L = sp.mu !== undefined ? T.fmtPctLevel(1 - sp.mu) : '';
     switch (sp.type) {
@@ -242,36 +242,36 @@ const P = (function () {
       case 'SDPT': return `SDPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} ${numTxt(sp)}`;
       case 'DPT': return `DPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ VaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} ${numTxt(sp)}`;
       case 'SPow': return `ρ(−ỹ) = ${Math.abs(sp.a - 2) < 1e-12 ? '2∫₀¹ μ·CVaR<sub>1−μ</sub>(−ỹ) dμ' : `∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a t<sup>a−1</sup> dt`} = ${vv(r)}${Math.abs(sp.a - 2) < 1e-12 ? ' = 1/√π' : ' ' + numTxt(sp)}`;
-      case 'Expectil': { const z = r, c = (1 - 2 * sp.mu) / sp.mu; return `𝔈<sub>${f(sp.mu)}</sub>(−ỹ) es la solución de z = ((1 − 2μ)/μ)·(φ(z) − z(1 − Φ(z))) = ${f(c)}·(φ(z) − z(1 − Φ(z))), que da z = ${vv(z)}`; }
+      case 'Expectil': { const z = r, c = (1 - 2 * sp.mu) / sp.mu; return `𝔈<sub>${f(sp.mu)}</sub>(−ỹ) es la solución de z = ((1 − 2μ)/μ)·(φ(z) − z(1 − Φ(z))) = ${f(c)}·(φ(z) − z(1 − Φ(z))). La resuelvo en la hoja de cálculo con «Buscar objetivo» (en una celda z, en otra z − ${f(c)}·(φ(z) − z(1 − Φ(z))) con φ(z) = =DISTR.NORM.ESTAND.N(z;FALSO) y Φ(z) = =DISTR.NORM.ESTAND.N(z;VERDADERO), y cambio z hasta que la diferencia es 0): z = ${vv(z)}`; }
       case 'Entropica': return `ℰ<sub>μ</sub>(−ỹ) = (1/μ)·log 𝔼(e<sup>μỹ</sup>) = μ/2 = ${vv(r)}`;
       case 'SigmaE': return `ρ<sub>σ</sub>(−ỹ) = 𝔼(ỹ) + σ(ỹ) = 1`;
       case 'GDist': return `ρ<sub>g</sub>(−ỹ) = ∫₀¹ VaR<sub>1−t</sub>(−ỹ)·g′(t) dt = ∫₀¹ Φ<sup>−1</sup>(1 − t)·g′(t) dt ⇒ ${vv(r)} ${numTxt(sp)}`;
       case 'GSpec': return `ρ<sup>esp</sup><sub>g</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·g′(t) dt = ∫₀¹ (φ(Φ<sup>−1</sup>(t))/t)·g′(t) dt ⇒ ${vv(r)} ${numTxt(sp)}`;
-      case 'WCVaR': return `WCVaR(−ỹ) = Σ kᵢ·φ(Φ<sup>−1</sup>(μᵢ))/μᵢ = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(T.rhoStd({ type: 'CVaR', mu: m }))}`).join(' + ')} = ${vv(r)}`;
+      case 'WCVaR': return `WCVaR(−ỹ) = ${T.wcvarDef(sp, '−ỹ')} = Σ kᵢ·φ(Φ<sup>−1</sup>(μᵢ))/μᵢ = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(T.rhoStd({ type: 'CVaR', mu: m }))}`).join(' + ')} = ${vv(r)}`;
     }
     return '';
   }
   /* Explicación general del cálculo de ρ(−y) para una distribución D */
   function genExplain(sp, D, val, kind) {
     const nm = rn(sp);
-    if (sp.type === 'VaR') return `${nm} = percentil ${T.fmtPctLevel(1 - sp.mu)} de y = F<sup>−1</sup>(${f(1 - sp.mu)}) = ${vv(val)} (ec. 31; es el primer valor x con F(x) ≥ ${f(1 - sp.mu)})`;
+    if (sp.type === 'VaR') return `${nm} = percentil ${T.fmtPctLevel(1 - sp.mu)} de y = F<sup>−1</sup>(${f(1 - sp.mu)}) = ${vv(val)} (ec. 31${kind === 'discreta' || kind === 'compuesta' || kind === 'otra' ? `; lo busco en la tabla de la distribución acumulada: es el primer valor x con F(x) ≥ ${f(1 - sp.mu)}` : ''})`;
     if (sp.type === 'CVaR') {
       if (kind === 'lognormal') { const z = T.PhiInv(1 - sp.mu), sg = D.sg ?? Math.sqrt(Math.log(1 + D.var / (D.mean * D.mean))); return `${nm} = (e<sup>m+s²/2</sup>/μ)·[1 − Φ(Φ<sup>−1</sup>(1 − μ) − s)] (ec. 49). Con e<sup>m+s²/2</sup> = 𝔼(y) = ${f(D.mean)}, μ = ${f(sp.mu)}, Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${f(z)} y s = ${f(sg)}: (${f(D.mean)}/${f(sp.mu)})·[1 − Φ(${f(z)} − ${f(sg)})] = ${f(D.mean / sp.mu)} × [1 − Φ(${f(z - sg)})] = ${f(D.mean / sp.mu)} × ${f(1 - T.Phi(z - sg))} = ${vv(val)}`; }
       const va = D.VaR(sp.mu);
-      return `${nm} = VaR + 𝔼((y − VaR)<sup>+</sup>)/μ = ${f(va)} + ${f(D.SL(va))}/${f(sp.mu)} = ${vv(val)} (media de y en el ${T.fmtPctLevel(sp.mu)} de peores casos: el VaR es el percentil ${T.fmtPctLevel(1 - sp.mu)} de y y 𝔼((y − VaR)<sup>+</sup>) se suma sobre los valores de y que lo superan)`;
+      return `${nm} = VaR + 𝔼((y − VaR)<sup>+</sup>)/μ = ${f(va)} + ${f(D.SL(va))}/${f(sp.mu)} = ${vv(val)} (media de y en el ${T.fmtPctLevel(sp.mu)} de peores casos: busco el VaR como el percentil ${T.fmtPctLevel(1 - sp.mu)} en la tabla de la distribución acumulada y sumo (y − VaR)·IP(y) sobre los valores que lo superan)`;
     }
-    if (sp.type === 'Expectil') return `${nm} = z, solución de z = 𝔼(y) + ((1 − 2μ)/μ)·𝔼((y − z)<sup>+</sup>) (ec. 43) ⇒ ${vv(val)} (la ecuación se resuelve en Excel con «Buscar objetivo»: se cambia z hasta que las dos partes coinciden)`;
+    if (sp.type === 'Expectil') return `${nm} = z, solución de z = 𝔼(y) + ((1 − 2μ)/μ)·𝔼((y − z)<sup>+</sup>) (ec. 43) ⇒ ${vv(val)} (la resuelvo en la hoja de cálculo con «Buscar objetivo»: cambio z hasta que las dos partes de la igualdad coinciden)`;
     if (sp.type === 'Wang' && kind === 'lognormal') return `${nm} = e<sup>m + as + s²/2</sup> = ${vv(val)}`;
-    if (sp.type === 'Wang') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y) g′(t) dt con g(t) = Φ(Φ<sup>−1</sup>(t) + a) (ec. 35) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
-    if (sp.type === 'DPT') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y)·a(1 − t)<sup>a−1</sup> dt (ec. 35) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
-    if (sp.type === 'SW') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·g′<sub>a</sub>(t) dt, g′<sub>a</sub>(t) = exp(−aΦ<sup>−1</sup>(t) − a²/2) (ec. 40, 36) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
-    if (sp.type === 'SDPT') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·a(1 − t)<sup>a−1</sup> dt (ec. 40) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
-    if (sp.type === 'SPow') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·a t<sup>a−1</sup> dt = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
+    if (sp.type === 'Wang') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y) g′(t) dt con g(t) = Φ(Φ<sup>−1</sup>(t) + a) (ec. 35) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
+    if (sp.type === 'DPT') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y)·a(1 − t)<sup>a−1</sup> dt (ec. 35) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
+    if (sp.type === 'SW') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·g′<sub>a</sub>(t) dt, g′<sub>a</sub>(t) = exp(−aΦ<sup>−1</sup>(t) − a²/2) (ec. 40, 36) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
+    if (sp.type === 'SDPT') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·a(1 − t)<sup>a−1</sup> dt (ec. 40) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
+    if (sp.type === 'SPow') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·a t<sup>a−1</sup> dt = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
     if (sp.type === 'Entropica') return `${nm} = (1/μ)·log 𝔼(e<sup>μy</sup>) = ${vv(val)}${D.heavy ? ' (¡cola pesada! en teoría es +∞)' : ''}`;
-    if (sp.type === 'WCVaR') return `${nm} = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(D.CVaR(m))}`).join(' + ')} = ${vv(val)} (ec. 34)`;
+    if (sp.type === 'WCVaR') return `${nm} = ${T.wcvarDef(sp)} = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(D.CVaR(m))}`).join(' + ')} = ${vv(val)} (ec. 34)`;
     if (sp.type === 'SigmaE') return `${nm} = σ(y) + 𝔼(y) = ${f(D.sd)} + ${f(D.mean)} = ${vv(val)}`;
-    if (sp.type === 'GDist') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y)·g′(t) dt (medida de distorsión) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
-    if (sp.type === 'GSpec') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·g′(t) dt (medida espectral) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
+    if (sp.type === 'GDist') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y)·g′(t) dt (medida de distorsión) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
+    if (sp.type === 'GSpec') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·g′(t) dt (medida espectral) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
     return `${nm} = ${vv(val)}`;
   }
 
@@ -340,6 +340,19 @@ const P = (function () {
 
   /* ───────── Reaseguro: prueba de la comonotonía a partir de la expresión del tratado ───────── */
   // yc, yr: tratados lineales a trozos (y_c cedido, y_r = y − y_c); dada: 'c' o 'r' (lo que da el enunciado)
+  /* Función de Excel que da F⁻¹(p) para una familia (o null si no hay una directa) */
+  function xlInv(fam, D, p) {
+    const x = v => f(v).replace(/−/g, '-'), P = typeof p === 'number' ? x(p) : p;
+    return ({ normal: () => `=DISTR.NORM.INV(${P};${x(D.mean)};${x(D.sd)})`, lognormal: () => `=DISTR.LOGNORM.INV(${P};${x(D.mu)};${x(D.sg)})`, gamma: () => `=INV.GAMMA(${P};${x(D.al)};${x(D.be)})`, exponencial: () => `=INV.GAMMA(${P};1;${x(D.mean)})`, weibull: () => null }[fam] || (() => null))();
+  }
+  /* 𝔼((S − d)⁺) con la fórmula cerrada de la familia (o null) */
+  function slFam(fam, D, d) {
+    if (fam === 'gamma') return `αβ[1 − F<sub>α+1</sub>(d)] − d[1 − F<sub>α</sub>(d)] = ${f(D.mean)} × ${f(1 - T.gammaD(D.al + 1, D.be).cdf(d), 8)} − ${f(d)} × ${f(1 - D.cdf(d), 8)} (F<sub>α</sub> = Gamma(${f(D.al)}; ${f(D.be)}), F<sub>α+1</sub> = Gamma(${f(D.al + 1)}; ${f(D.be)}), que calculo con =DISTR.GAMMA.N(d;α;β;VERDADERO))`;
+    if (fam === 'lognormal') { const a = (Math.log(d) - D.mu - D.sg * D.sg) / D.sg, b = (Math.log(d) - D.mu) / D.sg; return `𝔼(S)[1 − Φ((log d − m − s²)/s)] − d[1 − Φ((log d − m)/s)] = ${f(D.mean)} × [1 − Φ(${f(a, 6)})] − ${f(d)} × [1 − Φ(${f(b, 6)})] = ${f(D.mean)} × ${f(1 - T.Phi(a), 8)} − ${f(d)} × ${f(1 - T.Phi(b), 8)}`; }
+    if (fam === 'normal') { const z = (d - D.mean) / D.sd; return `σφ((d − 𝔼)/σ) + (𝔼 − d)(1 − Φ((d − 𝔼)/σ)) = ${f(D.sd)}·φ(${f(z, 6)}) + (${f(D.mean - d)})·[1 − Φ(${f(z, 6)})]`; }
+    if (fam === 'exponencial') return `β·e<sup>−d/β</sup> = ${f(D.mean)} × e<sup>−${f(d)}/${f(D.mean)}</sup>`;
+    return null;
+  }
   /* Una línea que justifica la aditividad comonótona a partir de las pendientes del tratado */
   function comonoLine(yc, sp) {
     const sl = T.plSlopes(yc), tr = x => `${x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`;
@@ -395,17 +408,17 @@ const P = (function () {
     }
     return `𝔼((y − ${f(U)})<sup>+</sup>) = ${vv(D.SL(U))}`;
   }
-  function layerFormula(src, sp, U, val) {
+  function layerFormula(src, sp, U, val, rhoGiven) {
     if (src.normal && sp.type === 'CVaR') {
-      const va = src.D.VaR(sp.mu), lv = T.fmtPctLevel(1 - sp.mu), cv = T.risk(src.D, sp), vaT = src.m !== undefined ? `VaR<sub>${lv}</sub>(−y) = m + s·Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${f(src.m)} + ${f(src.s)} × ${f(T.PhiInv(1 - sp.mu))} = ${f(va)}` : `VaR<sub>${lv}</sub>(−y) = ${f(va)}`;
+      const va = src.D.VaR(sp.mu), lv = T.fmtPctLevel(1 - sp.mu), cv = rhoGiven ?? T.risk(src.D, sp), vaT = src.m !== undefined ? `VaR<sub>${lv}</sub>(−y) = m + s·Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${f(src.m)} + ${f(src.s)} × ${f(T.PhiInv(1 - sp.mu))} = ${f(va)}` : `VaR<sub>${lv}</sub>(−y) = ${f(va)}`;
       if (va >= U) return `Como ${vaT} ≥ ${f(U)}, en el ${T.fmtPctLevel(sp.mu)} de peores casos (y − ${f(U)})<sup>+</sup> = y − ${f(U)}, luego CVaR<sub>${lv}</sub>(−(y − ${f(U)})<sup>+</sup>) = CVaR<sub>${lv}</sub>(−y) − ${f(U)} = ${f(cv)} − ${f(U)} = ${vv(val)}`;
       return `Como ${vaT} < ${f(U)}, CVaR<sub>${lv}</sub>(−(y − ${f(U)})<sup>+</sup>) = 𝔼((y − ${f(U)})<sup>+</sup>)/μ = ${f(src.D.SL(U))}/${f(sp.mu)} = ${vv(val)}`;
     }
     if (src.normal && T.translationInvariant(sp) && sp.type !== 'Entropica') {
       const z = (U - src.m) / src.s, Zp = val / src.s;
       const nm = rn(sp, '−(y − ' + f(U) + ')<sup>+</sup>');
-      if (Math.abs(z) < 1e-12) return `Como la prioridad es la media, (y − ${f(U)})<sup>+</sup> = (m + sZ − m)<sup>+</sup> = s·Z<sup>+</sup> con Z ∼ N(0,1), y la medida es homogénea: ${nm} = s·${rn(sp, '−Z<sup>+</sup>')} = ${f(src.s)} × ${f(Zp, 8)} = ${vv(val)}`;
-      return `Con y = m + sZ, (y − ${f(U)})<sup>+</sup> = s·(Z − z)<sup>+</sup> con z = (U − m)/s = ${f(z, 6)}; por homogeneidad, ${nm} = s·${rn(sp, '−(Z − z)<sup>+</sup>')} = ${f(src.s)} × ${f(Zp, 8)} = ${vv(val)}`;
+      if (Math.abs(z) < 1e-12) return `Como la prioridad es la media, (y − ${f(U)})<sup>+</sup> = (m + sZ − m)<sup>+</sup> = s·Z<sup>+</sup> con Z ∼ N(0,1), y la medida es homogénea: ${nm} = s·${rn(sp, '−Z<sup>+</sup>')} = ${f(src.s)} × ${f(Zp, 8)} = ${vv(val)} (${rn(sp, '−Z<sup>+</sup>')} lo calculo aplicando la medida a Z<sup>+</sup> = max(Z, 0), cuyos cuantiles son max(Φ<sup>−1</sup>(p), 0): ${sp.type === 'VaR' || sp.type === 'CVaR' ? 'fórmula de la normal truncada en 0' : 'integral numérica en la hoja de cálculo, sobre una rejilla fina de t'})`;
+      return `Con y = m + sZ, (y − ${f(U)})<sup>+</sup> = s·(Z − z)<sup>+</sup> con z = (U − m)/s = ${f(z, 6)}; por homogeneidad, ${nm} = s·${rn(sp, '−(Z − z)<sup>+</sup>')} = ${f(src.s)} × ${f(Zp, 8)} = ${vv(val)} (${rn(sp, '−(Z − z)<sup>+</sup>')} lo calculo aplicando la medida a (Z − z)<sup>+</sup>, cuyos cuantiles son max(Φ<sup>−1</sup>(p) − z, 0)${sp.type === 'VaR' || sp.type === 'CVaR' ? '' : ': integral numérica en la hoja de cálculo, sobre una rejilla fina de t'})`;
     }
     return `${rn(sp, '−(y − ' + f(U) + ')<sup>+</sup>')} = ${vv(val)}`;
   }
@@ -433,5 +446,5 @@ const P = (function () {
     }
     return { ht, z, Eb, red };
   }
-  return { usesG, gSpec, subE, invTreaty, comonoLine, comonoAns, normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
+  return { xlInv, slFam, usesG, gSpec, subE, invTreaty, comonoLine, comonoAns, normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
 })();

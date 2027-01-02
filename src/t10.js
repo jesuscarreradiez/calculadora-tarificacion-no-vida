@@ -44,14 +44,14 @@
     R.uses('comp26', 'prima66');
     R.sec('Prima con severidad (a priori y a posteriori)').ans('Prima con severidad.', `Severidad: ${Sb.ex}<br>El coste anual y = S₁ + … + S<sub>N</sub> se calcula con la frecuencia a priori, ${txtPri}, y con la frecuencia a posteriori, ${txtPost}. En ambos casos 𝔼(y) = 𝔼(N)𝔼(S):` +
       eq(`A priori: 𝔼(y) = ${f(fPri.mean)} × ${f(Sb.D.mean)} = ${vv(a.E)}; &nbsp; a posteriori: 𝔼(y) = ${f(fPost.mean)} × ${f(Sb.D.mean)} = ${vv(b.E)}`) +
-      `${RN} no tiene fórmula cerrada, así que se obtiene de la distribución numérica de y (Panjer tras discretizar la severidad${mc ? `; por ${f(mc.n)} simulaciones de Monte Carlo sale ${f(a.m.rho)} y ${f(b.m.rho)}` : ', o simulando por Monte Carlo'}): ${RN} = ${vv(a.rho)} a priori y ${vv(b.rho)} a posteriori. Las primas son` +
+      `${RN} no tiene fórmula cerrada, así que lo obtengo de la distribución numérica de y (en la hoja de cálculo, discretizo la severidad y aplico Panjer${mc ? `; por ${f(mc.n)} simulaciones de Monte Carlo sale ${f(a.m.rho)} y ${f(b.m.rho)}` : ', o simulando por Monte Carlo'}): ${RN} = ${vv(a.rho)} a priori y ${vv(b.rho)} a posteriori. Las primas son` +
       eq(`Π a priori = ${f(A)} × ${f(a.E)} + ${f(B)} × ${f(a.rho)} = ${vv(a.Pi)}<br>Π a posteriori = ${f(A)} × ${f(b.E)} + ${f(B)} × ${f(b.rho)} = ${vv(b.Pi)}`) +
       `y el porcentaje de ${redTxt(red)} es (${f(a.Pi)} − ${f(b.Pi)})/${f(a.Pi)} = ${vv(Math.abs(red))} ≈ ${pct(Math.abs(red))}.`);
     if (alt) { const a2 = premium(alt.fPri, Sb, sp, A, B, null), b2 = premium(alt.fPost, Sb, sp, A, B, null), red2 = (a2.Pi - b2.Pi) / a2.Pi;
       R.key('primaPriAlt', a2.Pi).key('primaPostAlt', b2.Pi).key('redPAlt', red2);
       R.ans('¿Poisson con la media de λ o binomial negativa?', `${alt.bnMain ? `Aquí se ha tomado la frecuencia rigurosa: la distribución predictiva de N para un asegurado del que solo se conoce su grupo es la mixtura Poisson–Gamma, una binomial negativa, que recoge la incertidumbre sobre λ.` : `Aquí se ha tomado N ∼ Poisson con la media de λ (a priori ${f(fPri.mean)} y a posteriori ${f(fPost.mean)}), el criterio habitual de las soluciones oficiales.`} Con la otra elección (${alt.lab}) saldría:` +
         eq(`Π a priori = ${f(a2.Pi)}; &nbsp; Π a posteriori = ${f(b2.Pi)}; &nbsp; ${redTxt(red2)} = ${pct(Math.abs(red2))}`) +
-        `La binomial negativa es la distribución predictiva exacta: tiene más varianza, así que da un riesgo y una prima algo mayores. Usa el criterio del enunciado o de la solución oficial y, si piden justificarlo, explica esta diferencia.`); }
+        `La binomial negativa es la distribución predictiva exacta: tiene más varianza, así que da un riesgo y una prima algo mayores. Si el enunciado no dice cuál usar, indico en el examen la elección y esta justificación.`); }
     if (!mc) R.note('Si el enunciado pide simular, marca «Comprobar también por simulación de Monte Carlo»: el valor simulado difiere del exacto en la 3ª–4ª cifra.');
   }
 
@@ -179,7 +179,7 @@
           eq(`${redTxt(red)} = |${f(E0)} − ${f(E1)}|/${f(E0)} = ${vv(Math.abs(red))}`));
         R.uses('gp101', 'redpp');
         R.sec('Bonus-malus con distribuciones conjugadas').ans('Modelo y distribución a priori.', `Cada asegurado tiene su propia frecuencia λ, desconocida: N|λ ∼ Poisson(λ) y, en la cartera, λ ∼ Gamma(α = ${f(al)}; β = ${f(be)}). A priori (para un asegurado del que no se sabe nada) la frecuencia esperada es` + eq(`𝔼(N) = 𝔼(λ) = αβ = ${f(al)} × ${f(be)} = ${vv(E0)}`));
-        R.ans('Distribución a posteriori.', `Del asegurado se conocen h = ${f(h)} años de experiencia${obs.length ? ` (${obsTxt})` : ''}, con ΣNⱼ = ${f(sumN)} siniestros y media x̄ = ${f(sumN)}/${f(h)} = ${f(xb)}. Por el teorema de Bayes, la densidad a posteriori de λ es proporcional a la verosimilitud por la densidad a priori:` +
+        R.ans('Distribución a posteriori.', `Del asegurado se conocen h = ${f(h)} años de experiencia${obs.length ? ` (${obsTxt})` : ''}, con ΣNⱼ = ${f(sumN)} ${sumN === 1 ? 'siniestro' : 'siniestros'} y media x̄ = ${f(sumN)}/${f(h)} = ${f(xb)}. Por el teorema de Bayes, la densidad a posteriori de λ es proporcional a la verosimilitud por la densidad a priori:` +
           eq(`π(λ | N₁, …, N<sub>h</sub>) ∝ e<sup>−hλ</sup>λ<sup>ΣNⱼ</sup> · λ<sup>α−1</sup>e<sup>−λ/β</sup> = λ<sup>α + ΣNⱼ − 1</sup>e<sup>−λ(1 + hβ)/β</sup>`) +
           `que es de nuevo una gamma (la gamma es conjugada de la Poisson), con parámetros` + eq(`α* = α + ΣNⱼ = ${f(al)} + ${f(sumN)} = ${vv(als)}; &nbsp; β* = β/(1 + hβ) = ${f(be)}/(1 + ${f(h)} × ${f(be)}) = ${vv(bes)}`) +
           `La frecuencia esperada a posteriori es` + eq(`𝔼(λ | datos) = α*β* = ${f(als)} × ${f(bes)} = ${vv(E1)}`));

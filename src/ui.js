@@ -384,14 +384,14 @@ const UI = (function () {
   function excelHints(html) {
     const N = '[−-]?\\d[\\d.]*(?:,\\d+)?', xl = a => a.replace(/−/g, '-').replace(/\.(?=\d{3}(?!\d))/g, '');
     const ins = [];   // [posición, texto]: la nota se coloca al final de la frase o de la fórmula en que aparece el valor
-    const end = i => { const rest = html.slice(i), m = rest.search(/\.(?=\s|<|$)|<\/div>|<br>|;\s/); return m < 0 ? html.length : i + m; };
+    const end = i => { const rest = html.slice(i); let depth = 0; for (let k = 0; k < rest.length; k++) { const c = rest[k]; if (c === '(') depth++; else if (c === ')') { if (depth === 0) return i + k + 1; depth--; } else if (depth === 0 && (rest.startsWith('</div>', k) || rest.startsWith('<br>', k) || (c === '.' && /[\s<]/.test(rest[k + 1] || ' ') && !/(ec|p\. ej|etc)$/.test(rest.slice(Math.max(0, k - 5), k))) || (c === ';' && rest[k + 1] === ' '))) return i + k; } return html.length; };
     const once = (re, txt) => { const m = re.exec(html); if (m) ins.push([end(m.index + m[0].length), txt(m)]); };
-    once(new RegExp(`Φ<sup>−1</sup>\\((${N})\\)`), m => `Φ<sup>−1</sup>(${m[1]}): tabla de la N(0,1) o Excel =DISTR.NORM.ESTAND.INV(${xl(m[1])})`);
-    once(new RegExp(`(?:^|[^>])φ\\((${N})\\)`), m => `φ(${m[1]}): Excel =DISTR.NORM.ESTAND.N(${xl(m[1])};FALSO)`);
-    once(new RegExp(`(?:^|[^>−1])Φ\\((${N})\\)`), m => `Φ(${m[1]}): tabla de la N(0,1) o Excel =DISTR.NORM.ESTAND.N(${xl(m[1])};VERDADERO)`);
-    once(/F<sub>Gamma\(([^;)]+); ([^)]+)\)<\/sub>\(([−-]?\d[\d.]*(?:,\d+)?)\)/, m => `Excel =DISTR.GAMMA.N(${xl(m[3])};${xl(m[1])};${xl(m[2])};VERDADERO)`);
-    once(/[Rr]esolviendo numéricamente/, () => 'la ecuación se resuelve en Excel con «Buscar objetivo» o Solver');
-    once(/se discretiza la severidad y se aplica la recursión de Panjer/, () => 'en la hoja de cálculo: una columna con z = 0, 1, 2… y la recursión fila a fila');
+    once(new RegExp(`Φ<sup>−1</sup>\\((${N})\\)`), m => `Φ<sup>−1</sup>(${m[1]}) lo miro en la tabla de la N(0,1) o lo calculo en Excel con =DISTR.NORM.ESTAND.INV(${xl(m[1])})`);
+    once(new RegExp(`(?:^|[^>])φ\\((${N})\\)`), m => `la densidad φ(${m[1]}) la calculo con =DISTR.NORM.ESTAND.N(${xl(m[1])};FALSO), o como e<sup>−z²/2</sup>/√(2π)`);
+    once(new RegExp(`(?:^|[^>−1])Φ\\((${N})\\)`), m => `Φ(${m[1]}) lo miro en la tabla de la N(0,1) o lo calculo con =DISTR.NORM.ESTAND.N(${xl(m[1])};VERDADERO)`);
+    once(/F<sub>Gamma\(([^;)]+); ([^)]+)\)<\/sub>\(([−-]?\d[\d.]*(?:,\d+)?)\)/, m => `la función de distribución de la gamma la calculo con =DISTR.GAMMA.N(${xl(m[3])};${xl(m[1])};${xl(m[2])};VERDADERO)`);
+    once(/[Rr]esolviendo numéricamente/, () => 'la ecuación la resuelvo en la hoja de cálculo con «Buscar objetivo»: cambio la incógnita hasta que se cumple la igualdad');
+    once(/discretizo la severidad y aplico la recursión de Panjer/, () => 'en la hoja de cálculo pongo una columna con z = 0, 1, 2… y aplico la recursión fila a fila; al lado acumulo las probabilidades para tener F<sub>y</sub>(z)');
     const byPos = {}; ins.forEach(([p, t]) => (byPos[p] = byPos[p] || []).push(t));
     Object.keys(byPos).map(Number).sort((x, y) => y - x).forEach(p => { html = html.slice(0, p) + ` <span class="xl">(${byPos[p].join('; ')})</span>` + html.slice(p); });
     return html;
@@ -612,7 +612,7 @@ const UI = (function () {
     setTimeout(() => {
       let r;
       try { r = t.solve(reader(t, valsOf(t)), { result, eq, v, T }); }
-      catch (e) { r = { error: e.message || String(e), tiles: [], steps: [], blocks: [], keys: {} }; if (!e.message) console.error(e); }
+      catch (e) { r = { error: e.message || String(e), tiles: [], steps: [], blocks: [], keys: {} }; if (!e.message || window.__TNV_DEBUG) console.error(e.stack || e); }
       // Si se han cambiado los datos respecto del ejemplo, no mostrar la comparación
       const exOk = ex && JSON.stringify(Object.assign(defaults(t), ex.values)) === JSON.stringify(valsOf(t)) ? ex : null;
       if (!exOk) delete state.lastEx[t.id];

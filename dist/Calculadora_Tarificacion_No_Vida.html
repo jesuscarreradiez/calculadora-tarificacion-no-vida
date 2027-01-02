@@ -1001,13 +1001,14 @@ const TNV = (function () {
   }
   function prettyF(t) { return String(t).replace(/\bmu\b/g, 'μ').replace(/PhiInv/g, 'Φ⁻¹').replace(/Phi/g, 'Φ').replace(/\s*-\s*/g, ' − ').replace(/\s*\+\s*/g, ' + ').replace(/\(\s*−\s*/g, '(−').replace(/\^\s*\(?\s*−\s*/g, m => m.replace(/\s/g, '')).replace(/^\s*−\s*/, '−').trim(); }
   // Notación del temario
+  function wcvarDef(sp, arg) { return sp.mus.map((m, i) => `${fmt(sp.ks[i], 6)}·CVaR<sub>${fmtPctLevel(1 - m)}</sub>(${arg || '−y'})`).join(' + '); }
   function riskName(sp, arg) {
     arg = arg || '−y';
     const pc = mu => fmtPctLevel(1 - mu);
     switch (sp.type) {
       case 'VaR': return `VaR<sub>${pc(sp.mu)}</sub>(${arg})`;
       case 'CVaR': return `CVaR<sub>${pc(sp.mu)}</sub>(${arg})`;
-      case 'WCVaR': return sp.mus.map((m, i) => `${fmt(sp.ks[i], 6)}·CVaR<sub>${fmtPctLevel(1 - m)}</sub>(${arg})`).join(' + ');
+      case 'WCVaR': return `WCVaR(${arg})`;
       case 'Media': return `𝔼(${arg.replace('−', '')})`;
       case 'Wang': return `W<sub>${fmt(sp.a, 6)}</sub>(${arg})`;
       case 'DPT': return `DPT<sub>${fmt(sp.a, 6)}</sub>(${arg})`;
@@ -1360,7 +1361,7 @@ const TNV = (function () {
 
   return {
     phi, Phi, PhiInv, logPhi, lgamma, gammaFn, gammaP, gammaQ, betaI, bisect, solveIncreasing, glNodes,
-    makeDisc, makeCont, fromQuantile, normal, lognormal, lognormalMoments, gammaD, wald, betaD, uniform, gumbel, frechet, weibull, pareto, gpd, student, constant, discreteTable,
+    wcvarDef, makeDisc, makeCont, fromQuantile, normal, lognormal, lognormalMoments, gammaD, wald, betaD, uniform, gumbel, frechet, weibull, pareto, gpd, student, constant, discreteTable,
     poisson, negbin, binomial, freqTable, rng, mixtureDist, sumIID, setProfPi, profPi: () => PROF_PI,
     risk, riskName, rhoStd, expectile, spectral, wangG, comonotoneAdditive, translationInvariant,
     plEval, plSlopes, plComplement, transformDist, layerRisk,
@@ -1756,14 +1757,14 @@ const UI = (function () {
   function excelHints(html) {
     const N = '[−-]?\\d[\\d.]*(?:,\\d+)?', xl = a => a.replace(/−/g, '-').replace(/\.(?=\d{3}(?!\d))/g, '');
     const ins = [];   // [posición, texto]: la nota se coloca al final de la frase o de la fórmula en que aparece el valor
-    const end = i => { const rest = html.slice(i), m = rest.search(/\.(?=\s|<|$)|<\/div>|<br>|;\s/); return m < 0 ? html.length : i + m; };
+    const end = i => { const rest = html.slice(i); let depth = 0; for (let k = 0; k < rest.length; k++) { const c = rest[k]; if (c === '(') depth++; else if (c === ')') { if (depth === 0) return i + k + 1; depth--; } else if (depth === 0 && (rest.startsWith('</div>', k) || rest.startsWith('<br>', k) || (c === '.' && /[\s<]/.test(rest[k + 1] || ' ') && !/(ec|p\. ej|etc)$/.test(rest.slice(Math.max(0, k - 5), k))) || (c === ';' && rest[k + 1] === ' '))) return i + k; } return html.length; };
     const once = (re, txt) => { const m = re.exec(html); if (m) ins.push([end(m.index + m[0].length), txt(m)]); };
-    once(new RegExp(`Φ<sup>−1</sup>\\((${N})\\)`), m => `Φ<sup>−1</sup>(${m[1]}): tabla de la N(0,1) o Excel =DISTR.NORM.ESTAND.INV(${xl(m[1])})`);
-    once(new RegExp(`(?:^|[^>])φ\\((${N})\\)`), m => `φ(${m[1]}): Excel =DISTR.NORM.ESTAND.N(${xl(m[1])};FALSO)`);
-    once(new RegExp(`(?:^|[^>−1])Φ\\((${N})\\)`), m => `Φ(${m[1]}): tabla de la N(0,1) o Excel =DISTR.NORM.ESTAND.N(${xl(m[1])};VERDADERO)`);
-    once(/F<sub>Gamma\(([^;)]+); ([^)]+)\)<\/sub>\(([−-]?\d[\d.]*(?:,\d+)?)\)/, m => `Excel =DISTR.GAMMA.N(${xl(m[3])};${xl(m[1])};${xl(m[2])};VERDADERO)`);
-    once(/[Rr]esolviendo numéricamente/, () => 'la ecuación se resuelve en Excel con «Buscar objetivo» o Solver');
-    once(/se discretiza la severidad y se aplica la recursión de Panjer/, () => 'en la hoja de cálculo: una columna con z = 0, 1, 2… y la recursión fila a fila');
+    once(new RegExp(`Φ<sup>−1</sup>\\((${N})\\)`), m => `Φ<sup>−1</sup>(${m[1]}) lo miro en la tabla de la N(0,1) o lo calculo en Excel con =DISTR.NORM.ESTAND.INV(${xl(m[1])})`);
+    once(new RegExp(`(?:^|[^>])φ\\((${N})\\)`), m => `la densidad φ(${m[1]}) la calculo con =DISTR.NORM.ESTAND.N(${xl(m[1])};FALSO), o como e<sup>−z²/2</sup>/√(2π)`);
+    once(new RegExp(`(?:^|[^>−1])Φ\\((${N})\\)`), m => `Φ(${m[1]}) lo miro en la tabla de la N(0,1) o lo calculo con =DISTR.NORM.ESTAND.N(${xl(m[1])};VERDADERO)`);
+    once(/F<sub>Gamma\(([^;)]+); ([^)]+)\)<\/sub>\(([−-]?\d[\d.]*(?:,\d+)?)\)/, m => `la función de distribución de la gamma la calculo con =DISTR.GAMMA.N(${xl(m[3])};${xl(m[1])};${xl(m[2])};VERDADERO)`);
+    once(/[Rr]esolviendo numéricamente/, () => 'la ecuación la resuelvo en la hoja de cálculo con «Buscar objetivo»: cambio la incógnita hasta que se cumple la igualdad');
+    once(/discretizo la severidad y aplico la recursión de Panjer/, () => 'en la hoja de cálculo pongo una columna con z = 0, 1, 2… y aplico la recursión fila a fila; al lado acumulo las probabilidades para tener F<sub>y</sub>(z)');
     const byPos = {}; ins.forEach(([p, t]) => (byPos[p] = byPos[p] || []).push(t));
     Object.keys(byPos).map(Number).sort((x, y) => y - x).forEach(p => { html = html.slice(0, p) + ` <span class="xl">(${byPos[p].join('; ')})</span>` + html.slice(p); });
     return html;
@@ -1984,7 +1985,7 @@ const UI = (function () {
     setTimeout(() => {
       let r;
       try { r = t.solve(reader(t, valsOf(t)), { result, eq, v, T }); }
-      catch (e) { r = { error: e.message || String(e), tiles: [], steps: [], blocks: [], keys: {} }; if (!e.message) console.error(e); }
+      catch (e) { r = { error: e.message || String(e), tiles: [], steps: [], blocks: [], keys: {} }; if (!e.message || window.__TNV_DEBUG) console.error(e.stack || e); }
       // Si se han cambiado los datos respecto del ejemplo, no mostrar la comparación
       const exOk = ex && JSON.stringify(Object.assign(defaults(t), ex.values)) === JSON.stringify(valsOf(t)) ? ex : null;
       if (!exOk) delete state.lastEx[t.id];
@@ -2255,7 +2256,7 @@ const P = (function () {
     let v; try { v = T.risk(MC01, sp); } catch (e) { v = NaN; }
     return (MCC[k] = v);
   }
-  const numTxt = sp => { const v = mc01(sp); return isFinite(v) ? `(integral numérica: en Excel, sumando el integrando sobre una rejilla fina de t; por simulación de Monte Carlo, con 100.000 normales, se obtiene ≈ ${f(v, 4)}, igual salvo el error de simulación)` : '(integral numérica: en Excel, sumando el integrando sobre una rejilla fina de t)'; };
+  const numTxt = sp => { const v = mc01(sp); return isFinite(v) ? `(integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo el integrando en cada punto y sumo por trapecios; por simulación de Monte Carlo, con 100.000 normales, se obtiene ≈ ${f(v, 4)}, igual salvo el error de simulación)` : '(integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo el integrando en cada punto y sumo por trapecios)'; };
   function std01Explain(sp) {
     const r = T.rhoStd(sp), L = sp.mu !== undefined ? T.fmtPctLevel(1 - sp.mu) : '';
     switch (sp.type) {
@@ -2266,36 +2267,36 @@ const P = (function () {
       case 'SDPT': return `SDPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} ${numTxt(sp)}`;
       case 'DPT': return `DPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ VaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} ${numTxt(sp)}`;
       case 'SPow': return `ρ(−ỹ) = ${Math.abs(sp.a - 2) < 1e-12 ? '2∫₀¹ μ·CVaR<sub>1−μ</sub>(−ỹ) dμ' : `∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a t<sup>a−1</sup> dt`} = ${vv(r)}${Math.abs(sp.a - 2) < 1e-12 ? ' = 1/√π' : ' ' + numTxt(sp)}`;
-      case 'Expectil': { const z = r, c = (1 - 2 * sp.mu) / sp.mu; return `𝔈<sub>${f(sp.mu)}</sub>(−ỹ) es la solución de z = ((1 − 2μ)/μ)·(φ(z) − z(1 − Φ(z))) = ${f(c)}·(φ(z) − z(1 − Φ(z))), que da z = ${vv(z)}`; }
+      case 'Expectil': { const z = r, c = (1 - 2 * sp.mu) / sp.mu; return `𝔈<sub>${f(sp.mu)}</sub>(−ỹ) es la solución de z = ((1 − 2μ)/μ)·(φ(z) − z(1 − Φ(z))) = ${f(c)}·(φ(z) − z(1 − Φ(z))). La resuelvo en la hoja de cálculo con «Buscar objetivo» (en una celda z, en otra z − ${f(c)}·(φ(z) − z(1 − Φ(z))) con φ(z) = =DISTR.NORM.ESTAND.N(z;FALSO) y Φ(z) = =DISTR.NORM.ESTAND.N(z;VERDADERO), y cambio z hasta que la diferencia es 0): z = ${vv(z)}`; }
       case 'Entropica': return `ℰ<sub>μ</sub>(−ỹ) = (1/μ)·log 𝔼(e<sup>μỹ</sup>) = μ/2 = ${vv(r)}`;
       case 'SigmaE': return `ρ<sub>σ</sub>(−ỹ) = 𝔼(ỹ) + σ(ỹ) = 1`;
       case 'GDist': return `ρ<sub>g</sub>(−ỹ) = ∫₀¹ VaR<sub>1−t</sub>(−ỹ)·g′(t) dt = ∫₀¹ Φ<sup>−1</sup>(1 − t)·g′(t) dt ⇒ ${vv(r)} ${numTxt(sp)}`;
       case 'GSpec': return `ρ<sup>esp</sup><sub>g</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·g′(t) dt = ∫₀¹ (φ(Φ<sup>−1</sup>(t))/t)·g′(t) dt ⇒ ${vv(r)} ${numTxt(sp)}`;
-      case 'WCVaR': return `WCVaR(−ỹ) = Σ kᵢ·φ(Φ<sup>−1</sup>(μᵢ))/μᵢ = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(T.rhoStd({ type: 'CVaR', mu: m }))}`).join(' + ')} = ${vv(r)}`;
+      case 'WCVaR': return `WCVaR(−ỹ) = ${T.wcvarDef(sp, '−ỹ')} = Σ kᵢ·φ(Φ<sup>−1</sup>(μᵢ))/μᵢ = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(T.rhoStd({ type: 'CVaR', mu: m }))}`).join(' + ')} = ${vv(r)}`;
     }
     return '';
   }
   /* Explicación general del cálculo de ρ(−y) para una distribución D */
   function genExplain(sp, D, val, kind) {
     const nm = rn(sp);
-    if (sp.type === 'VaR') return `${nm} = percentil ${T.fmtPctLevel(1 - sp.mu)} de y = F<sup>−1</sup>(${f(1 - sp.mu)}) = ${vv(val)} (ec. 31; es el primer valor x con F(x) ≥ ${f(1 - sp.mu)})`;
+    if (sp.type === 'VaR') return `${nm} = percentil ${T.fmtPctLevel(1 - sp.mu)} de y = F<sup>−1</sup>(${f(1 - sp.mu)}) = ${vv(val)} (ec. 31${kind === 'discreta' || kind === 'compuesta' || kind === 'otra' ? `; lo busco en la tabla de la distribución acumulada: es el primer valor x con F(x) ≥ ${f(1 - sp.mu)}` : ''})`;
     if (sp.type === 'CVaR') {
       if (kind === 'lognormal') { const z = T.PhiInv(1 - sp.mu), sg = D.sg ?? Math.sqrt(Math.log(1 + D.var / (D.mean * D.mean))); return `${nm} = (e<sup>m+s²/2</sup>/μ)·[1 − Φ(Φ<sup>−1</sup>(1 − μ) − s)] (ec. 49). Con e<sup>m+s²/2</sup> = 𝔼(y) = ${f(D.mean)}, μ = ${f(sp.mu)}, Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${f(z)} y s = ${f(sg)}: (${f(D.mean)}/${f(sp.mu)})·[1 − Φ(${f(z)} − ${f(sg)})] = ${f(D.mean / sp.mu)} × [1 − Φ(${f(z - sg)})] = ${f(D.mean / sp.mu)} × ${f(1 - T.Phi(z - sg))} = ${vv(val)}`; }
       const va = D.VaR(sp.mu);
-      return `${nm} = VaR + 𝔼((y − VaR)<sup>+</sup>)/μ = ${f(va)} + ${f(D.SL(va))}/${f(sp.mu)} = ${vv(val)} (media de y en el ${T.fmtPctLevel(sp.mu)} de peores casos: el VaR es el percentil ${T.fmtPctLevel(1 - sp.mu)} de y y 𝔼((y − VaR)<sup>+</sup>) se suma sobre los valores de y que lo superan)`;
+      return `${nm} = VaR + 𝔼((y − VaR)<sup>+</sup>)/μ = ${f(va)} + ${f(D.SL(va))}/${f(sp.mu)} = ${vv(val)} (media de y en el ${T.fmtPctLevel(sp.mu)} de peores casos: busco el VaR como el percentil ${T.fmtPctLevel(1 - sp.mu)} en la tabla de la distribución acumulada y sumo (y − VaR)·IP(y) sobre los valores que lo superan)`;
     }
-    if (sp.type === 'Expectil') return `${nm} = z, solución de z = 𝔼(y) + ((1 − 2μ)/μ)·𝔼((y − z)<sup>+</sup>) (ec. 43) ⇒ ${vv(val)} (la ecuación se resuelve en Excel con «Buscar objetivo»: se cambia z hasta que las dos partes coinciden)`;
+    if (sp.type === 'Expectil') return `${nm} = z, solución de z = 𝔼(y) + ((1 − 2μ)/μ)·𝔼((y − z)<sup>+</sup>) (ec. 43) ⇒ ${vv(val)} (la resuelvo en la hoja de cálculo con «Buscar objetivo»: cambio z hasta que las dos partes de la igualdad coinciden)`;
     if (sp.type === 'Wang' && kind === 'lognormal') return `${nm} = e<sup>m + as + s²/2</sup> = ${vv(val)}`;
-    if (sp.type === 'Wang') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y) g′(t) dt con g(t) = Φ(Φ<sup>−1</sup>(t) + a) (ec. 35) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
-    if (sp.type === 'DPT') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y)·a(1 − t)<sup>a−1</sup> dt (ec. 35) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
-    if (sp.type === 'SW') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·g′<sub>a</sub>(t) dt, g′<sub>a</sub>(t) = exp(−aΦ<sup>−1</sup>(t) − a²/2) (ec. 40, 36) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
-    if (sp.type === 'SDPT') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·a(1 − t)<sup>a−1</sup> dt (ec. 40) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
-    if (sp.type === 'SPow') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·a t<sup>a−1</sup> dt = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
+    if (sp.type === 'Wang') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y) g′(t) dt con g(t) = Φ(Φ<sup>−1</sup>(t) + a) (ec. 35) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
+    if (sp.type === 'DPT') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y)·a(1 − t)<sup>a−1</sup> dt (ec. 35) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
+    if (sp.type === 'SW') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·g′<sub>a</sub>(t) dt, g′<sub>a</sub>(t) = exp(−aΦ<sup>−1</sup>(t) − a²/2) (ec. 40, 36) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
+    if (sp.type === 'SDPT') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·a(1 − t)<sup>a−1</sup> dt (ec. 40) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
+    if (sp.type === 'SPow') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·a t<sup>a−1</sup> dt = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
     if (sp.type === 'Entropica') return `${nm} = (1/μ)·log 𝔼(e<sup>μy</sup>) = ${vv(val)}${D.heavy ? ' (¡cola pesada! en teoría es +∞)' : ''}`;
-    if (sp.type === 'WCVaR') return `${nm} = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(D.CVaR(m))}`).join(' + ')} = ${vv(val)} (ec. 34)`;
+    if (sp.type === 'WCVaR') return `${nm} = ${T.wcvarDef(sp)} = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(D.CVaR(m))}`).join(' + ')} = ${vv(val)} (ec. 34)`;
     if (sp.type === 'SigmaE') return `${nm} = σ(y) + 𝔼(y) = ${f(D.sd)} + ${f(D.mean)} = ${vv(val)}`;
-    if (sp.type === 'GDist') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y)·g′(t) dt (medida de distorsión) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
-    if (sp.type === 'GSpec') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·g′(t) dt (medida espectral) = ${vv(val)} (integral numérica: en Excel, con los cuantiles de y en una rejilla fina de t y sumando el integrando)`;
+    if (sp.type === 'GDist') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y)·g′(t) dt (medida de distorsión) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
+    if (sp.type === 'GSpec') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·g′(t) dt (medida espectral) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
     return `${nm} = ${vv(val)}`;
   }
 
@@ -2364,6 +2365,19 @@ const P = (function () {
 
   /* ───────── Reaseguro: prueba de la comonotonía a partir de la expresión del tratado ───────── */
   // yc, yr: tratados lineales a trozos (y_c cedido, y_r = y − y_c); dada: 'c' o 'r' (lo que da el enunciado)
+  /* Función de Excel que da F⁻¹(p) para una familia (o null si no hay una directa) */
+  function xlInv(fam, D, p) {
+    const x = v => f(v).replace(/−/g, '-'), P = typeof p === 'number' ? x(p) : p;
+    return ({ normal: () => `=DISTR.NORM.INV(${P};${x(D.mean)};${x(D.sd)})`, lognormal: () => `=DISTR.LOGNORM.INV(${P};${x(D.mu)};${x(D.sg)})`, gamma: () => `=INV.GAMMA(${P};${x(D.al)};${x(D.be)})`, exponencial: () => `=INV.GAMMA(${P};1;${x(D.mean)})`, weibull: () => null }[fam] || (() => null))();
+  }
+  /* 𝔼((S − d)⁺) con la fórmula cerrada de la familia (o null) */
+  function slFam(fam, D, d) {
+    if (fam === 'gamma') return `αβ[1 − F<sub>α+1</sub>(d)] − d[1 − F<sub>α</sub>(d)] = ${f(D.mean)} × ${f(1 - T.gammaD(D.al + 1, D.be).cdf(d), 8)} − ${f(d)} × ${f(1 - D.cdf(d), 8)} (F<sub>α</sub> = Gamma(${f(D.al)}; ${f(D.be)}), F<sub>α+1</sub> = Gamma(${f(D.al + 1)}; ${f(D.be)}), que calculo con =DISTR.GAMMA.N(d;α;β;VERDADERO))`;
+    if (fam === 'lognormal') { const a = (Math.log(d) - D.mu - D.sg * D.sg) / D.sg, b = (Math.log(d) - D.mu) / D.sg; return `𝔼(S)[1 − Φ((log d − m − s²)/s)] − d[1 − Φ((log d − m)/s)] = ${f(D.mean)} × [1 − Φ(${f(a, 6)})] − ${f(d)} × [1 − Φ(${f(b, 6)})] = ${f(D.mean)} × ${f(1 - T.Phi(a), 8)} − ${f(d)} × ${f(1 - T.Phi(b), 8)}`; }
+    if (fam === 'normal') { const z = (d - D.mean) / D.sd; return `σφ((d − 𝔼)/σ) + (𝔼 − d)(1 − Φ((d − 𝔼)/σ)) = ${f(D.sd)}·φ(${f(z, 6)}) + (${f(D.mean - d)})·[1 − Φ(${f(z, 6)})]`; }
+    if (fam === 'exponencial') return `β·e<sup>−d/β</sup> = ${f(D.mean)} × e<sup>−${f(d)}/${f(D.mean)}</sup>`;
+    return null;
+  }
   /* Una línea que justifica la aditividad comonótona a partir de las pendientes del tratado */
   function comonoLine(yc, sp) {
     const sl = T.plSlopes(yc), tr = x => `${x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`;
@@ -2419,17 +2433,17 @@ const P = (function () {
     }
     return `𝔼((y − ${f(U)})<sup>+</sup>) = ${vv(D.SL(U))}`;
   }
-  function layerFormula(src, sp, U, val) {
+  function layerFormula(src, sp, U, val, rhoGiven) {
     if (src.normal && sp.type === 'CVaR') {
-      const va = src.D.VaR(sp.mu), lv = T.fmtPctLevel(1 - sp.mu), cv = T.risk(src.D, sp), vaT = src.m !== undefined ? `VaR<sub>${lv}</sub>(−y) = m + s·Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${f(src.m)} + ${f(src.s)} × ${f(T.PhiInv(1 - sp.mu))} = ${f(va)}` : `VaR<sub>${lv}</sub>(−y) = ${f(va)}`;
+      const va = src.D.VaR(sp.mu), lv = T.fmtPctLevel(1 - sp.mu), cv = rhoGiven ?? T.risk(src.D, sp), vaT = src.m !== undefined ? `VaR<sub>${lv}</sub>(−y) = m + s·Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${f(src.m)} + ${f(src.s)} × ${f(T.PhiInv(1 - sp.mu))} = ${f(va)}` : `VaR<sub>${lv}</sub>(−y) = ${f(va)}`;
       if (va >= U) return `Como ${vaT} ≥ ${f(U)}, en el ${T.fmtPctLevel(sp.mu)} de peores casos (y − ${f(U)})<sup>+</sup> = y − ${f(U)}, luego CVaR<sub>${lv}</sub>(−(y − ${f(U)})<sup>+</sup>) = CVaR<sub>${lv}</sub>(−y) − ${f(U)} = ${f(cv)} − ${f(U)} = ${vv(val)}`;
       return `Como ${vaT} < ${f(U)}, CVaR<sub>${lv}</sub>(−(y − ${f(U)})<sup>+</sup>) = 𝔼((y − ${f(U)})<sup>+</sup>)/μ = ${f(src.D.SL(U))}/${f(sp.mu)} = ${vv(val)}`;
     }
     if (src.normal && T.translationInvariant(sp) && sp.type !== 'Entropica') {
       const z = (U - src.m) / src.s, Zp = val / src.s;
       const nm = rn(sp, '−(y − ' + f(U) + ')<sup>+</sup>');
-      if (Math.abs(z) < 1e-12) return `Como la prioridad es la media, (y − ${f(U)})<sup>+</sup> = (m + sZ − m)<sup>+</sup> = s·Z<sup>+</sup> con Z ∼ N(0,1), y la medida es homogénea: ${nm} = s·${rn(sp, '−Z<sup>+</sup>')} = ${f(src.s)} × ${f(Zp, 8)} = ${vv(val)}`;
-      return `Con y = m + sZ, (y − ${f(U)})<sup>+</sup> = s·(Z − z)<sup>+</sup> con z = (U − m)/s = ${f(z, 6)}; por homogeneidad, ${nm} = s·${rn(sp, '−(Z − z)<sup>+</sup>')} = ${f(src.s)} × ${f(Zp, 8)} = ${vv(val)}`;
+      if (Math.abs(z) < 1e-12) return `Como la prioridad es la media, (y − ${f(U)})<sup>+</sup> = (m + sZ − m)<sup>+</sup> = s·Z<sup>+</sup> con Z ∼ N(0,1), y la medida es homogénea: ${nm} = s·${rn(sp, '−Z<sup>+</sup>')} = ${f(src.s)} × ${f(Zp, 8)} = ${vv(val)} (${rn(sp, '−Z<sup>+</sup>')} lo calculo aplicando la medida a Z<sup>+</sup> = max(Z, 0), cuyos cuantiles son max(Φ<sup>−1</sup>(p), 0): ${sp.type === 'VaR' || sp.type === 'CVaR' ? 'fórmula de la normal truncada en 0' : 'integral numérica en la hoja de cálculo, sobre una rejilla fina de t'})`;
+      return `Con y = m + sZ, (y − ${f(U)})<sup>+</sup> = s·(Z − z)<sup>+</sup> con z = (U − m)/s = ${f(z, 6)}; por homogeneidad, ${nm} = s·${rn(sp, '−(Z − z)<sup>+</sup>')} = ${f(src.s)} × ${f(Zp, 8)} = ${vv(val)} (${rn(sp, '−(Z − z)<sup>+</sup>')} lo calculo aplicando la medida a (Z − z)<sup>+</sup>, cuyos cuantiles son max(Φ<sup>−1</sup>(p) − z, 0)${sp.type === 'VaR' || sp.type === 'CVaR' ? '' : ': integral numérica en la hoja de cálculo, sobre una rejilla fina de t'})`;
     }
     return `${rn(sp, '−(y − ' + f(U) + ')<sup>+</sup>')} = ${vv(val)}`;
   }
@@ -2457,7 +2471,7 @@ const P = (function () {
     }
     return { ht, z, Eb, red };
   }
-  return { usesG, gSpec, subE, invTreaty, comonoLine, comonoAns, normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
+  return { xlInv, slFam, usesG, gSpec, subE, invTreaty, comonoLine, comonoAns, normP, buhlmann, CF, CF_ALL, CF_POS, DF, FR, MEAS, famFields, buildFam, withShow, measFields, buildMeas, specOf, usesLvl, usesA, usesMu, std01Explain, genExplain, srcFields, buildSrc, slFormula, layerFormula, rn };
 })();
 
 /* ════════════════════════════════════════════════════════════════
@@ -2626,8 +2640,8 @@ const P = (function () {
         else if (b.fam === 'gamma') how = `el x que cumple F(x) = ${f(p)} (F es la gamma incompleta), resolviendo numéricamente`;
         R.step(`Cuantil (percentil ${T.fmtPctLevel(p)})`, eq(`F<sup>−1</sup>(${f(p)}) = ${how} = ${vv(q)}`) + `Coincide con VaR<sub>${T.fmtPctLevel(p)}</sub>(−y) si y es una pérdida (ec. 31).`);
         R.key('q', q); R.uses('var31');
-        const xl = x => f(x).replace(/−/g, '-'), xlq = { normal: () => `=DISTR.NORM.INV(${xl(p)};${xl(D.mean)};${xl(D.sd)})`, lognormal: () => `=DISTR.LOGNORM.INV(${xl(p)};${xl(D.mu)};${xl(D.sg)})`, gamma: () => `=INV.GAMMA(${xl(p)};${xl(D.al)};${xl(D.be)})`, exponencial: () => `=INV.GAMMA(${xl(p)};1;${xl(D.mean)})` }[b.fam];
-        R.ans('Percentil.', `El percentil ${T.fmtPctLevel(p)} es F<sup>−1</sup>(${f(p)}) = ${how.replace(', y resolviendo numéricamente', '').replace(', resolviendo numéricamente', '')} = ${vv(q)}${xlq ? ` (en Excel, ${xlq()})` : ''}${p > 0.5 ? `, que coincide con VaR<sub>${T.fmtPctLevel(p)}</sub>(−y) si y representa pérdidas` : ''}.`);
+        const xlq = P.xlInv(b.fam, D, p) ? () => P.xlInv(b.fam, D, p) : null;
+        R.ans('Percentil.', `El percentil ${T.fmtPctLevel(p)} es F<sup>−1</sup>(${f(p)}) = ${how.replace(', y resolviendo numéricamente', '').replace(', resolviendo numéricamente', '')} = ${vv(q)}${xlq ? ` (lo calculo en Excel con ${xlq()})` : ''}${p > 0.5 ? `, que coincide con VaR<sub>${T.fmtPctLevel(p)}</sub>(−y) si y representa pérdidas` : ''}.`);
       }
       const s = V.nOpt('s');
       if (s !== null) {
@@ -2679,7 +2693,7 @@ const P = (function () {
         const qs = [0.5, 0.9, 0.95, 0.99];
         R.key('maxE', M.mean).key('maxSd', M.sd);
         R.sec(`Máximo de ${n} severidades`).ans('Distribución del máximo.', `Sea y = max(S<sub>1</sub>, …, S<sub>${n}</sub>) con S<sub>i</sub> independientes e idénticamente distribuidas con función de distribución F. El máximo es ≤ x si y solo si todas lo son:` +
-          eq(`F<sub>y</sub>(x) = IP(S<sub>1</sub> ≤ x, …, S<sub>n</sub> ≤ x) = F(x)<sup>n</sup> = F(x)<sup>${n}</sup>`) + `Sus percentiles salen invirtiendo: F<sub>y</sub><sup>−1</sup>(p) = F<sup>−1</sup>(p<sup>1/n</sup>), y su media 𝔼(y) = ∫₀¹ F<sup>−1</sup>(u<sup>1/n</sup>) du:` +
+          eq(`F<sub>y</sub>(x) = IP(S<sub>1</sub> ≤ x, …, S<sub>n</sub> ≤ x) = F(x)<sup>n</sup> = F(x)<sup>${n}</sup>`) + `Sus percentiles salen invirtiendo: F<sub>y</sub><sup>−1</sup>(p) = F<sup>−1</sup>(p<sup>1/n</sup>)${P.xlInv(b.fam, D, 'q') ? ` (cada F<sup>−1</sup>(q) lo calculo en Excel con ${P.xlInv(b.fam, D, 'q')})` : ''}, y su media 𝔼(y) = ∫₀¹ F<sup>−1</sup>(u<sup>1/n</sup>) du (integral numérica: en la hoja de cálculo pongo una rejilla fina de u y promedio F<sup>−1</sup>(u<sup>1/n</sup>)):` +
           eq(`𝔼(y) = ${vv(M.mean)}, &nbsp; σ(y) = ${vv(M.sd)}<br>${qs.map(q => `percentil ${T.fmtPctLevel(q)}: F<sup>−1</sup>(${f(q)}<sup>1/${n}</sup>) = F<sup>−1</sup>(${f(Math.pow(q, 1 / n))}) = ${f(M.q(q))}`).join('<br>')}`))
           .ans('Simulación de Monte Carlo.', `Modelo: para cada una de las ${f(ns)} realizaciones se generan ${n} uniformes independientes u<sub>1</sub>, …, u<sub>${n}</sub> en (0, 1), se transforman por el método de la inversa en severidades S<sub>j</sub> = F<sup>−1</sup>(u<sub>j</sub>) y se guarda y = max<sub>j</sub> S<sub>j</sub>. Con ${f(ns)} realizaciones se obtiene media muestral ${f(sm)} y desviación ${f(ssd)}, que coinciden con los valores exactos ${f(M.mean)} y ${f(M.sd)} salvo el error de simulación (del orden de σ/√${f(ns)} = ${f(M.sd / Math.sqrt(ns))} en la media).`)
           .ans('Gumbel, Fréchet o Weibull.', `Por el teorema de valores extremos, el máximo normalizado de muchas variables independientes solo puede tender a una Gumbel, una Fréchet o una Weibull. Aquí la candidata es la <b>${dom}</b>, porque ${why}. ${dom === 'Gumbel' ? `Ajustando una Gumbel por momentos (β = σ√6/π = ${f(bG)}, μ = 𝔼 − γβ = ${f(mG)}) y comparando percentiles:` + eq(qs.map(q => `${T.fmtPctLevel(q)}: máximo ${f(M.q(q))} · Gumbel ${f(G.q(q))}`).join('<br>')) + `La aproximación ${Math.abs(G.q(0.99) / M.q(0.99) - 1) < 0.03 ? 'es buena' : 'es razonable pero no exacta: n es pequeño y la convergencia (sobre todo con colas log-normales) es lenta'}.` : 'Con n pequeño la aproximación es solo orientativa.'}`);
@@ -2995,10 +3009,10 @@ const P = (function () {
               if (Math.abs(a - Math.round(a)) < 1e-12) { const k = Math.round(a); fexp.push(`${f(pm[n])}·[1 − e<sup>−x/${f(be)}</sup>${k > 1 ? `(${Array.from({ length: k }, (_, j) => j === 0 ? '1' : j === 1 ? `x/${f(be)}` : `(x/${f(be)})<sup>${j}</sup>/${j}!`).join(' + ')})` : ''}]`); }
             }
           }
-          if (ok) closed = { dens: dens.length ? dens.join(' + ') : null, fexp: fexp.length ? `F<sub>y</sub>(x) = ${f(pm[0])} + ${fexp.join(' + ')}` : null, single, expr: `F<sub>y</sub>(x) = ${f(pm[0])} + ${terms.join(' + ')}`, p0: pm[0], why: Sb.fam === 'exponencial' ? 'la suma de n exponenciales de media β es una Gamma(n; β)' : Sb.fam === 'normal' ? 'la suma de n normales independientes N(m; s) es N(nm; s√n)' : Sb.fam === 'gamma' ? 'la suma de n Gamma(α; β) independientes es Gamma(nα; β)' : 'la severidad es constante' };
+          if (ok) closed = { disc: Sb.fam === 'constante' || Sb.fam === 'const', dens: dens.length ? dens.join(' + ') : null, fexp: fexp.length ? `F<sub>y</sub>(x) = ${f(pm[0])} + ${fexp.join(' + ')}` : null, single, expr: `F<sub>y</sub>(x) = ${f(pm[0])} + ${terms.join(' + ')}`, p0: pm[0], why: Sb.fam === 'exponencial' ? 'la suma de n exponenciales de media β es una Gamma(n; β)' : Sb.fam === 'normal' ? 'la suma de n normales independientes N(m; s) es N(nm; s√n)' : Sb.fam === 'gamma' ? 'la suma de n Gamma(α; β) independientes es Gamma(nα; β)' : 'la severidad es constante' };
         }
         const ePay = d > 0 && L !== null ? `∫<sub>${f(d)}</sub><sup>${f(d + L)}</sup>(1 − F<sub>S</sub>(x))dx` : d > 0 ? `∫<sub>${f(d)}</sub><sup>∞</sup>(1 − F<sub>S</sub>(x))dx` : `∫<sub>0</sub><sup>${f(L)}</sup>(1 − F<sub>S</sub>(x))dx`;
-        const bE = Sb.D.mean, expTxt = Sb.fam === 'exponencial' && d > 0 && L === null ? ` (para la exponencial, por la falta de memoria, 𝔼((S − d)<sup>+</sup>) = β·e<sup>−d/β</sup> = ${f(bE)} × e<sup>−${f(d)}/${f(bE)}</sup>)` : Sb.fam === 'exponencial' && !d && L !== null ? ` (para la exponencial, 𝔼(min{S, L}) = β(1 − e<sup>−L/β</sup>) = ${f(bE)} × (1 − e<sup>−${f(L)}/${f(bE)}</sup>))` : '';
+        const bE = Sb.D.mean, slG = Sb.fam !== 'exponencial' && (d > 0) !== (L !== null) ? P.slFam(Sb.fam, Sb.D, d > 0 ? d : L) : null, expTxt = slG ? (d > 0 ? ` (con la fórmula de la familia, 𝔼((S − d)<sup>+</sup>) = ${slG})` : ` (𝔼(min{S, L}) = 𝔼(S) − 𝔼((S − L)<sup>+</sup>), con 𝔼((S − L)<sup>+</sup>) = ${slG} = ${f(Sb.D.SL(L))})`) : Sb.fam === 'exponencial' && d > 0 && L === null ? ` (para la exponencial, por la falta de memoria, 𝔼((S − d)<sup>+</sup>) = β·e<sup>−d/β</sup> = ${f(bE)} × e<sup>−${f(d)}/${f(bE)}</sup>)` : Sb.fam === 'exponencial' && !d && L !== null ? ` (para la exponencial, 𝔼(min{S, L}) = β(1 − e<sup>−L/β</sup>) = ${f(bE)} × (1 − e<sup>−${f(L)}/${f(bE)}</sup>))` : '';
         const exp2 = Sb.fam === 'exponencial' && d > 0 && L === null ? ` (exponencial: 2β²e<sup>−d/β</sup>)` : Sb.fam === 'exponencial' && !d && L !== null ? ` (exponencial: 2β²(1 − e<sup>−L/β</sup>) − 2βL·e<sup>−L/β</sup>)` : '';
         const modTxt = mods ? `<br>Con ${d > 0 ? `una franquicia por siniestro de ${f(d)}` : ''}${d > 0 && L !== null ? ' y ' : ''}${L !== null ? `una indemnización máxima por siniestro de ${f(L)}` : ''}, la compañía paga por cada siniestro P = ${L !== null ? `min{${d > 0 ? '(S − ' + f(d) + ')<sup>+</sup>' : 'S'}, ${f(L)}}` : `(S − ${f(d)})<sup>+</sup>`}. Sus momentos son` +
           eq(`𝔼(P) = ${ePay} = ${vv(r.EP)}${expTxt}<br>𝔼(P²) = 2${ePay.replace('(1 − F', '(x − ' + (d > 0 ? f(d) : '0') + ')(1 − F').replace('(x − 0)', 'x')} = ${f(r.VP + r.EP * r.EP)}${exp2} ⇒ σ²(P) = 𝔼(P²) − 𝔼(P)² = ${f(r.VP + r.EP * r.EP)} − ${f(r.EP)}² = ${vv(r.VP)}`) +
@@ -3023,9 +3037,9 @@ const P = (function () {
           eq(closed.expr) + (closed.fexp ? `que, escrita con la función de distribución de la Erlang, es` + eq(closed.fexp) : '') +
           (Sb.fam === 'constante' ? `Como la severidad es constante, y es discreta: toma los valores ${Nb.D.pmTab.map((p, k) => p > 0 ? `${f(k * Sb.D.mean)} (prob. ${f(p)})` : null).filter(Boolean).join(', ')}. ` : `La distribución es mixta: tiene una masa de probabilidad IP(y = 0) = IP(N = 0) = ${f(closed.p0)} en el cero (años sin siniestros) y, para x > 0, ${closed.dens ? 'densidad' : 'una parte continua.'}` + (closed.dens ? eq(`f<sub>y</sub>(x) = ${closed.dens}`) : ' ')) + `Con ella se calculan los percentiles, el VaR y el CVaR.`);
         R.uses(MK(sp.type)); if (r.unit && !(Nb.D.ab && F === null)) R.uses('panjer65');
-        R.ans(`${RN}.`, (closed ? `Con la distribución de y obtenida arriba,` + eq(closed.expr + ', x ≥ 0') + `${sp.type === 'VaR' || sp.type === 'CVaR' ? (closed.single && (1 - sp.mu) > closed.p0 ? (() => { const c = closed.single, q = (1 - sp.mu - closed.p0) / c.p1, z = T.PhiInv(q); return `El VaR es el x tal que F<sub>y</sub>(x) = ${f(1 - sp.mu)}:` + eq(`${f(closed.p0)} + ${f(c.p1)}·Φ((x − ${f(c.M)})/${f(c.Sd)}) = ${f(1 - sp.mu)} ⇒ Φ(z) = (${f(1 - sp.mu)} − ${f(closed.p0)})/${f(c.p1)} = ${f(q)} ⇒ z = ${f(z)} ⇒ x = ${f(c.M)} + ${f(c.Sd)} × ${f(z)} = ${f(c.M + c.Sd * z)}`) + (sp.type === 'CVaR' ? 'y con él' : ''); })() : `El VaR es el x tal que F<sub>y</sub>(x) = ${f(1 - sp.mu)}; resolviendo numéricamente:`) : 'Con esa distribución:'}`
-          : `La distribución de y no tiene expresión cerrada, así que se obtiene numéricamente: se discretiza la severidad y se aplica la recursión de Panjer, que da lo mismo que simular por Monte Carlo con muchísimas simulaciones. Con esa distribución:`) + (closed && closed.single && sp.type === 'VaR' && (1 - sp.mu) > closed.p0 ? '' : eq(P.genExplain(sp, D, rho, 'compuesta').replace(/ \(ec\. [\d, ]+\)/g, '').replace(/ \(media de y en el [\s\S]*\)$/, ''))) +
-          (sp.type === 'CVaR' ? `donde VaR<sub>${level(sp)}</sub>(−y) es el percentil ${level(sp)} de y (en la tabla de la distribución acumulada, el primer valor z con F<sub>y</sub>(z) ≥ ${f(1 - sp.mu)}; con una muestra simulada, =PERCENTIL.INC(muestra; ${f(1 - sp.mu)})) y 𝔼((y − VaR)<sup>+</sup>) = Σ<sub>z > VaR</sub>(z − VaR)·IP(y = z), de modo que el CVaR es la media de y en el ${T.fmtPctLevel(sp.mu)} de peores casos.` : sp.type === 'VaR' ? `El VaR es el percentil ${level(sp)} de y: en la tabla de la distribución acumulada, el primer valor z con F<sub>y</sub>(z) ≥ ${f(1 - sp.mu)} (con una muestra simulada, =PERCENTIL.INC(muestra; ${f(1 - sp.mu)})).` : ''));
+        R.ans(`${RN}.`, (closed ? `Con la distribución de y obtenida arriba,` + eq(closed.expr + ', x ≥ 0') + `${sp.type === 'VaR' || sp.type === 'CVaR' ? (closed.single && (1 - sp.mu) > closed.p0 ? (() => { const c = closed.single, q = (1 - sp.mu - closed.p0) / c.p1, z = T.PhiInv(q); return `El VaR es el x tal que F<sub>y</sub>(x) = ${f(1 - sp.mu)}:` + eq(`${f(closed.p0)} + ${f(c.p1)}·Φ((x − ${f(c.M)})/${f(c.Sd)}) = ${f(1 - sp.mu)} ⇒ Φ(z) = (${f(1 - sp.mu)} − ${f(closed.p0)})/${f(c.p1)} = ${f(q)} ⇒ z = Φ<sup>−1</sup>(${f(q)}) = ${f(z)} ⇒ x = ${f(c.M)} + ${f(c.Sd)} × ${f(z)} = ${f(c.M + c.Sd * z)}`) + (sp.type === 'CVaR' ? 'y con él' : ''); })() : (closed.disc ? `Como y es discreta, el VaR es el primer valor x con F<sub>y</sub>(x) ≥ ${f(1 - sp.mu)}, que leo directamente en la tabla de valores de y:` : `El VaR es el x tal que F<sub>y</sub>(x) = ${f(1 - sp.mu)}, que resuelvo en la hoja de cálculo con «Buscar objetivo» (cambio x hasta que F<sub>y</sub>(x) vale ${f(1 - sp.mu)}):`)) : 'Con esa distribución:'}`
+          : `La distribución de y no tiene expresión cerrada, así que la obtengo numéricamente: discretizo la severidad y aplico la recursión de Panjer, que da lo mismo que simular por Monte Carlo con muchísimas simulaciones. Con esa distribución:`) + (closed && closed.single && sp.type === 'VaR' && (1 - sp.mu) > closed.p0 ? '' : eq(P.genExplain(sp, D, rho, closed ? 'cont' : 'compuesta').replace(/ \(ec\. [\d, ]+\)/g, '').replace(/ \(media de y en el [\s\S]*\)$/, ''))) +
+          (sp.type === 'CVaR' && closed && !closed.disc ? `donde el VaR es el x que he obtenido con «Buscar objetivo» y 𝔼((y − VaR)<sup>+</sup>) = ∫<sub>VaR</sub><sup>∞</sup>(1 − F<sub>y</sub>(x))dx, que calculo en la hoja de cálculo sumando 1 − F<sub>y</sub>(x) sobre una rejilla fina de x (o con la fórmula cerrada de cada término gamma); así el CVaR es la media de y en el ${T.fmtPctLevel(sp.mu)} de peores casos.` : sp.type === 'CVaR' ? `donde VaR<sub>${level(sp)}</sub>(−y) es el percentil ${level(sp)} de y (lo busco en la columna de la distribución acumulada: el primer valor z con F<sub>y</sub>(z) ≥ ${f(1 - sp.mu)}; si trabajo con una muestra simulada, =PERCENTIL.INC(muestra; ${f(1 - sp.mu)})) y 𝔼((y − VaR)<sup>+</sup>) = Σ<sub>z > VaR</sub>(z − VaR)·IP(y = z), de modo que el CVaR es la media de y en el ${T.fmtPctLevel(sp.mu)} de peores casos.` : ''));
         if (V.b('apSim')) R.uses('mc72');
         if (A !== 1 || B !== 0) {
           R.uses('prima66');
@@ -3038,11 +3052,11 @@ const P = (function () {
               `Con la ${lim} la prima ${dP < 0 ? 'baja' : 'sube'} a ${f(Pi)}: ${dP < 0 ? '−' : '+'}${f(Math.abs(dP))} (${(Math.abs(dP) / P00 * 100).toFixed(1).replace('.', ',')} %). ${dP < 0 ? `Sobre todo baja la parte de riesgo (${f(rho0)} → ${f(rho)}), porque el límite corta la cola, que es lo que penaliza la medida de riesgo.` : ''}`);
           }
           R.uses('trasl');
-          R.ans('Riesgo del asegurador.', `Por la invarianza por traslaciones, ${rn(sp, 'Π(y) − y')} = ${RN} − Π(y) = ${f(rho)} − ${f(Pi)} = ${vv(rho - Pi)}.` +
+          R.ans('Riesgo del asegurador.', `Por la invarianza por traslaciones, ${/ \+ /.test(RN) ? 'ρ(Π(y) − y) = ρ(−y) − Π(y) (ρ es la medida de arriba)' : `${rn(sp, 'Π(y) − y')} = ${RN} − Π(y)`} = ${f(rho)} − ${f(Pi)} = ${vv(rho - Pi)}.` +
             (rho - Pi > 0 ? ` El asegurador acepta una prima que le deja un riesgo tan superior a cero porque ese riesgo se mitiga diversificando con otros asegurados: tras cobrar las primas, el riesgo global de la cartera debe ser nulo o negativo.` : ` La prima cubre el riesgo de la póliza.`));
         }
         const N0 = Nb.D.pmf ? Nb.D.pmf(0) : null, P0 = d > 0 ? r.P0pay : 0;
-        R.ans('Probabilidad de pérdida.', `La compañía pierde dinero cuando la indemnización supera la prima:` + eq(`IP(pérdida) = IP(y > Π) = 1 − F<sub>y</sub>(${f(Pi)}) = ${vv(ploss)}`) + `(de la distribución numérica de y), luego no pierde con probabilidad ${vv(1 - ploss)}. Se queda con el 100 % de la prima cuando no paga nada, ${P0 > 0 ? `es decir, cuando ningún siniestro supera la franquicia: IP(y = 0) = Σ IP(N = n)·IP(P = 0)<sup>n</sup> = ${Nb.fam === 'poisson' ? `e<sup>−λ(1 − IP(P = 0))</sup> = e<sup>−${f(Nb.D.mean)} × ${f(1 - P0)}</sup> = ` : (Nb.fam === 'binneg' || Nb.fam === 'geometrica') ? `(θ/(1 − (1 − θ)IP(P = 0)))<sup>α</sup> = (${f(Nb.D.th)}/(1 − ${f(1 - Nb.D.th)} × ${f(P0)}))<sup>${f(Nb.D.al)}</sup> = ` : ''}${vv(p0)}` : N0 !== null ? `es decir, cuando no hay siniestros: IP(y = 0) = IP(N = 0) = ${Nb.fam === 'poisson' ? `e<sup>−${f(Nb.D.mean)}</sup> = ` : (Nb.fam === 'binneg' || Nb.fam === 'geometrica') ? `θ<sup>α</sup> = ${f(Nb.D.th)}<sup>${f(Nb.D.al)}</sup> = ` : ''}${vv(p0)}` : `IP(y = 0) = ${vv(p0)}`}.`);
+        R.ans('Probabilidad de pérdida.', `La compañía pierde dinero cuando la indemnización supera la prima${A === 1 && B === 0 ? ` (sin principio de prima dado, tomo la prima pura Π = 𝔼(y) = ${f(Ey)})` : ''}:` + eq(`IP(pérdida) = IP(y > Π) = 1 − F<sub>y</sub>(${f(Pi)}) = ${vv(ploss)}`) + `(F<sub>y</sub> la leo de la distribución de y obtenida arriba), luego no pierde con probabilidad ${vv(1 - ploss)}. Se queda con el 100 % de la prima cuando no paga nada, ${P0 > 0 ? `es decir, cuando ningún siniestro supera la franquicia: IP(y = 0) = Σ IP(N = n)·IP(P = 0)<sup>n</sup> = ${Nb.fam === 'poisson' ? `e<sup>−λ(1 − IP(P = 0))</sup> = e<sup>−${f(Nb.D.mean)} × ${f(1 - P0)}</sup> = ` : (Nb.fam === 'binneg' || Nb.fam === 'geometrica') ? `(θ/(1 − (1 − θ)IP(P = 0)))<sup>α</sup> = (${f(Nb.D.th)}/(1 − ${f(1 - Nb.D.th)} × ${f(P0)}))<sup>${f(Nb.D.al)}</sup> = ` : ''}${vv(p0)}` : N0 !== null ? `es decir, cuando no hay siniestros: IP(y = 0) = IP(N = 0) = ${Nb.fam === 'poisson' ? `e<sup>−${f(Nb.D.mean)}</sup> = ` : (Nb.fam === 'binneg' || Nb.fam === 'geometrica') ? `θ<sup>α</sup> = ${f(Nb.D.th)}<sup>${f(Nb.D.al)}</sup> = ` : ''}${vv(p0)}` : `IP(y = 0) = ${vv(p0)}`}.`);
       }
       R.step('Probabilidad de pérdida', eq(`IP(pérdida) = IP(y > Π(y)) = IP(y > ${f(Pi)}) = ${vv(ploss)} ⇒ IP(no perder) = ${vv(1 - ploss)}`) + eq(`IP(y = 0) = ${vv(p0)} &nbsp; (la compañía se queda con el 100 % de la prima)`));
       // Segunda prima
@@ -3081,7 +3095,7 @@ const P = (function () {
         R.step(`Franquicia sobre el coste anual: z = (y − ${f(Dg)})<sup>+</sup>`, `La compañía sólo paga el exceso del coste anual sobre ${f(Dg)}. Como z es función no decreciente de y, VaR(−z) = (VaR(−y) − D)<sup>+</sup> y CVaR<sub>1−μ</sub>(−z) = (VaR − D)<sup>+</sup> + 𝔼((y − max{VaR, D})<sup>+</sup>)/μ:` +
           eq(`𝔼(z) = 𝔼((y − ${f(Dg)})<sup>+</sup>) = ${vv(Ez)}; &nbsp; σ(z) = ${vv(sdz)}; &nbsp; IP(z = 0) = IP(y ≤ ${f(Dg)}) = ${vv(D.cdf(Dg))}`) +
           eq(`${rn(sp, '−z')} = ${vv(rz)}; &nbsp; Π(z) = ${f(A)} × ${f(Ez)} + ${f(B)} × ${f(rz)} = ${vv(Pz)}; &nbsp; IP(z > Π) = ${vv(plz)}`));
-        R.sec('Franquicia anual').ans(`Con franquicia anual de ${f(Dg)}.`, `Con la franquicia la compañía paga z = (y − ${f(Dg)})<sup>+</sup>. Su esperanza es 𝔼((y − ${f(Dg)})<sup>+</sup>) = ${vv(Ez)} y su desviación ${vv(sdz)}; ${rn(sp, '−z')} = ${vv(rz)}${extra.length ? `; además ${extra.map(e => `${rn(e, '−z')} = ${vv(T.risk(Zd, e))}`).join(', ')}` : ''}. La prima es Π(z) = ${f(A)} × ${f(Ez)} + ${f(B)} × ${f(rz)} = ${vv(Pz)} (frente a ${f(Pi)} sin franquicia) y la probabilidad de pérdidas es IP(z > ${f(Pz)}) = ${vv(plz)}${lossF !== null ? `; la de que las pérdidas superen el ${pct(lossF)} de la prima, IP(z > ${f((1 + lossF) * Pz)}) = ${vv(Zd.sf((1 + lossF) * Pz))}` : ''}.`);
+        R.sec('Franquicia anual').ans(`Con franquicia anual de ${f(Dg)}.`, `Con la franquicia la compañía paga z = (y − ${f(Dg)})<sup>+</sup>. Su esperanza es 𝔼((y − ${f(Dg)})<sup>+</sup>) = ${vv(Ez)} y su desviación ${vv(sdz)}; ${rn(sp, '−z')} = ${vv(rz)}${extra.filter(e => rn(e) !== rn(sp)).length ? `; además ${extra.filter(e => rn(e) !== rn(sp)).map(e => `${rn(e, '−z')} = ${vv(T.risk(Zd, e))}`).join(', ')}` : ''}. La prima es Π(z) = ${f(A)} × ${f(Ez)} + ${f(B)} × ${f(rz)} = ${vv(Pz)} (frente a ${f(Pi)} sin franquicia) y la probabilidad de pérdidas es IP(z > ${f(Pz)}) = ${vv(plz)}${lossF !== null ? `; la de que las pérdidas superen el ${pct(lossF)} de la prima, IP(z > ${f((1 + lossF) * Pz)}) = ${vv(Zd.sf((1 + lossF) * Pz))}` : ''}.`);
         if (lossF !== null) R.key('plossFz', Zd.sf((1 + lossF) * Pz));
       }
       // Relación entre k1 y k2 para reproducir la prima
@@ -3096,7 +3110,7 @@ const P = (function () {
         const R0k = V.n('k1R0'), Pk = rho - R0k, k1k = Pk / Ey - 1;
         R.key('k1anula', k1k).key('primaK1', Pk).key('pPerdK1', D.sf(Pk)).key('p2PiK1', D.sf(2 * Pk));
         R.sec('Recargo que anula el riesgo').ans('Recargo de seguridad que anula el riesgo.', `Con el principio del valor esperado, Π = (1 + k₁)𝔼(y). La reserva final es R₀ + Π − y y queremos que su riesgo sea cero. Por invariancia por traslaciones,` +
-          eq(`ρ(R₀ + Π − y) = ${RN} − R₀ − Π = 0 ⇒ Π = ${RN} − R₀ = ${R0k ? f(rho) + ' − ' + f(R0k) + ' = ' : ''}${vv(Pk)}`) +
+          eq(`ρ(R₀ + Π − y) = ${/ \+ /.test(RN) ? 'ρ(−y)' : RN} − R₀ − Π = 0 ⇒ Π = ${/ \+ /.test(RN) ? 'ρ(−y)' : RN} − R₀ = ${R0k ? f(rho) + ' − ' + f(R0k) + ' = ' : ''}${vv(Pk)}`) +
           eq(`k₁ = Π/𝔼(y) − 1 = ${f(Pk)}/${f(Ey)} − 1 = ${vv(k1k)}`) +
           `Con esa prima, la compañía pierde dinero cuando la indemnización supera lo cobrado:` + eq(`IP(y > Π) = IP(y > ${f(Pk)}) = ${vv(D.sf(Pk))}`) +
           `y la probabilidad de que la indemnización supere el doble de la prima es` + eq(`IP(y > 2Π) = IP(y > ${f(2 * Pk)}) = ${vv(D.sf(2 * Pk))}`));
@@ -3134,7 +3148,7 @@ const P = (function () {
         const Pst = D.q(1 - eps), k = (Pst - B * rho) / Ey - 1;
         R.tile(`k mínimo (IP(pérdida) ≤ ${pct(eps)})`, k, { main: true });
         R.key('kmin', k);
-        R.sec('Recargo mínimo para una probabilidad de pérdida').ans('Recargo mínimo.', `Para que IP(pérdida) ≤ ${pct(eps)} la prima debe alcanzar el percentil ${T.fmtPctLevel(1 - eps)} de y, que vale ${f(Pst)}. De (1 + k) × ${f(Ey)} + ${f(B)} × ${f(rho)} = ${f(Pst)} se obtiene k = ${vv(k)} (${pct(k)}).`);
+        R.sec('Recargo mínimo para una probabilidad de pérdida').ans('Recargo mínimo.', `Para que IP(pérdida) ≤ ${pct(eps)} la prima debe alcanzar el percentil ${T.fmtPctLevel(1 - eps)} de y (IP(y > Π) ≤ ${f(eps)} ⇔ F<sub>y</sub>(Π) ≥ ${f(1 - eps)}), que leo en la distribución acumulada de y: ${f(Pst)}. Igualando la prima a ese valor, (1 + k) × ${f(Ey)} + ${f(B)} × ${f(rho)} = ${f(Pst)}, y despejando, k = (${f(Pst)} − ${f(B)} × ${f(rho)})/${f(Ey)} − 1 = ${vv(k)} (${pct(k)}).`);
         R.step(`Recargo k mínimo para IP(pérdida) ≤ ${pct(eps)}`, `Hace falta Π ≥ percentil ${T.fmtPctLevel(1 - eps)} de y = ${f(Pst)}. Con Π = (1 + k)𝔼(y) + ${f(B)}·${RN}:` +
           eq(`k = (${f(Pst)} − ${f(B)} × ${f(rho)})/${f(Ey)} − 1 = ${vv(k)}`) + `Si el enunciado pide «inferior» estrictamente, cualquier k ligeramente mayor sirve.`);
       }
@@ -3302,14 +3316,14 @@ const P = (function () {
           const DD = rr.dist, E_ = lm.k === 'F' ? DD.mean : rr.Ey, rho_ = T.risk(DD, sp), P_ = A * E_ + B * rho_, pl_ = DD.sf(P_), dP = P_ - Pi;
           const tit = lm.k === 'F' ? `Con indemnización máxima anual F = ${f(lm.v)}` : lm.k === 'L' ? `Con indemnización máxima por siniestro L = ${f(lm.v)}` : `Con franquicia por siniestro d = ${f(lm.v)}`;
           const ePay = lm.k === 'd' ? `∫<sub>${f(lm.v)}</sub><sup>∞</sup>(1 − F<sub>S</sub>(x))dx` : `∫<sub>0</sub><sup>${f(lm.v)}</sup>(1 − F<sub>S</sub>(x))dx`;
-          const bE = Sb.D.mean, exp1 = Sb.fam === 'exponencial' ? (lm.k === 'd' ? ` = β·e<sup>−d/β</sup> = ${f(bE)} × e<sup>−${f(lm.v)}/${f(bE)}</sup>` : lm.k === 'L' ? ` = β(1 − e<sup>−L/β</sup>) = ${f(bE)} × (1 − e<sup>−${f(lm.v)}/${f(bE)}</sup>)` : '') : '';
+          const bE = Sb.D.mean, slF_ = Sb.fam !== 'exponencial' ? P.slFam(Sb.fam, Sb.D, lm.v) : null, exp1 = slF_ ? (lm.k === 'd' ? ` = ${slF_}` : lm.k === 'L' ? ` = 𝔼(S) − 𝔼((S − ${f(lm.v)})<sup>+</sup>), con 𝔼((S − ${f(lm.v)})<sup>+</sup>) = ${slF_} = ${f(Sb.D.SL(lm.v))}; luego 𝔼(P) = ${f(Sb.D.mean)} − ${f(Sb.D.SL(lm.v))}` : '') : Sb.fam === 'exponencial' ? (lm.k === 'd' ? ` = β·e<sup>−d/β</sup> = ${f(bE)} × e<sup>−${f(lm.v)}/${f(bE)}</sup>` : lm.k === 'L' ? ` = β(1 − e<sup>−L/β</sup>) = ${f(bE)} × (1 − e<sup>−${f(lm.v)}/${f(bE)}</sup>)` : '') : '';
           let plan;
           if (lm.k === 'F') plan = `Ahora la compañía paga como máximo ${f(lm.v)} al año: la indemnización anual es min{y, ${f(lm.v)}}, con y el coste agregado de antes. Su esperanza es` +
             eq(`𝔼(min{y, ${f(lm.v)}}) = 𝔼(y) − 𝔼((y − ${f(lm.v)})<sup>+</sup>) = ${f(r.Ey)} − ${f(r.Ey - E_)} = ${vv(E_)}`) + `y su desviación ${vv(DD.sd)}. Los años con y ≥ ${f(lm.v)} (probabilidad ${f(DD.pAt(lm.v))}) la compañía paga exactamente ${f(lm.v)}.`;
           else plan = `Ahora cada siniestro paga P = ${lm.k === 'L' ? `min{S, ${f(lm.v)}}` : `(S − ${f(lm.v)})<sup>+</sup>`} en lugar de S. Sus momentos son` +
             eq(`𝔼(P) = ${ePay}${exp1} = ${vv(rr.EP)}; &nbsp; σ²(P) = ${vv(rr.VP)}`) + `y, con la misma frecuencia,` +
             eq(`𝔼(y) = 𝔼(N)𝔼(P) = ${f(rr.EN)} × ${f(rr.EP)} = ${vv(E_)}<br>σ²(y) = 𝔼(N)σ²(P) + σ²(N)𝔼(P)² = ${f(rr.EN)} × ${f(rr.VP)} + ${f(rr.VN)} × ${f(rr.EP)}² = ${f(rr.Vy)} ⇒ σ(y) = ${vv(rr.sdy)}`);
-          const capTxt = lm.k === 'F' && sp.type === 'CVaR' && DD.pAt(lm.v) >= sp.mu - 1e-12 ? `Como IP(y ≥ ${f(lm.v)}) = ${f(DD.pAt(lm.v))} ≥ μ = ${f(sp.mu)}, en el ${T.fmtPctLevel(sp.mu)} de peores años la compañía paga siempre ${f(lm.v)}:` + eq(`${RN} = ${vv(rho_)}`) : eq(P.genExplain(sp, DD, rho_, 'compuesta').replace(/ \(ec\. [\d, ]+\)/g, ''));
+          const capTxt = lm.k === 'F' && sp.type === 'CVaR' && DD.pAt(lm.v) >= sp.mu - 1e-12 ? `Como IP(y ≥ ${f(lm.v)}) = ${f(DD.pAt(lm.v))} ≥ μ = ${f(sp.mu)}, en el ${T.fmtPctLevel(sp.mu)} de peores años la compañía paga siempre ${f(lm.v)}:` + eq(`${rn(sp, `−min{y, ${f(lm.v)}}`)} = ${vv(rho_)}`) : eq(P.genExplain(sp, DD, rho_, 'compuesta').replace(/ \(ec\. [\d, ]+\)/g, ''));
           const ks = lm.k === 'F' ? '_F' : lm.k === 'L' ? '_L' : '_d';
           R.key('E' + ks, E_).key('rho' + ks, rho_).key('prima' + ks, P_).key('ploss' + ks, pl_);
           if (lims.length === 1) R.key('E', E_).key('rho', rho_).key('prima', P_).key('ploss', pl_);
@@ -3514,7 +3528,7 @@ const P = (function () {
         eq(`𝔼(y) = 𝔼(N)𝔼(S) = ${f(EN)} × ${f(ES)} = ${vv(a0.E)}<br>Media de las varianzas = 𝔼(N)σ²(S) = ${f(EN)} × ${f(VS)} = ${vv(a0.Ev)}<br>Varianza de las medias = 𝔼(S)²σ²(N) = ${f(ES)}² × ${f(VN)} = ${vv(a0.Vm)}<br>σ²(y) = ${f(a0.Ev)} + ${f(a0.Vm)} = ${vv(a0.Vy)} ⇒ σ(y) = ${vv(a0.sd)}`) + `El índice de mixtura es I = ${f(a0.Vm)}/${f(a0.Ev)} = ${vv(a0.I)}.`);
       if (a1) {
         R.uses('corrS');
-        R.sec('Severidades correlacionadas').ans('Severidades correlacionadas.', `Si dos severidades del mismo año tienen correlación ${f(rc)}, σ²(S₁ + … + S<sub>n</sub>) = nσ²(S) + n(n − 1)·${f(rc)}·σ²(S), y la media de las varianzas pasa a ser ${f(EN)} × ${f(VS)} + ${f(rc)} × ${f(VS)} × 𝔼(N(N − 1)) = ${vv(a1.Ev)} (𝔼(N(N − 1)) = ${f(ENN)}). La varianza de las medias no cambia, así que σ²(y) = ${vv(a1.Vy)}, σ(y) = ${vv(a1.sd)} y el índice de mixtura baja a ${vv(a1.I)}: la correlación aumenta el riesgo.`);
+        R.sec('Severidades correlacionadas').ans('Severidades correlacionadas.', `Si dos severidades del mismo año tienen correlación ${f(rc)}, σ²(S₁ + … + S<sub>n</sub>) = nσ²(S) + n(n − 1)·${f(rc)}·σ²(S), y la media de las varianzas pasa a ser ${f(EN)} × ${f(VS)} + ${f(rc)} × ${f(VS)} × 𝔼(N(N − 1)) = ${vv(a1.Ev)} (𝔼(N(N − 1)) = 𝔼(N²) − 𝔼(N) = σ²(N) + 𝔼(N)² − 𝔼(N) = ${f(VN)} + ${f(EN)}² − ${f(EN)} = ${f(ENN)}). La varianza de las medias no cambia, así que σ²(y) = ${vv(a1.Vy)}, σ(y) = ${vv(a1.sd)} y el índice de mixtura baja a ${vv(a1.I)}: la correlación aumenta el riesgo.`);
       }
       return R;
     },
@@ -3637,7 +3651,7 @@ const P = (function () {
             R.sec('¿Por qué Bühlmann no da lo mismo?').ans('Comparación con Bayes.', `Con Bayes (beta conjugada), Λ = IP(N = 0) pasa a Beta(${f(u)} + ${w0}; ${f(v)} + ${obsL.length - w0}) = Beta(${f(u + w0)}; ${f(v + obsL.length - w0)}) y 𝔼(N | datos) = (1 − 𝔼(Λ | datos))·${f(q.m)} = ${vv(Ebay)}: ${rb >= 0 ? 'una reducción' : 'un recargo'} del ${(Math.abs(rb) * 100).toFixed(2).replace('.', ',')} %. Con Bühlmann sale ${f(Eb)}, ${rbu >= 0 ? 'una reducción' : 'un recargo'} del ${(Math.abs(rbu) * 100).toFixed(2).replace('.', ',')} %. No coinciden porque Bayes solo usa <b>cuántos años hubo sin siniestros</b> (${w0} de ${obsL.length}), mientras que Bühlmann usa la <b>media muestral</b> x̄ = ${f(xb)}, que además depende de si los años con siniestro tuvieron 1 o 2. La media a posteriori de Bayes no es una función lineal de x̄, así que la aproximación lineal de Bühlmann no es exacta.`);
           }
         }
-        else if (btg !== null) { const ht = EvB / Ve, X = btg >= 1 ? btg / 100 : btg, hx = ht * X / (1 - X); R.tile(`Años para un descuento del ${pct(X)}`, String(Math.ceil(hx - 1e-9))); R.key('hTarget', hx); R.uses('buhl'); R.sec('Años sin siniestros para un descuento').ans(`Años sin siniestros para un descuento del ${pct(X)}.`, `Por Bühlmann, sin siniestros 𝔼 a posteriori = 𝔼(y)/(Ih + 1) con I = ${f(1 / ht)}. La reducción hI/(hI + 1) ≥ ${f(X)} exige h ≥ (1/I)(1/(1 − ${f(X)}) − 1) = ${vv(hx)}, es decir, ${Math.ceil(hx - 1e-9)} años.`); }
+        else if (btg !== null && !(h > 0)) { const ht = EvB / Ve, X = btg >= 1 ? btg / 100 : btg, hx = ht * X / (1 - X); R.tile(`Años para un descuento del ${pct(X)}`, String(Math.ceil(hx - 1e-9))); R.key('hTarget', hx); R.uses('buhl'); R.sec('Años sin siniestros para un descuento').ans(`Años sin siniestros para un descuento del ${pct(X)}.`, `Por Bühlmann, sin siniestros 𝔼 a posteriori = 𝔼(y)/(Ih + 1) con I = ${f(1 / ht)}. La reducción hI/(hI + 1) ≥ ${f(X)} exige h ≥ (1/I)(1/(1 − ${f(X)}) − 1) = ${vv(hx)}, es decir, ${Math.ceil(hx - 1e-9)} años.`); }
         if (sdy !== null) R.note('Bühlmann se ha calculado con la σ(y) dada en el enunciado.');
       }
       return R;
@@ -3715,7 +3729,7 @@ const P = (function () {
       });
       tipos.forEach(t => { if (t.note) R.warn(t.note.trim()); });
       if ((V.raw.tipos || []).some(r => String(r.w ?? '').trim() === '')) R.warn('Hay tipos sin peso: se ha tomado el mismo peso para todos los que no lo tienen. Si el enunciado da la «probabilidad» o el «porcentaje» de cada tipo, ponlo en «Peso».');
-      const cS = V.n('sevc'), ys = xs.map(x => x * cS), yl = cS === 1 ? 'N' : 'y';
+      const cS = V.n('sevc'), ys = xs.map(x => x * cS), yl = cS === 1 && xs.every(x => Number.isInteger(x) && x >= 0 && x <= 30) ? 'N' : 'y', yDef = cS === 1 ? (yl === 'N' ? 'y = N' : 'y') : `y = ${f(cS)}·N`;
       if (!tipos.length) throw new Error('Añade al menos un tipo.');
       const sw = tipos.reduce((a, t) => a + t.w, 0); tipos.forEach(t => t.w /= sw);
       tipos.forEach(t => { t.E = t.ps.reduce((a, p, i) => a + p * xs[i], 0); t.V = t.ps.reduce((a, p, i) => a + p * (xs[i] - t.E) ** 2, 0); });
@@ -3735,19 +3749,19 @@ const P = (function () {
       const per = tipos.map(t => { const Dt = T.discreteTable(ys, t.ps); return { Dt, rho: T.risk(Dt, sp) }; });
       R.table(`Cuadro por tipo de asegurado (y = ${cS === 1 ? 'N' : f(cS) + '·N'})`, ['Tipo', 'Pólizas / peso', 'Coste esperado', 'Desviación', rn(sp)], tipos.map((t, i) => [String(i + 1), t.w0, per[i].Dt.mean, per[i].Dt.sd, per[i].rho]), { top: true });
       per.forEach((x, i) => R.key('Et' + (i + 1), x.Dt.mean).key('sdt' + (i + 1), x.Dt.sd).key('rt' + (i + 1), x.rho));
-      R.step('Coste de cada tipo', `Para cada tipo, y = ${cS === 1 ? 'N' : f(cS) + '·N'} toma los valores ${ys.map(y => f(y)).join(', ')}:` + eq(tipos.map((t, i) => `Tipo ${i + 1}: 𝔼(y) = ${f(per[i].Dt.mean)}, σ(y) = ${f(per[i].Dt.sd)}, ${rn(sp)} = ${vv(per[i].rho)}`).join('<br>')));
-      if (V.b('apCuadro')) R.sec('Cuadro por grupo').ans('Cuadro por tipo.', `Para cada grupo, y = ${cS === 1 ? 'N' : f(cS) + '·N'} toma los valores ${ys.map(y => f(y)).join(', ')} con las probabilidades del grupo, así que 𝔼(y|G) = Σ y·IP(y|G) y σ(y|G) = √(Σ y²·IP(y|G) − 𝔼(y|G)²):` +
+      R.step('Coste de cada tipo', `Para cada tipo, ${yDef} toma los valores ${ys.map(y => f(y)).join(', ')}:` + eq(tipos.map((t, i) => `Tipo ${i + 1}: 𝔼(y) = ${f(per[i].Dt.mean)}, σ(y) = ${f(per[i].Dt.sd)}, ${rn(sp)} = ${vv(per[i].rho)}`).join('<br>')));
+      if (V.b('apCuadro')) R.sec('Cuadro por grupo').ans('Cuadro por tipo.', `Para cada grupo, ${yDef} toma los valores ${ys.map(y => f(y)).join(', ')} con las probabilidades del grupo, así que 𝔼(y|G) = Σ y·IP(y|G) y σ(y|G) = √(Σ y²·IP(y|G) − 𝔼(y|G)²):` +
         eq(tipos.map((t, i) => { const E2 = t.ps.reduce((a, p, j) => a + p * ys[j] * ys[j], 0); return `G${i + 1}: 𝔼 = ${t.ps.map((p, j) => `${f(ys[j])} × ${f(p)}`).join(' + ')} = ${vv(per[i].Dt.mean)}; &nbsp; σ = √(${f(E2)} − ${f(per[i].Dt.mean)}²) = ${vv(per[i].Dt.sd)}; &nbsp; ${rn(sp)} = ${vv(per[i].rho)}`; }).join('<br>')) +
-        `(el riesgo se calcula sobre la distribución discreta de cada grupo${sp.type === 'CVaR' ? ': media de y en el ' + T.fmtPctLevel(sp.mu) + ' de peores casos' : ''}). ` +
-        `Con el número de pólizas de cada grupo, el cuadro de la cartera queda:<div class="tbl-wrap"><table class="t"><tr><th>Grupo</th><th>Pólizas</th><th>Coste esperado</th><th>Desviación</th><th>Riesgo ${rn(sp)}</th></tr>${tipos.map((t, i) => `<tr><td>G${i + 1}</td><td class="n">${f(t.w0)}</td><td class="n">${f(per[i].Dt.mean)}</td><td class="n">${f(per[i].Dt.sd)}</td><td class="n">${f(per[i].rho)}</td></tr>`).join('')}</table></div>`);
+        `(el riesgo de cada grupo lo leo en su distribución acumulada: ${sp.type === 'VaR' ? `el VaR es el primer valor de y con F(y) ≥ ${f(1 - sp.mu)}` : sp.type === 'CVaR' ? `el CVaR es la media de y en el ${T.fmtPctLevel(sp.mu)} de peores casos, es decir, VaR + Σ(y − VaR)·IP(y)/μ sobre los valores por encima del VaR` : 'aplico la definición de la medida a los valores y probabilidades del grupo'}). ` +
+        `Con ${Math.abs(tipos.reduce((a, t) => a + (+String(t.w0).replace(',', '.') || 0), 0) - 1) < 1e-9 ? 'el peso' : 'el número de pólizas'} de cada grupo, el cuadro de la cartera queda:<div class="tbl-wrap"><table class="t"><tr><th>Grupo</th><th>${Math.abs(tipos.reduce((a, t) => a + (+String(t.w0).replace(',', '.') || 0), 0) - 1) < 1e-9 ? 'Peso' : 'Pólizas'}</th><th>Coste esperado</th><th>Desviación</th><th>Riesgo ${rn(sp)}</th></tr>${tipos.map((t, i) => `<tr><td>G${i + 1}</td><td class="n">${f(t.w0)}</td><td class="n">${f(per[i].Dt.mean)}</td><td class="n">${f(per[i].Dt.sd)}</td><td class="n">${f(per[i].rho)}</td></tr>`).join('')}</table></div>`);
       if (V.b('apCuadro')) R.action('Llevar este cuadro a «Recargos»', 't8-recargos', Object.assign({ src: 'tabla', cart: tipos.map((t, i) => ({ n: String(t.w0).replace('.', ','), E: String(per[i].Dt.mean).replace('.', ','), s: String(per[i].Dt.sd).replace('.', ','), r: String(per[i].rho).replace('.', ',') })), m_rho: sp.type }, sp.mu !== undefined && (sp.type === 'VaR' || sp.type === 'CVaR') ? { m_lvl: String(Math.round((1 - sp.mu) * 1e6) / 1e4).replace('.', ',') } : {}), 'Si después piden los recargos de esta cartera:');
       const g = analyse(tipos.map(t => t.w), 'Asegurado genérico');
       R.tile('𝔼(N) genérico', g.D.mean, { main: true }); if (rpOn) R.tile(rn(sp, '−y') + ' genérico', g.rho, { main: true }).tile('Prima genérica', g.Pi); R.tile('Índice de mixtura', g.I);
       R.key('E', g.D.mean).key('rho', g.rho).key('prima', g.Pi).key('I', g.I);
       R.uses('tpt', 'mixt28'); if (rpOn) R.uses(MK(sp.type), 'prima66');
       const ansTipo = (q, ws, quien) => { const pm = xs.map((_, jj) => tipos.reduce((a, t, i) => a + ws[i] * t.ps[jj], 0));
-        return `${quien === 'nuestro asegurado' ? 'Para nuestro asegurado se repite el cálculo con las probabilidades a posteriori de cada grupo' : 'Para un asegurado genérico no se sabe a qué grupo pertenece, así que, por el teorema de las probabilidades totales'}, IP(N = n) = Σ IP(G)·IP(N = n | G), con IP(G) = ${ws.map(w => f(w)).join(', ')}:` +
-          eq(xs.map((x, j) => `IP(N = ${f(x)}) = ${tipos.map((t, i) => `${f(ws[i])} × ${f(t.ps[j])}`).join(' + ')} = ${vv(pm[j])}`).join('<br>')) +
+        return `${quien === 'nuestro asegurado' ? 'Para nuestro asegurado se repite el cálculo con las probabilidades a posteriori de cada grupo' : 'Para un asegurado genérico no se sabe a qué grupo pertenece, así que, por el teorema de las probabilidades totales'}, IP(${yl} = ${yl === 'N' ? 'n' : 'x'}) = Σ IP(G)·IP(${yl} = ${yl === 'N' ? 'n' : 'x'} | G), con IP(G) = ${ws.map(w => f(w)).join(', ')}:` +
+          eq(xs.map((x, j) => `IP(${yl} = ${f(ys[j])}) = ${tipos.map((t, i) => `${f(ws[i])} × ${f(t.ps[j])}`).join(' + ')} = ${vv(pm[j])}`).join('<br>')) +
           eq(`𝔼(${yl}) = ${ys.map((y, j) => `${f(y)} × ${f(pm[j])}`).join(' + ')} = ${vv(q.D.mean)}`) +
           (B !== 0 ? eq(`${P.genExplain(sp, q.D, q.rho, 'discreta').replace(/ \(ec\. [\d, ]+\)/g, '').replace(/ \(media de y en el [\s\S]*\)$/, '')}`) + eq(`Π = ${f(A)}·𝔼(${yl}) + ${f(B)}·${rn(sp)} = ${f(A)} × ${f(q.D.mean)} + ${f(B)} × ${f(q.rho)} = ${vv(q.Pi)}`) : A !== 1 ? eq(`Π = ${f(A)}·𝔼(${yl}) = ${f(A)} × ${f(q.D.mean)} = ${vv(q.Pi)}`) : ''); };
       R.sec('Asegurado genérico (a priori)').ans('Asegurado genérico.', ansTipo(g, tipos.map(t => t.w), 'un asegurado genérico'));
@@ -3767,7 +3781,7 @@ const P = (function () {
           eq(post.map((p, i) => `IP(G${i + 1} | obs.) = ${f(lik[i])} × ${f(tipos[i].w)}/${f(den)} = ${vv(p)}`).join('<br>')) + `Los datos hacen más probables los grupos que mejor los explican.`);
         R.ans('Asegurado observado.', ansTipo(q, post, 'nuestro asegurado'));
         R.ans('Reducción / recargo.', `Bajo el PPVE la prima es proporcional a la esperanza, así que el porcentaje de ${redE >= 0 ? 'reducción' : 'recargo'} es` + eq(redE >= 0 ? `(𝔼 a priori − 𝔼 a posteriori)/𝔼 a priori = (${f(g.D.mean)} − ${f(q.D.mean)})/${f(g.D.mean)} = ${vv(redE)} ≈ ${pct(redE)}` : `(𝔼 a posteriori − 𝔼 a priori)/𝔼 a priori = (${f(q.D.mean)} − ${f(g.D.mean)})/${f(g.D.mean)} = ${vv(-redE)} ≈ ${pct(-redE)}`) +
-          (A !== 1 || B !== 0 ? `Con el principio Π = ${f(A)}𝔼 + ${f(B)}${rn(sp)}, el de ${redP >= 0 ? 'reducción' : 'recargo'} es ${redP >= 0 ? `(${f(g.Pi)} − ${f(q.Pi)})/${f(g.Pi)} = ${vv(redP)}` : `(${f(q.Pi)} − ${f(g.Pi)})/${f(g.Pi)} = ${vv(-redP)}`} ≈ ${pct(Math.abs(redP))}.` : '') + (Math.abs(redE) < 1e-12 ? '' : `<br><b>Conclusión:</b> se debe <b>${redE > 0 ? 'reducir' : 'recargar'}</b> la prima un ${(Math.abs(redE) * 100).toFixed(2).replace('.', ',')} % bajo el PPVE${A !== 1 || B !== 0 ? ` (un ${(Math.abs(redP) * 100).toFixed(2).replace('.', ',')} % con el principio Π = ${f(A)}𝔼 + ${f(B)}${rn(sp)}; usa el que pida el enunciado)` : ''}, porque tras las observaciones son más probables los grupos con ${redE > 0 ? 'menos' : 'más'} siniestralidad (𝔼 pasa de ${f(g.D.mean)} a ${f(q.D.mean)}).`));
+          (A !== 1 || B !== 0 ? `Con el principio Π = ${f(A)}·𝔼 + ${f(B)}·${rn(sp)}, el de ${redP >= 0 ? 'reducción' : 'recargo'} es ${redP >= 0 ? `(${f(g.Pi)} − ${f(q.Pi)})/${f(g.Pi)} = ${vv(redP)}` : `(${f(q.Pi)} − ${f(g.Pi)})/${f(g.Pi)} = ${vv(-redP)}`} ≈ ${pct(Math.abs(redP))}.` : '') + (Math.abs(redE) < 1e-12 ? '' : `<br><b>Conclusión:</b> se debe <b>${redE > 0 ? 'reducir' : 'recargar'}</b> la prima un ${(Math.abs(redE) * 100).toFixed(2).replace('.', ',')} % bajo el PPVE${A !== 1 || B !== 0 ? ` (un ${(Math.abs(redP) * 100).toFixed(2).replace('.', ',')} % con el principio Π = ${f(A)}𝔼 + ${f(B)}${rn(sp)}; usa el que pida el enunciado)` : ''}, porque tras las observaciones son más probables los grupos con ${redE > 0 ? 'menos' : 'más'} siniestralidad (𝔼 pasa de ${f(g.D.mean)} a ${f(q.D.mean)}).`));
         R.step('Recargo / reducción', eq(`PPVE: (${f(g.D.mean)} − ${f(q.D.mean)})/${f(g.D.mean)} = ${vv(redE)} (${pct(redE)})`) + eq(`Principio Π: (${f(g.Pi)} − ${f(q.Pi)})/${f(g.Pi)} = ${vv(redP)} (${pct(redP)})`) + 'Positivo = reducción; negativo = recargo.');
         if (obs.length > 1) { // Bayes paso a paso, como en las soluciones del profesor
           let w = tipos.map(t => t.w); const rowsB = [];
@@ -3777,8 +3791,8 @@ const P = (function () {
         if (V.b('buOn')) {
           const Evy = tipos.reduce((a, t) => a + t.w * t.V, 0) * cS * cS, EE = tipos.reduce((a, t) => a + t.w * t.E, 0), Vey = tipos.reduce((a, t) => a + t.w * (t.E - EE) ** 2, 0) * cS * cS;
           const xb = obs.reduce((a, b) => a + b, 0) / obs.length * cS;
-          R.sec('Credibilidad de Bühlmann').ans('Momentos para Bühlmann.', `Para cada grupo se calculan su media y su varianza, 𝔼(${yl}|G) = Σ n·IP(n|G) y σ²(${yl}|G) = Σ n²·IP(n|G) − 𝔼(${yl}|G)²:` + eq(tipos.map((t, i) => `G${i + 1}: 𝔼 = ${f(t.E * cS)}, &nbsp; σ² = ${f(t.V * cS * cS)} &nbsp; (peso ${f(t.w)})`).join('<br>')) + `Condicionando al grupo:` + eq(`Media de varianzas: 𝔼(σ²(${yl}|G)) = Σ IP(G)·σ²(${yl}|G) = ${tipos.map(t => `${f(t.w)} × ${f(t.V * cS * cS)}`).join(' + ')} = ${vv(Evy)}`) + eq(`Varianza de medias: σ²(𝔼(${yl}|G)) = Σ IP(G)·(𝔼(${yl}|G) − 𝔼)² = ${tipos.map(t => `${f(t.w)} × (${f(t.E * cS)} − ${f(EE * cS)})²`).join(' + ')} = ${vv(Vey)}`));
-          const B = P.buhlmann(R, { E: g.D.mean, Ev: Evy, Ve: Vey, h: obs.length, xb, sym: yl === 'N' ? 'N' : 'y', quien: 'este asegurado', noSec: true });
+          R.sec('Credibilidad de Bühlmann').ans('Momentos para Bühlmann.', `Para cada grupo se calculan su media y su varianza, 𝔼(${yl}|G) = Σ ${yl === 'N' ? 'n' : 'y'}·IP(${yl === 'N' ? 'n' : 'y'}|G) y σ²(${yl}|G) = Σ ${yl === 'N' ? 'n' : 'y'}²·IP(${yl === 'N' ? 'n' : 'y'}|G) − 𝔼(${yl}|G)²:` + eq(tipos.map((t, i) => `G${i + 1}: 𝔼 = ${f(t.E * cS)}, &nbsp; σ² = ${f(t.V * cS * cS)} &nbsp; (peso ${f(t.w)})`).join('<br>')) + `Condicionando al grupo:` + eq(`Media de varianzas: 𝔼(σ²(${yl}|G)) = Σ IP(G)·σ²(${yl}|G) = ${tipos.map(t => `${f(t.w)} × ${f(t.V * cS * cS)}`).join(' + ')} = ${vv(Evy)}`) + eq(`Varianza de medias: σ²(𝔼(${yl}|G)) = Σ IP(G)·(𝔼(${yl}|G) − 𝔼)² = ${tipos.map(t => `${f(t.w)} × (${f(t.E * cS)} − ${f(EE * cS)})²`).join(' + ')} = ${vv(Vey)}`));
+          const B = P.buhlmann(R, { E: g.D.mean, Ev: Evy, Ve: Vey, h: obs.length, xb, sym: yl === 'N' ? 'N' : 'y', par: 'G', quien: 'este asegurado', noSec: true });
           if (V.b('apPorque')) R.ans('¿Por qué no coinciden Bayes y Bühlmann?', `Por Bayes (exacto) el ${redE >= 0 ? 'descuento' : 'recargo'} es ${pct(Math.abs(redE))} y por Bühlmann ${pct(Math.abs(B.red))}. Bühlmann aproxima 𝔼(Λ|datos) por una recta en la media muestral (ec. 111): exige que el error tenga covarianza nula con la muestra, y la covarianza nula no implica independencia, así que 𝔼(ε|datos) no es exactamente cero. Sólo hay coincidencia exacta en casos como Gamma–Poisson, Beta–Binomial o con normalidad; aquí la respuesta exacta es la bayesiana y la de Bühlmann es una aproximación.`);
         }
       }
@@ -3931,7 +3945,7 @@ const P = (function () {
           R.sec('PELVE').ans('PELVE.', `Buscamos el nivel ν con VaR<sub>1−ν</sub>(−y) = CVaR<sub>1−μ</sub>(−y), es decir, ν = 1 − F(CVaR<sub>1−μ</sub>(−y)) = IP(y > CVaR<sub>1−μ</sub>(−y)).` +
             (src.normal ? ` Para la normal, como ambos son m + s·(algo de la N(0,1)), se igualan Φ<sup>−1</sup>(1 − ν) = φ(Φ<sup>−1</sup>(μ))/μ: ν = Φ(−φ(Φ<sup>−1</sup>(μ))/μ), que no depende ni de m ni de s; por eso en el mundo normal existe un único PELVE para cada μ.` :
               ln ? ` Para la log-normal (parámetros m y s): VaR<sub>1−ν</sub>(−y) = e<sup>m + sΦ<sup>−1</sup>(1−ν)</sup> y CVaR<sub>1−μ</sub>(−y) = (e<sup>m+s²/2</sup>/μ)·[1 − Φ(Φ<sup>−1</sup>(1 − μ) − s)]. Igualando y tomando logaritmos, m se va pero s no:` + eq(`Φ<sup>−1</sup>(1 − ν) = s/2 + (1/s)·log([1 − Φ(Φ<sup>−1</sup>(1 − μ) − s)]/μ), &nbsp; s = √log(1 + σ²/𝔼²) = ${f(sl)}`) + 'La relación depende de s, es decir, del coeficiente de variación σ/𝔼: no hay un PELVE común a todas las log-normales (al contrario que en las normales).' : '') +
-            eq(cvs.map(sp => { const c = T.risk(D, sp), nu = 1 - D.cdf(c); return `${rn(sp)} = ${f(c)} ⇒ ν = 1 − F(${f(c)}) = ${vv(nu)} (VaR al ${T.fmtPctLevel(1 - nu)})`; }).join('<br>')) +
+            eq(cvs.map(sp => { const c = T.risk(D, sp), nu = 1 - D.cdf(c); return `${rn(sp)} = ${f(c)} ⇒ ν = 1 − F(${f(c)})${D.fam === 'lognormal' ? ` = 1 − Φ((log ${f(c)} − m)/s) = 1 − Φ(${f((Math.log(c) - D.mu) / D.sg, 6)})` : ''} = ${vv(nu)} (VaR al ${T.fmtPctLevel(1 - nu)})`; }).join('<br>')) +
             (ln ? 'Con otra s (otro coeficiente de variación) el ν cambia: ' + cvs.map(sp => rn(sp) + ': ' + [0.25, 0.5, 1].map(ss => { const z = T.PhiInv(1 - sp.mu), q = ss / 2 + Math.log((1 - T.Phi(z - ss)) / sp.mu) / ss; return `s = ${f(ss)}: ν = ${f(1 - T.Phi(q))}`; }).join('; ')).join(' · ') + '.' : ''));
           cvs.forEach((sp, i) => R.key('pelve' + (i + 1), 1 - D.cdf(T.risk(D, sp))));
         }
@@ -4007,7 +4021,7 @@ const P = (function () {
     gumbel: { k: 'ls', nm: 'una Gumbel', lab: 'Gumbel (μ; β)', Z: () => T.gumbel(0, 1), zTxt: 'Z ∼ Gumbel(0; 1), con μ = m y β = s', mk: (m, s) => T.gumbel(m, s), par: (m, s) => `μ = ${f(m)}, β = ${f(s)}`, res: (m, s) => `y ∼ Gumbel(${f(m)}; ${f(s)})` },
     student: { k: 'ls', nm: 'una t de Student', lab: 't de Student (desplazamiento m, escala s)', nu: true, Z: V => T.student(V.n('nu', { pos: 1 }), 0, 1), zTxt: 'Z ∼ t de Student estándar', mk: (m, s, V) => T.student(V.n('nu', { pos: 1 }), m, s), par: (m, s) => `m = ${f(m)}, s = ${f(s)}`, res: (m, s, V) => `y = ${f(m)} + ${f(s)}·t(${f(V.n('nu'))})` },
     lognormal: { k: 'sc', nm: 'una log-normal', hint: ' (para la log-normal, 𝔼(Z) = e<sup>s²/2</sup>, VaR<sub>1−μ</sub>(−Z) = e<sup>sΦ<sup>−1</sup>(1−μ)</sup> y CVaR<sub>1−μ</sub>(−Z) = e<sup>s²/2</sup>Φ(s − Φ<sup>−1</sup>(1−μ))/μ)', lab: 'Log-normal (m; s del logaritmo)', th: 's', lo: 0.005, hi: 4, mkZ: th => T.lognormal(0, th), mk: (c, th) => T.lognormal(Math.log(c), th), cTxt: 'e<sup>m</sup>', zTxt: th => `y = e<sup>m</sup>·Z con Z = e<sup>sε</sup>, ε ∼ N(0,1)`, par: (c, th) => `s = ${f(th)}, m = log(${f(c)}) = ${f(Math.log(c))}`, res: (c, th, D) => `y = e<sup>z</sup> con z ∼ N(${f(Math.log(c))}; ${f(th)}): 𝔼(y) = ${f(D.mean)}, σ(y) = ${f(D.sd)}` },
-    gamma: { k: 'sc', nm: 'una gamma', hint: ' (𝔼(Z) = α; los percentiles de la Gamma(α; 1) se obtienen numéricamente)', lab: 'Gamma (α; β)', th: 'α', lo: 0.03, hi: 400, log: true, mkZ: th => T.gammaD(th, 1), mk: (c, th) => T.gammaD(th, c), cTxt: 'β', zTxt: () => 'y = β·Z con Z ∼ Gamma(α; 1)', par: (c, th) => `α = ${f(th)}, β = ${f(c)}`, res: (c, th, D) => `y ∼ Gamma(${f(th)}; ${f(c)}): 𝔼(y) = αβ = ${f(D.mean)}, σ(y) = ${f(D.sd)}` },
+    gamma: { k: 'sc', nm: 'una gamma', hint: ' (𝔼(Z) = α; los percentiles de la Gamma(α; 1) los calculo con =INV.GAMMA(p;α;1))', lab: 'Gamma (α; β)', th: 'α', lo: 0.03, hi: 400, log: true, mkZ: th => T.gammaD(th, 1), mk: (c, th) => T.gammaD(th, c), cTxt: 'β', zTxt: () => 'y = β·Z con Z ∼ Gamma(α; 1)', par: (c, th) => `α = ${f(th)}, β = ${f(c)}`, res: (c, th, D) => `y ∼ Gamma(${f(th)}; ${f(c)}): 𝔼(y) = αβ = ${f(D.mean)}, σ(y) = ${f(D.sd)}` },
     pareto: { k: 'sc', nm: 'una Pareto', lab: 'Pareto (α; β)', th: 'α', lo: 1.02, hi: 200, log: true, mkZ: th => T.pareto(th, 1), mk: (c, th) => T.pareto(th, c), cTxt: 'β', zTxt: () => 'y = β·Z con Z ∼ Pareto(α; 1)', par: (c, th) => `α = ${f(th)}, β = ${f(c)}`, res: (c, th, D) => `y ∼ Pareto(${f(th)}; ${f(c)}): 𝔼(y) = β/(α − 1) = ${f(D.mean)}` },
     weibull: { k: 'sc', nm: 'una Weibull', lab: 'Weibull (forma α; escala β)', th: 'α', lo: 0.15, hi: 30, log: true, mkZ: th => T.weibull(0, th, 1), mk: (c, th) => T.weibull(0, th, c), cTxt: 'β', zTxt: () => 'y = β·Z con Z ∼ Weibull(α; 1)', par: (c, th) => `α = ${f(th)}, β = ${f(c)}`, res: (c, th, D) => `y ∼ Weibull(α = ${f(th)}; β = ${f(c)}): 𝔼(y) = ${f(D.mean)}, σ(y) = ${f(D.sd)}` },
     exponencial: { k: '1p', nm: 'una exponencial', lab: 'Exponencial (media β)', mkZ: () => T.gammaD(1, 1), mk: c => T.gammaD(1, c), cTxt: 'β', zTxt: () => 'Z ∼ Exp(1), de modo que y = β·Z', par: c => `β = ${f(c)}`, res: (c, th, D) => `y ∼ Exp(media ${f(c)})` }
@@ -4267,7 +4281,8 @@ const P = (function () {
     h += como ? `<span class="okb">✓ Comonotonía:</span> todas las pendientes están entre 0 y 1, luego y, y<sub>c</sub> e y<sub>r</sub> son comonótonos (sin riesgo moral, §5.4).` : `<span class="badb">✗ No comonótono:</span> alguna pendiente sale de [0, 1].`;
     R.step(`Tratado ${idx}: estructura`, h);
     let e = `𝔼(y<sub>c</sub>) = ${[Math.abs(yc.a0) > 1e-15 ? `${f(yc.a0)}·𝔼(y)` : '', ...yc.layers.map(l => `${l.a < 0 ? '− ' + f(-l.a) : f(l.a)}·𝔼((y − ${f(l.U)})<sup>+</sup>)`)].filter(Boolean).join(' + ').replace(/\+ −/g, '−')}`;
-    e = eq(e + ` = ${[Math.abs(yc.a0) > 1e-15 ? `${f(yc.a0)} × ${f(EY)}` : '', ...yc.layers.map(l => `${l.a < 0 ? '− ' + f(-l.a) : f(l.a)} × ${f(D.SL(l.U))}`)].filter(Boolean).join(' + ').replace(/\+ −/g, '−')} = ${vv(Eyc)}`) + (yc.layers.length ? (src.normal ? 'donde, para y normal,' : 'donde') : '') + yc.layers.map(l => eq(P.slFormula(src, l.U))).join('');
+    const c1 = x => x.replace(/(= |\+ |− )1·/g, '$1').replace(/ = 1 × [\d.,−]+(?= = )/g, '');
+    e = c1(eq(e + ` = ${[Math.abs(yc.a0) > 1e-15 ? `${f(yc.a0)} × ${f(EY)}` : '', ...yc.layers.map(l => `${l.a < 0 ? '− ' + f(-l.a) : f(l.a)} × ${f(D.SL(l.U))}`)].filter(Boolean).join(' + ').replace(/\+ −/g, '−')} = ${vv(Eyc)}`)) + (yc.layers.length ? (src.normal ? 'donde, para y normal,' : 'donde') : '') + yc.layers.map(l => eq(P.slFormula(src, l.U))).join('');
     R.step(`Tratado ${idx}: siniestralidad cedida esperada`, e);
     if (add) {
       const parts = yc.layers.map(l => ({ l, v: T.layerRisk(D, sp, l.U) }));
@@ -4306,17 +4321,17 @@ const P = (function () {
       R.sec((R.__secPre || '') + (R.__multi ? `Tratado ${idx}: comonotonía` : 'Comonotonía'));
       R.uses('rea58', 'comono');
       R.ans(pre + 'Comonotonía (requerimientos del reaseguro).', P.comonoAns(yc, yr, tipo).html);
-      let t = `Su esperanza, por la linealidad de la esperanza, es` + e;
+      let t = `Su esperanza, por la linealidad de la esperanza, es` + c1(e);
       if (add) {
         const parts = yc.layers.map(l => ({ l, v: T.layerRisk(D, sp, l.U) }));
         t += P.comonoLine(yc, sp) +
-          eq(`${rn(sp, '−y<sub>c</sub>')} = ${[Math.abs(yc.a0) > 1e-15 ? `${f(yc.a0)}${rn(sp)}` : '', ...parts.map(p => `${p.l.a < 0 ? '− ' + f(-p.l.a) : f(p.l.a)}${rn(sp, '−(y − ' + f(p.l.U) + ')<sup>+</sup>')}`)].filter(Boolean).join(' + ').replace(/\+ −/g, '−')} = ${[Math.abs(yc.a0) > 1e-15 ? `${f(yc.a0)} × ${f(rhoY)}` : '', ...parts.map(p => `${p.l.a < 0 ? '− ' + f(-p.l.a) : f(p.l.a)} × ${f(p.v)}`)].filter(Boolean).join(' + ').replace(/\+ −/g, '−')} = ${vv(rhoc)}`) +
+          eq(`${rn(sp, '−y<sub>c</sub>')} = ${[Math.abs(yc.a0) > 1e-15 ? `${f(yc.a0)}${rn(sp)}` : '', ...parts.map(p => `${p.l.a < 0 ? '− ' + (p.l.a === -1 ? '' : f(-p.l.a) + '·') : (p.l.a === 1 ? '' : f(p.l.a) + '·')}${rn(sp, '−(y − ' + f(p.l.U) + ')<sup>+</sup>')}`)].filter(Boolean).join(' + ').replace(/\+ −/g, '−')} = ${[Math.abs(yc.a0) > 1e-15 ? `${f(yc.a0)} × ${f(rhoY)}` : '', ...parts.map(p => `${p.l.a < 0 ? '− ' + f(-p.l.a) : f(p.l.a)} × ${f(p.v)}`)].filter(Boolean).join(' + ').replace(/\+ −/g, '−')} = ${vv(rhoc)}`) +
           parts.map(p => eq(P.layerFormula(src, sp, p.l.U, p.v))).join('');
       } else if (sp.type === 'Expectil') { const cc = (1 - 2 * sp.mu) / sp.mu, sl = C.SL(rhoc);
         t += `${rn(sp)} no es comonótona aditiva, así que el riesgo cedido no es la suma de los riesgos de sus partes y se calcula directamente sobre la distribución de y<sub>c</sub>: el expectil es el valor z que cumple` + eq(`z = 𝔼(y<sub>c</sub>) + ((1 − 2μ)/μ)·𝔼((y<sub>c</sub> − z)<sup>+</sup>) = ${f(Eyc)} + ${f(cc)}·𝔼((y<sub>c</sub> − z)<sup>+</sup>)`) + `Resolviendo numéricamente, ${rn(sp, '−y<sub>c</sub>')} = z = ${vv(rhoc)} (comprobación: ${f(Eyc)} + ${f(cc)} × ${f(sl)} = ${f(Eyc + cc * sl)}).`;
       } else t += `${T.comonotoneAdditive(sp) ? 'El tratado no es comonótono' : rn(sp) + ' no es comonótona aditiva'}, así que el riesgo cedido se calcula directamente sobre la distribución de y<sub>c</sub>:` + eq(P.genExplain(sp, C, rhoc, 'otra').replace(/\(−y\)/g, '(−y<sub>c</sub>)').replace(/ \(ec\. [\d, ]+\)/g, ''));
       R.sec((R.__secPre || '') + (R.__multi ? `Tratado ${idx}: ${R.__solo ? 'riesgo' : 'precio y recargos'}` : (R.__solo ? 'Riesgo del tratado' : 'Precio del reaseguro y recargos')));
-      R.ans(pre + 'Riesgo cedido.', t);
+      R.ans(pre + 'Riesgo cedido.', c1(t));
       if (R.__solo) return { Eyc, rhoc, Pr: NaN, net: NaN, Eyr, rhor, prima: NaN, como, segMax: NaN, rMax0: NaN, rMax1: NaN, lab };
       R.uses('prima71');
       R.ans(pre + 'Primas.', `${otraR ? (spR.type === 'VaR' && slopes.every(x => x.slope >= 0) ? `La reaseguradora mide el riesgo con el VaR. Como y<sub>c</sub> es una función no decreciente de y, su VaR es la función aplicada al VaR de y: VaR(−y) = ${f(D.VaR(spR.mu))}, así que ${rn(spR, '−y<sub>c</sub>')} = y<sub>c</sub>(${f(D.VaR(spR.mu))}) = ${vv(rhocR)}. ` : `La reaseguradora mide el riesgo con ${rn(spR, '−y<sub>c</sub>')} = ${vv(rhocR)} (calculado sobre la distribución de y<sub>c</sub>). `) : ''}El precio del reaseguro es` + eq(`Π<sub>r</sub> = (1 + k₁ʳ)𝔼(y<sub>c</sub>) + k₂ʳ${rn(spR, '−y<sub>c</sub>')} = ${f(1 + k1r)} × ${f(Eyc)} + ${f(k2r)} × ${f(rhocR)} = ${vv(Pr)}`) +
@@ -4360,7 +4375,7 @@ const P = (function () {
         const mS = m1 + m2, sS = Math.sqrt(s1 * s1 + v2), US = U1 + U2;
         const DS = T.normal(mS, sS), rc = T.layerRisk(DS, sp, US), Ec = DS.SL(US);
         const A = T.transformDist(T.normal(m1, s1), { a0: 0, layers: [{ a: 1, U: U1 }] }).disc(), B = T.transformDist(T.normal(m2, s2), { a0: 0, layers: [{ a: 1, U: U2 }] }).disc();
-        const rA = T.risk(A, sp), rB = T.risk(B, sp);
+        const rA = T.layerRisk(T.normal(m1, s1), sp, U1), rB = T.layerRisk(T.normal(m2, s2), sp, U2);
         const N = 60000, hh = (A.max + B.max) / N, bin = Dd => { const z = new Float64Array(N + 2); for (let i = 0; i < Dd.n; i++) z[Math.min(N + 1, Math.round(Dd.xs[i] / hh))] += Dd.ps[i]; return z; };
         const a = bin(A), bb = bin(B), ia = [], ib = []; for (let i = 0; i < a.length; i++) { if (a[i] > 0) ia.push(i); if (bb[i] > 0) ib.push(i); }
         const g = new Float64Array(N + 2); for (const i of ia) for (const j of ib) { const k = i + j; if (k <= N + 1) g[k] += a[i] * bb[j]; }
@@ -4725,6 +4740,7 @@ const P = (function () {
       const isN = !Fy || Fy.fam === 'normal';
       if (!isN && (V.b('invOn') || V.b('parOn') || V.b('optOn'))) throw new Error('Con una y no normal solo están disponibles los recargos y el reaseguro (la inversión, el parámetro de la medida y el reaseguro óptimo usan la normal).');
       const r01o = isN ? V.nOpt('r01o') : null, D = isN ? T.normal(m, s) : Fy.D, rho = isN ? m + (r01o !== null ? r01o : T.rhoStd(sp)) * s : T.risk(D, sp), r01 = (rho - m) / s, P0 = rho - R0;
+      const LR = U => r01o !== null && isN && (sp.type === 'CVaR' || sp.type === 'VaR') && D.VaR(sp.mu) >= U ? rho - U : T.layerRisk(D, sp, U);
       const ratio = m / rho;
       const ext = (Pp) => ({ k1: (Pp - m) / m, k2: (Pp - m) / rho, k2m1: Pp / rho });
       const e0 = ext(P0 + 0); // con R0 la prima es ρ − R0
@@ -4890,7 +4906,7 @@ const P = (function () {
         const C = T.transformDist(D, yc), Rr = T.transformDist(D, yr);
         // Con medida comonótona aditiva y tratado comonótono: ρ(−y_c) = a₀ρ(−y) + Σ aᵢρ(−(y − Uᵢ)⁺), usando el ρ(0,1) indicado para la parte proporcional
         const addv = T.comonotoneAdditive(sp) && T.plSlopes(yc).every(x => x.slope >= -1e-12 && x.slope <= 1 + 1e-12);
-        const rhoc = addv ? yc.a0 * rho + yc.layers.reduce((a, l) => a + l.a * T.layerRisk(D, sp, l.U), 0) : T.risk(C, sp);
+        const rhoc = addv ? yc.a0 * rho + yc.layers.reduce((a, l) => a + l.a * LR(l.U), 0) : T.risk(C, sp);
         const spR = V.b('mrOn') ? P.buildMeas(V, 'mr_') : sp, otraR = V.b('mrOn');
         const rhocR = otraR ? T.risk(C, spR) : rhoc;
         const Eyc = C.mean, PR = (1 + k1r) * Eyc + k2r * rhocR, rhor = addv ? rho - rhoc : T.risk(Rr, sp);
@@ -4911,15 +4927,16 @@ const P = (function () {
         }
         const src = { D, normal: isN, m, s }, ycs = T.treatyToString(yc), lay = yc.layers;
         const sj = arr => arr.filter(Boolean).join(' + ').replace(/\+ −/g, '− ').replace(/\+ -/g, '− ');
-        const cf = a => a < 0 ? '−' + f(-a) : f(a);
+        const cfn = a => a < 0 ? '−' + f(-a) : f(a);
+        const cf = a => Math.abs(Math.abs(a) - 1) < 1e-12 ? (a < 0 ? '−' : '') : (a < 0 ? '−' + f(-a) : f(a)) + '·';
         const CM = P.comonoAns(yc, yr, V.s('reT'));
         R.sec('Reaseguro: comonotonía');
         R.ans('Requerimientos del reaseguro.', CM.html);
         R.tile('Comonotonía', CM.ok ? 'Sí ✓' : 'No ✗', { hint: 'pendientes de y<sub>c</sub> e y<sub>r</sub> en [0, 1]' }); R.key('comono', CM.ok ? 1 : 0);
         R.table('Pendientes por tramos', ['Tramo de y', 'Pendiente de y<sub>c</sub>', 'Pendiente de y<sub>r</sub>', '¿En [0, 1]?'], CM.sl.map(x => [`${x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`, x.slope, 1 - x.slope, x.slope >= -1e-12 && x.slope <= 1 + 1e-12 ? 'Sí' : 'No']));
         R.sec('Recargos con reaseguro');
-        const EycTxt = `𝔼(y<sub>c</sub>) = ${sj([yc.a0 ? `${cf(yc.a0)}𝔼(y)` : '', ...lay.map(l => `${cf(l.a)}𝔼((y − ${f(l.U)})<sup>+</sup>)`)])} = ${sj([yc.a0 ? `${cf(yc.a0)} × ${f(m)}` : '', ...lay.map(l => `${cf(l.a)} × ${f(D.SL(l.U))}`)])} = ${vv(Eyc)}`;
-        const rhocTxt = addv ? P.comonoLine(yc, sp) + eq(`${rn(sp, '−y<sub>c</sub>')} = ${sj([yc.a0 ? `${cf(yc.a0)}${Rn}` : '', ...lay.map(l => `${cf(l.a)}${rn(sp, '−(y − ' + f(l.U) + ')<sup>+</sup>')}`)])} = ${sj([yc.a0 ? `${cf(yc.a0)} × ${f(rho)}` : '', ...lay.map(l => `${cf(l.a)} × ${f(T.layerRisk(D, sp, l.U))}`)])} = ${vv(rhoc)}`) + lay.map(l => eq(P.layerFormula(src, sp, l.U, T.layerRisk(D, sp, l.U)))).join('')
+        const EycTxt = `𝔼(y<sub>c</sub>) = ${sj([yc.a0 ? `${cf(yc.a0)}𝔼(y)` : '', ...lay.map(l => `${cf(l.a)}𝔼((y − ${f(l.U)})<sup>+</sup>)`)])} = ${sj([yc.a0 ? `${cfn(yc.a0)} × ${f(m)}` : '', ...lay.map(l => `${cfn(l.a)} × ${f(D.SL(l.U))}`)])} = ${vv(Eyc)}`.replace(/ = 1 × [\d.,−]+(?= = )/, '');
+        const rhocTxt = addv ? P.comonoLine(yc, sp) + eq(`${rn(sp, '−y<sub>c</sub>')} = ${sj([yc.a0 ? `${cf(yc.a0)}${Rn}` : '', ...lay.map(l => `${cf(l.a)}${rn(sp, '−(y − ' + f(l.U) + ')<sup>+</sup>')}`)])} = ${sj([yc.a0 ? `${cfn(yc.a0)} × ${f(rho)}` : '', ...lay.map(l => `${cfn(l.a)} × ${f(LR(l.U))}`)])} = ${vv(rhoc)}`.replace(/ = 1 × [\d.,−]+(?= = )/, '')) + lay.map(l => eq(P.layerFormula(src, sp, l.U, LR(l.U), r01o !== null ? rho : null))).join('')
           : sp.type === 'Expectil' ? (() => { const cc = (1 - 2 * sp.mu) / sp.mu, sl = C.SL(rhoc); return `${Rn} no es comonótona aditiva, así que el riesgo cedido no es la suma de los riesgos de sus partes y se calcula directamente sobre la distribución de y<sub>c</sub>: el expectil es el valor z que cumple` + eq(`z = 𝔼(y<sub>c</sub>) + ((1 − 2μ)/μ)·𝔼((y<sub>c</sub> − z)<sup>+</sup>) = ${f(Eyc)} + ${f(cc)}·𝔼((y<sub>c</sub> − z)<sup>+</sup>)`) + `Resolviendo numéricamente, ${rn(sp, '−y<sub>c</sub>')} = z = ${vv(rhoc)} (comprobación: ${f(Eyc)} + ${f(cc)} × ${f(sl)} = ${f(Eyc + cc * sl)}).`; })()
           : `${Rn} no es comonótona aditiva, así que se calcula directamente sobre la distribución de y<sub>c</sub>:` + eq(P.genExplain(sp, C, rhoc, 'otra').replace(/\(−y\)/g, '(−y<sub>c</sub>)').replace(/ \(ec\. [\d, ]+\)/g, ''));
         R.ans('Riesgo cedido.', `${sE.used ? `El umbral del stop-loss es un ${T.fmt((sE.used.k - 1) * 100)} % por encima del coste esperado: U = ${T.fmt(sE.used.k)}·𝔼(y) = ${T.fmt(sE.used.k)} × ${f(m)} = ${f(sE.used.U)}. ` : ''}Como se ha visto, el riesgo cedido es y<sub>c</sub> = ${ycs}. Su esperanza es` + eq(EycTxt) +
@@ -5157,14 +5174,14 @@ const P = (function () {
     R.uses('comp26', 'prima66');
     R.sec('Prima con severidad (a priori y a posteriori)').ans('Prima con severidad.', `Severidad: ${Sb.ex}<br>El coste anual y = S₁ + … + S<sub>N</sub> se calcula con la frecuencia a priori, ${txtPri}, y con la frecuencia a posteriori, ${txtPost}. En ambos casos 𝔼(y) = 𝔼(N)𝔼(S):` +
       eq(`A priori: 𝔼(y) = ${f(fPri.mean)} × ${f(Sb.D.mean)} = ${vv(a.E)}; &nbsp; a posteriori: 𝔼(y) = ${f(fPost.mean)} × ${f(Sb.D.mean)} = ${vv(b.E)}`) +
-      `${RN} no tiene fórmula cerrada, así que se obtiene de la distribución numérica de y (Panjer tras discretizar la severidad${mc ? `; por ${f(mc.n)} simulaciones de Monte Carlo sale ${f(a.m.rho)} y ${f(b.m.rho)}` : ', o simulando por Monte Carlo'}): ${RN} = ${vv(a.rho)} a priori y ${vv(b.rho)} a posteriori. Las primas son` +
+      `${RN} no tiene fórmula cerrada, así que lo obtengo de la distribución numérica de y (en la hoja de cálculo, discretizo la severidad y aplico Panjer${mc ? `; por ${f(mc.n)} simulaciones de Monte Carlo sale ${f(a.m.rho)} y ${f(b.m.rho)}` : ', o simulando por Monte Carlo'}): ${RN} = ${vv(a.rho)} a priori y ${vv(b.rho)} a posteriori. Las primas son` +
       eq(`Π a priori = ${f(A)} × ${f(a.E)} + ${f(B)} × ${f(a.rho)} = ${vv(a.Pi)}<br>Π a posteriori = ${f(A)} × ${f(b.E)} + ${f(B)} × ${f(b.rho)} = ${vv(b.Pi)}`) +
       `y el porcentaje de ${redTxt(red)} es (${f(a.Pi)} − ${f(b.Pi)})/${f(a.Pi)} = ${vv(Math.abs(red))} ≈ ${pct(Math.abs(red))}.`);
     if (alt) { const a2 = premium(alt.fPri, Sb, sp, A, B, null), b2 = premium(alt.fPost, Sb, sp, A, B, null), red2 = (a2.Pi - b2.Pi) / a2.Pi;
       R.key('primaPriAlt', a2.Pi).key('primaPostAlt', b2.Pi).key('redPAlt', red2);
       R.ans('¿Poisson con la media de λ o binomial negativa?', `${alt.bnMain ? `Aquí se ha tomado la frecuencia rigurosa: la distribución predictiva de N para un asegurado del que solo se conoce su grupo es la mixtura Poisson–Gamma, una binomial negativa, que recoge la incertidumbre sobre λ.` : `Aquí se ha tomado N ∼ Poisson con la media de λ (a priori ${f(fPri.mean)} y a posteriori ${f(fPost.mean)}), el criterio habitual de las soluciones oficiales.`} Con la otra elección (${alt.lab}) saldría:` +
         eq(`Π a priori = ${f(a2.Pi)}; &nbsp; Π a posteriori = ${f(b2.Pi)}; &nbsp; ${redTxt(red2)} = ${pct(Math.abs(red2))}`) +
-        `La binomial negativa es la distribución predictiva exacta: tiene más varianza, así que da un riesgo y una prima algo mayores. Usa el criterio del enunciado o de la solución oficial y, si piden justificarlo, explica esta diferencia.`); }
+        `La binomial negativa es la distribución predictiva exacta: tiene más varianza, así que da un riesgo y una prima algo mayores. Si el enunciado no dice cuál usar, indico en el examen la elección y esta justificación.`); }
     if (!mc) R.note('Si el enunciado pide simular, marca «Comprobar también por simulación de Monte Carlo»: el valor simulado difiere del exacto en la 3ª–4ª cifra.');
   }
 
@@ -5292,7 +5309,7 @@ const P = (function () {
           eq(`${redTxt(red)} = |${f(E0)} − ${f(E1)}|/${f(E0)} = ${vv(Math.abs(red))}`));
         R.uses('gp101', 'redpp');
         R.sec('Bonus-malus con distribuciones conjugadas').ans('Modelo y distribución a priori.', `Cada asegurado tiene su propia frecuencia λ, desconocida: N|λ ∼ Poisson(λ) y, en la cartera, λ ∼ Gamma(α = ${f(al)}; β = ${f(be)}). A priori (para un asegurado del que no se sabe nada) la frecuencia esperada es` + eq(`𝔼(N) = 𝔼(λ) = αβ = ${f(al)} × ${f(be)} = ${vv(E0)}`));
-        R.ans('Distribución a posteriori.', `Del asegurado se conocen h = ${f(h)} años de experiencia${obs.length ? ` (${obsTxt})` : ''}, con ΣNⱼ = ${f(sumN)} siniestros y media x̄ = ${f(sumN)}/${f(h)} = ${f(xb)}. Por el teorema de Bayes, la densidad a posteriori de λ es proporcional a la verosimilitud por la densidad a priori:` +
+        R.ans('Distribución a posteriori.', `Del asegurado se conocen h = ${f(h)} años de experiencia${obs.length ? ` (${obsTxt})` : ''}, con ΣNⱼ = ${f(sumN)} ${sumN === 1 ? 'siniestro' : 'siniestros'} y media x̄ = ${f(sumN)}/${f(h)} = ${f(xb)}. Por el teorema de Bayes, la densidad a posteriori de λ es proporcional a la verosimilitud por la densidad a priori:` +
           eq(`π(λ | N₁, …, N<sub>h</sub>) ∝ e<sup>−hλ</sup>λ<sup>ΣNⱼ</sup> · λ<sup>α−1</sup>e<sup>−λ/β</sup> = λ<sup>α + ΣNⱼ − 1</sup>e<sup>−λ(1 + hβ)/β</sup>`) +
           `que es de nuevo una gamma (la gamma es conjugada de la Poisson), con parámetros` + eq(`α* = α + ΣNⱼ = ${f(al)} + ${f(sumN)} = ${vv(als)}; &nbsp; β* = β/(1 + hβ) = ${f(be)}/(1 + ${f(h)} × ${f(be)}) = ${vv(bes)}`) +
           `La frecuencia esperada a posteriori es` + eq(`𝔼(λ | datos) = α*β* = ${f(als)} × ${f(bes)} = ${vv(E1)}`));
@@ -5857,7 +5874,7 @@ const P = (function () {
           R.tile(`MCO: R²${lk ? ' (' + lk + ')' : ''}`, L.R2); R.key('R2' + tag, L.R2); L.be.forEach((v, j) => R.key(`b${j}${tag}`, v));
           R.table(`Regresión lineal por mínimos cuadrados${lk ? ' sobre ' + zl : ''}`, ['Coeficiente', 'Valor'], [['β₀ (término independiente, «Jensen Alfa»)', L.be[0]], ...names.map((n, j) => [`β de ${n}`, L.be[j + 1]]), ['R² («Accuracy»)', L.R2]], { top: true });
           R.uses('ols');
-          let txt = `Por mínimos cuadrados ponderados por las frecuencias${lk ? `, aplicados a ${zl}` : resp === 'cnt' ? ', aplicados a log(media)' : ''}, β̂ = (XᵗWX)<sup>−1</sup>XᵗWy (en Excel, =ESTIMACION.LINEAL repitiendo cada fila tantas veces como su frecuencia, o con las sumas ponderadas) da` + eq(fmtEq(resp === 'y' ? '𝔼(y)' : resp === 'logy' ? '𝔼(log(y))' : zl, L.be, names)) + `con R² = ${vv(L.R2)}${L.R2 > 0.9 ? ' (muy cercano a 1: el ajuste es muy bueno)' : L.R2 > 0.7 ? ' (el ajuste es aceptable)' : ' (ajuste modesto: la recta explica menos del 70 % de la variabilidad, así que la estimación de la media es orientativa)'}.`;
+          let txt = `Por mínimos cuadrados ponderados por las frecuencias${lk ? `, aplicados a ${zl}` : resp === 'cnt' ? ', aplicados a log(media)' : ''}, β̂ = (XᵗWX)<sup>−1</sup>XᵗWy (en la hoja de cálculo repito cada fila tantas veces como su frecuencia y uso =ESTIMACION.LINEAL, o hago las sumas ponderadas) da` + eq(fmtEq(resp === 'y' ? '𝔼(y)' : resp === 'logy' ? '𝔼(log(y))' : zl, L.be, names)) + `con R² = ${vv(L.R2)}${L.R2 > 0.9 ? ' (muy cercano a 1: el ajuste es muy bueno)' : L.R2 > 0.7 ? ' (el ajuste es aceptable)' : ' (ajuste modesto: la recta explica menos del 70 % de la variabilidad, así que la estimación de la media es orientativa)'}.`;
           if (has0) {
             const e0 = at0(L.be), v0 = inv(e0);
             R.tile(`${resp === 'y' || resp === 'logy' ? '𝔼(y)' : ylab + (lk ? ' ' + lk : '') + ' (MCO)'} en ${x0txt}`, v0, { main: true }); R.key('pred' + tag, v0);
@@ -5892,7 +5909,7 @@ const P = (function () {
           M.be.forEach((v, j) => R.key(`ml${j}_${lk}`, v)); R.key('ll_' + lk, M.ll);
           R.uses(lk === 'log' ? 'mlpois' : 'mlbin');
           const lhs = lk === 'log' ? 'log 𝔼(N)' : lk === 'logit' ? 'log(P(A)/(1 − P(A)))' : 'Φ<sup>−1</sup>(P(A))';
-          let txt = `Maximizando la log-verosimilitud ${lk === 'log' ? 'de Poisson ℓ = Σ[Nᵢ log λᵢ − nᵢλᵢ]' : 'binomial ℓ = Σ[kᵢ log pᵢ + (nᵢ − kᵢ) log(1 − pᵢ)]'} (numéricamente, por Newton–Raphson) se obtiene` + eq(fmtEq(lhs, M.be, names)) + `con ℓ = ${f(M.ll)}.${lk !== 'log' ? ` Equivalentemente, P(A) ≈ ${lk === 'logit' ? `1/(1 + e<sup>−(${f(M.be[0])} + …)</sup>)` : `Φ(${f(M.be[0])} + …)`}.` : ''}`;
+          let txt = `Maximizando la log-verosimilitud ${lk === 'log' ? 'de Poisson ℓ = Σ[Nᵢ log λᵢ − nᵢλᵢ]' : 'binomial ℓ = Σ[kᵢ log pᵢ + (nᵢ − kᵢ) log(1 − pᵢ)]'} (numéricamente: en la hoja de cálculo pongo ℓ en una celda y la maximizo con Solver cambiando los coeficientes; es lo que hace Newton–Raphson) se obtiene` + eq(fmtEq(lhs, M.be, names)) + `con ℓ = ${f(M.ll)}.${lk !== 'log' ? ` Equivalentemente, P(A) ≈ ${lk === 'logit' ? `1/(1 + e<sup>−(${f(M.be[0])} + …)</sup>)` : `Φ(${f(M.be[0])} + …)`}.` : ''}`;
           if (has0) { const e0 = at0(M.be), v0 = inv(e0); R.tile(`MV ${lk} en ${x0txt}`, v0, { main: true }); R.key('predML_' + lk, v0); est.push({ m: `MV (${lk})`, v: v0 }); txt += ` Para ${x0txt}:` + eq(`${lhs} ≈ ${sub(M.be, x0s)}`) + `luego ${ylab} ≈ ${lk === 'logit' ? `1/(1 + e<sup>${f(-e0)}</sup>)` : lk === 'probit' ? `Φ(${f(e0)})` : `e<sup>${f(e0)}</sup>`} = ${vv(v0)}${lk !== 'log' ? ' ≈ ' + pct(v0) : ''}.`; }
           R.sec(`Máxima verosimilitud (${lk})`).ans(`Máxima verosimilitud (${lk}).`, txt);
         }
@@ -5908,7 +5925,7 @@ const P = (function () {
           EV.push({ h: `VaR<sub>${T.fmtPctLevel(tau)}</sub>(−${resp === 'logy' ? 'y' : ylab})`, f: x => back(dot(q.be, x)), k: 'VaR' + Math.round(tau * 1000) });
           q.be.forEach((v, j) => R.key(`q${j}_${Math.round(tau * 1000)}`, v));
           R.uses('qreg');
-          let txt = `La regresión de cuantiles al nivel ${T.fmtPctLevel(tau)} minimiza Σwᵢρ<sub>τ</sub>(yᵢ − β₀ − βXᵢ) con τ = ${f(tau)} (un problema de programación lineal, que en Excel se resuelve con Solver; la solución pasa por ${p} de las observaciones) y da` + eq(fmtEq(nm, q.be, names));
+          let txt = `La regresión de cuantiles al nivel ${T.fmtPctLevel(tau)} minimiza Σwᵢρ<sub>τ</sub>(yᵢ − β₀ − βXᵢ) con τ = ${f(tau)} (un problema de programación lineal, que resuelvo en la hoja de cálculo con Solver; la solución pasa por ${p} de las observaciones) y da` + eq(fmtEq(nm, q.be, names));
           if (has0) { const v0 = back(at0(q.be)); R.tile(`${nm.replace('log(y)', 'y')} en ${x0txt}`, v0, { main: true }); R.key(`var_${Math.round(tau * 1000)}`, v0); txt += `Para ${x0txt}:` + eq(`${nm} ≈ ${sub(q.be, x0s)}`) + `${resp === 'logy' ? `Como el VaR conserva las transformaciones crecientes, VaR<sub>${T.fmtPctLevel(tau)}</sub>(−y) ≈ e<sup>${f(at0(q.be))}</sup> = ${vv(v0)}` : ''}`; }
           R.sec(`Regresión de cuantiles al ${T.fmtPctLevel(tau)}`).ans(`Regresión de cuantiles al ${T.fmtPctLevel(tau)}.`, txt);
         });
@@ -5926,7 +5943,7 @@ const P = (function () {
         EV.push({ h: `CVaR<sub>${T.fmtPctLevel(t0)}</sub>(−${resp === 'logy' ? 'y' : ylab})`, f: x => back(dot(cb, x)), k: 'CVaR' });
         R.table(`Tramos de la regresión cuantílica (${man.length ? 'niveles del enunciado' : 'exactos'})`, ['Desde 1 − μ', 'Hasta', 'Peso Δτ', `VaR(−${ylab})`], tr.map(o => [f(o.from, 6), f(o.to, 6), o.to - o.from, fmtEq('', o.be, names)]), { top: true });
         R.uses('cvtr');
-        let txt = `Las rectas cuantílicas son constantes a trozos en el nivel τ = 1 − μ. ${man.length ? 'Con los niveles del enunciado' : 'Calculándolas para todos los niveles desde ' + T.fmtPctLevel(t0)}:<br>${tr.map(o => `${f(o.from, 6)} ≤ τ < ${f(o.to, 6)}: VaR<sub>τ</sub>(−${ylab}) ≈ ${fmtEq('', o.be, names)}`).join('<br>')}<br>Luego CVaR<sub>${T.fmtPctLevel(t0)}</sub> = (1/μ)∫VaR<sub>τ</sub>dτ ≈ (1/${f(mu)})·Σ VaR<sub>τ</sub>·Δτ:` + eq(fmtEq(`CVaR<sub>${T.fmtPctLevel(t0)}</sub>(−${ylab})`, cb, names) + `<br>(cada coeficiente es Σ βₖΔτₖ/μ, p. ej. β̃₀ = (${tr.map(o => `${o.be[0] < 0 ? '(' + f(o.be[0]) + ')' : f(o.be[0])} × ${f(o.to - o.from, 6)}`).join(' + ')})/${f(mu)} = ${f(cb[0])})`);
+        let txt = `Las rectas cuantílicas son constantes a trozos en el nivel τ = 1 − μ. ${man.length ? 'Con los niveles del enunciado' : 'Repitiendo la regresión de cuantiles con Solver para niveles cada vez más altos y anotando dónde cambian los coeficientes, para todos los niveles desde ' + T.fmtPctLevel(t0)}:<br>${tr.map(o => `${f(o.from, 6)} ≤ τ < ${f(o.to, 6)}: VaR<sub>τ</sub>(−${ylab}) ≈ ${fmtEq('', o.be, names)}`).join('<br>')}<br>Luego CVaR<sub>${T.fmtPctLevel(t0)}</sub> = (1/μ)∫VaR<sub>τ</sub>dτ ≈ (1/${f(mu)})·Σ VaR<sub>τ</sub>·Δτ:` + eq(fmtEq(`CVaR<sub>${T.fmtPctLevel(t0)}</sub>(−${ylab})`, cb, names) + `<br>(cada coeficiente es Σ βₖΔτₖ/μ, p. ej. β̃₀ = (${tr.map(o => `${o.be[0] < 0 ? '(' + f(o.be[0]) + ')' : f(o.be[0])} × ${f(o.to - o.from, 6)}`).join(' + ')})/${f(mu)} = ${f(cb[0])})`);
         if (has0) { const v0 = back(at0(cb)); R.tile(`CVaR<sub>${T.fmtPctLevel(t0)}</sub> en ${x0txt}`, v0, { main: true }); R.key('cvar0', v0); txt += `Para ${x0txt}:` + eq(`CVaR<sub>${T.fmtPctLevel(t0)}</sub>(−${ylab}) ≈ ${sub(cb, x0s)}`) + (resp === 'logy' ? `y, deshaciendo el logaritmo, CVaR ≈ e<sup>${f(at0(cb))}</sup> = ${vv(v0)}.` : ''); }
         R.sec(`CVaR al ${T.fmtPctLevel(t0)} por tramos`).ans(`CVaR al ${T.fmtPctLevel(t0)} por tramos.`, txt);
       }
