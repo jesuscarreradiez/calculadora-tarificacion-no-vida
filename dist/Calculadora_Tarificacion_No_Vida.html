@@ -5717,7 +5717,8 @@ const P = (function () {
           { id: 'eqM', type: 'text', label: '(2) Máxima verosimilitud: coeficientes', def: '', ph: 'p. ej. 1,934499335; 0,120755781; −0,114551651', wide: true },
           { id: 'eqMt', type: 'sel', label: '(2) tiene la forma', def: 'neg', opts: [['neg', 'P(A) = 1/(1 + e^(c₀ + c₁X₁ + …)) (exponente con +)'], ['pos', 'P(A) = 1/(1 + e^(−(c₀ + c₁X₁ + …)))'], ['probit', 'P(A) = Φ(c₀ + c₁X₁ + …)']] },
           { id: 'eqQ', type: 'rows', label: '(3) Regresión cuantílica por tramos: coeficientes y nivel 1 − μ hasta el que vale cada tramo (el último, vacío = hasta 1)', cols: [{ id: 'b', label: 'Coeficientes', type: 'text', w: '70%' }, { id: 'h', label: 'Hasta 1 − μ', type: 'text' }], def: [], wide: true },
-          { id: 'eqNames', type: 'text', label: 'Nombre de la variable', def: 'P(A)', help: 'Solo para la redacción' }
+          { id: 'eqNames', type: 'text', label: 'Nombre de la variable', def: 'P(A)', help: 'Solo para la redacción' },
+          { id: 'eqInfo2', type: 'info', html: 'Con las ecuaciones ya dadas, <b>la tabla de datos del enunciado no se mete</b>: solo sirvió para estimarlas. Abajo, en «Clientes / pólizas a evaluar», pon <b>una sola fila</b> con el cliente que pide el enunciado («un cliente fuera de la muestra tal que X₁ = … y X₂ = …»).' }
         ]
       },
       {
