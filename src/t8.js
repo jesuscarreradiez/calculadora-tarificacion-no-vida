@@ -171,18 +171,18 @@
         `Los recargos válidos son los pares (k₁, k₂) de esa recta con k₁ entre 0 y ${f(e0.k1)} y k₂ entre 0 y ${f(e0.k2)}. La ratio de sustitución es ${f(ratio)}: cada punto de k₁ equivale a ${f(ratio)} puntos de k₂.`);
       const Rn = rn(sp), r01txt = !isN ? '' : r01o !== null ? `${Rn.replace('(−y)', '(−ỹ)')} = ${vv(r01)} (valor dado en el enunciado)` : P.std01Explain(sp);
       R.sec(V.b('reOn') || V.b('invOn') ? 'Recargos sin reaseguro' : 'Recargos de la cartera y de cada póliza');
-      if (rows) R.ans('Distribución de la cartera.', `La cartera tiene ${f(rows.reduce((a, r) => a + r.n, 0))} pólizas independientes. Por la teoría del riesgo individual, la siniestralidad total y = Σ yⱼ tiene como media la suma de las medias y, por la independencia, como varianza la suma de las varianzas:` +
+      if (rows) R.ans('Distribución de la cartera.', `La cartera tiene ${f(rows.reduce((a, r) => a + r.n, 0))} pólizas independientes (teoría del riesgo individual):` +
         eq(`𝔼(y) = Σ nᵢ𝔼(yᵢ) = ${rows.map(r => `${f(r.n)} × ${f(r.E)}`).join(' + ')} = ${vv(m)}`) +
         eq(`σ²(y) = Σ nᵢσ²(yᵢ) = ${rows.map(r => `${f(r.n)} × ${f(r.s)}²`).join(' + ')} = ${f(s * s)} ⇒ σ(y) = √${f(s * s)} = ${vv(s)}`) +
-        `Al ser la suma de muchas pólizas independientes, por el teorema central del límite y ≈ N(${f(m)}; ${f(s)}).`);
+        `Por el TCL, y ≈ N(${f(m)}; ${f(s)}).`);
       else if (!isN) R.ans('Distribución de la cartera.', Fy.ex);
       else R.ans('Distribución de la cartera.', `La siniestralidad de la cartera es normal, y ∼ N(m; s) con m = ${f(m)} y s = ${f(s)}.`);
       if (!isN) R.ans('Riesgo de la cartera.', `y no es normal, así que el riesgo se calcula con la definición de la medida sobre la distribución de y:` + eq(P.genExplain(sp, D, rho, Fy.fam)));
-      else R.ans('Riesgo de la cartera.', `Como y = m + sỹ con ỹ ∼ N(0,1) y la medida es invariante por traslaciones y homogénea, ρ(−y) = m + s·ρ(−ỹ), con ${r01txt}. Por tanto` + eq(`${Rn} = ${f(m)} + ${f(r01)} × ${f(s)} = ${vv(rho)}`));
-      R.ans('Prima de la cartera.', `La prima es la mínima que anula el riesgo de la compañía, ρ(Π + R₀ − y) = 0, es decir,` + eq(`Π = ${Rn} − R₀ = ${f(rho)} − ${f(R0)} = ${vv(P0)}`));
-      R.ans('Recargos máximos y mínimos de la cartera.', `Escribiendo la prima como Π = (1 + k₁)𝔼(y) + k₂${Rn} y despejando k₂:` +
+      else R.ans('Riesgo de la cartera.', `Por invariancia por traslaciones y homogeneidad, ρ(−y) = m + s·ρ(−ỹ), con ${r01txt}:` + eq(`${Rn} = ${f(m)} + ${f(r01)} × ${f(s)} = ${vv(rho)}`));
+      R.ans('Prima de la cartera.', `La prima mínima anula el riesgo, ρ(Π + R₀ − y) = 0:` + eq(`Π = ${Rn} − R₀ = ${f(rho)} − ${f(R0)} = ${vv(P0)}`));
+      R.ans('Recargos máximos y mínimos de la cartera.', `Con Π = (1 + k₁)𝔼(y) + k₂${Rn}:` +
         eq(`k₂ = 1 − R₀/${Rn} − (𝔼(y)/${Rn})(1 + k₁) = ${R0 ? `1 − ${f(R0)}/${f(rho)}` : '1'} − (${f(m)}/${f(rho)})(1 + k₁) ⇒ ${relTxt(0)}`) +
-        `De ahí salen los recargos extremos (los mínimos son 0):<br>• Recargo de seguridad máximo (k₂ = 0): k₁ = Π/𝔼(y) − 1 = ${f(P0)}/${f(m)} − 1 = ${vv(e0.k1)}.<br>• Recargo por riesgo máximo (k₁ = 0): k₂ = (Π − 𝔼(y))/${Rn} = (${f(P0)} − ${f(m)})/${f(rho)} = ${vv(e0.k2)}.<br>• Recta en k₁ = −1 (sin coste esperado en la prima, todo se reparte por riesgo): k₂ = Π/${Rn} = ${f(P0)}/${f(rho)} = ${vv(e0.k2m1)}${c ? `; para cada póliza, k₂ = ${f(e0.k2m1)} × ${f(c)} = ${vv(e0.k2m1 * c)}` : ''}.<br>Comprobación: los dos dan la misma prima, ${f(m)} × (1 + ${f(e0.k1)}) = ${f(m)} + ${f(e0.k2)} × ${f(rho)} = ${f(P0)}.`);
+        `Recargos extremos (los mínimos son 0):<br>• Recargo de seguridad máximo (k₂ = 0): k₁ = Π/𝔼(y) − 1 = ${f(P0)}/${f(m)} − 1 = ${vv(e0.k1)}.<br>• Recargo por riesgo máximo (k₁ = 0): k₂ = (Π − 𝔼(y))/${Rn} = (${f(P0)} − ${f(m)})/${f(rho)} = ${vv(e0.k2)}.<br>• k₁ = −1: k₂ = Π/${Rn} = ${f(P0)}/${f(rho)} = ${vv(e0.k2m1)}${c ? `; para cada póliza, k₂ = ${f(e0.k2m1)} × ${f(c)} = ${vv(e0.k2m1 * c)}` : ''}.`);
       if (V.b('apMu') && isN && (sp.type === 'CVaR' || sp.type === 'VaR')) {
         const mu = sp.mu, z = T.PhiInv(mu), cv = sp.type === 'CVaR';
         const d = cv ? -s * (mu * z + T.phi(z)) / (mu * mu) : -s / T.phi(z);
@@ -238,7 +238,7 @@
             eq(`Πᵢ = ${f(wE)}·Π·𝔼(yᵢ)/𝔼(y) + ${f(1 - wE)}·Π·ρ(−yᵢ)/Σρ(−yᵢ) ⇒ ${rows.map((r, i) => `Π${i + 1} = ${f(wE)} × ${f(Pp * r.E / m)} + ${f(1 - wE)} × ${f(Pp * r.r / sumR)} = ${vv(mix(r))}`).join('<br>')}`) + `La suma Σ nᵢΠᵢ vuelve a ser ${f(Pp)}.`);
         }
         cs.forEach((x, k) => rows.forEach((r, i) => R.key(`${tag}c${k + 1}_${i + 1}`, pr(x, r))));
-        if (V.b('apCuadro')) R.ans(`${title}: cuadro de primas por póliza.`, `Para cada combinación de recargos de la recta, la prima de cada tipo es Πᵢ = (1 + k₁)𝔼(yᵢ) + k₂ρ(−yᵢ), con k₂ ya multiplicado por ${f(c)} (con k₁ = −1 la prima se reparte en proporción al riesgo de cada póliza):` +
+        if (V.b('apCuadro')) R.ans(`${title}: cuadro de primas por póliza.`, `Πᵢ = (1 + k₁)𝔼(yᵢ) + k₂ρ(−yᵢ), con k₂ por póliza (× ${f(c)}):` +
           eq(cs.map(x => `${x.lab}: (k₁; k₂) = (${f(x.k1)}; ${f(x.k2p)}) ⇒ ${rows.map((r, i) => `Π${i + 1} = ${f(pr(x, r))}`).join(', ')}; Σ nᵢΠᵢ = ${f(rows.reduce((a, r) => a + r.n * pr(x, r), 0))}`).join('<br>')) +
           `En todos los casos la suma de las primas de las pólizas reproduce la prima de la cartera, ${vv(Pp)}.`);
       };
@@ -249,9 +249,9 @@
         R.step('Recargos de cada póliza (ec. 88)', `El recargo de seguridad es el mismo para todas las pólizas; el recargo por riesgo se multiplica por la ratio de riesgo no eliminada por la diversificación:` +
           eq(`ρ(−y)/Σ nᵢρ(−yᵢ) = ${f(rho)}/${rows ? rows.map(r => `${f(r.n)}·${f(r.r)}`).join(' + ') : f(sumR)} = ${f(rho)}/${f(sumR)} = ${vv(c)}`) +
           eq(`Pólizas: (k₁; k₂) = (${vv(e0.k1)}; 0) y (0; ${f(e0.k2)} × ${f(c)}) = (0; ${vv(k2p)}); ratio de sustitución por póliza ${f(ratio)} × ${f(c)} = ${f(ratio * c)}`));
-        R.sec('Recargos de cada póliza').ans('Recargos de cada póliza.', `El recargo de seguridad máximo de cada póliza es el mismo, k₁ = ${vv(e0.k1)}. El de riesgo hay que reducirlo, porque al juntar las pólizas el riesgo se diversifica; se multiplica por el coeficiente reductor` +
+        R.sec('Recargos de cada póliza').ans('Recargos de cada póliza.', `k₁,máx es el mismo, ${vv(e0.k1)}; k₂ se multiplica por el coeficiente de diversificación` +
           eq(`ρ(−y)/Σ nᵢρ(−yᵢ) = ${f(rho)}/(${rows ? rows.map(r => `${f(r.n)} × ${f(r.r)}`).join(' + ') : f(sumR)}) = ${f(rho)}/${f(sumR)} = ${vv(c)}`) +
-          `así que el recargo por riesgo máximo de cada póliza es k₂ = ${f(e0.k2)} × ${f(c)} = ${vv(k2p)}.${rows ? ` Las primas de cada tipo son Πᵢ = (1 + k₁)𝔼(yᵢ) con k₂ = 0, o Πᵢ = 𝔼(yᵢ) + k₂ρ(−yᵢ) con k₁ = 0:` + eq(rows.map((r, i) => `Tipo ${i + 1}: Π = ${f(1 + e0.k1)} × ${f(r.E)} = ${vv((1 + e0.k1) * r.E)} &nbsp; o &nbsp; Π = ${f(r.E)} + ${f(k2p)} × ${f(r.r)} = ${vv(r.E + k2p * r.r)}`).join('<br>')) + `Con k₁ = −1 la prima se reparte en proporción al riesgo: k₂ = ${f(e0.k2m1)} × ${f(c)} = ${vv(e0.k2m1 * c)} y Πᵢ = k₂·ρ(−yᵢ):` + eq(rows.map((r, i) => `Tipo ${i + 1}: Π = ${f(e0.k2m1 * c)} × ${f(r.r)} = ${vv(e0.k2m1 * c * r.r)}`).join('<br>')) + `Comprobación: en los tres casos Σ nᵢΠᵢ = ${f(P0)}, la prima de la cartera.` : ''}`);
+          `así que k₂,máx por póliza = ${f(e0.k2)} × ${f(c)} = ${vv(k2p)}.${rows ? ` Primas de cada tipo (k₂ = 0 o k₁ = 0):` + eq(rows.map((r, i) => `Tipo ${i + 1}: Π = ${f(1 + e0.k1)} × ${f(r.E)} = ${vv((1 + e0.k1) * r.E)} &nbsp; o &nbsp; Π = ${f(r.E)} + ${f(k2p)} × ${f(r.r)} = ${vv(r.E + k2p * r.r)}`).join('<br>')) + `Con k₁ = −1 (reparto proporcional al riesgo), k₂ = ${vv(e0.k2m1 * c)}:` + eq(rows.map((r, i) => `Tipo ${i + 1}: Π = ${f(e0.k2m1 * c)} × ${f(r.r)} = ${vv(e0.k2m1 * c * r.r)}`).join('<br>')) : ''}`);
         if (rows) rows.forEach((r, i) => R.key('pk1_' + (i + 1), (1 + e0.k1) * r.E).key('pk2_' + (i + 1), r.E + k2p * r.r));
       } else R.note('Para repartir los recargos entre las pólizas hace falta el riesgo ρ(−yᵢ) de cada una (columna «Riesgo»).');
       polTable('Sin reaseguro', P0, '');
@@ -370,17 +370,16 @@
             `Comprobación: Σ nᵢΠᵢ = ${f(base)} + π en los tres casos.`);
         } else {
           R.ans('Precio del reaseguro.', `${otraR ? (spR.type === 'VaR' ? `La reaseguradora mide el riesgo con el VaR. Como y<sub>c</sub> es una función no decreciente de y, su VaR es la función aplicada al VaR de y: VaR(−y) = ${f(D.VaR(spR.mu))}, así que ${rn(spR, '−y<sub>c</sub>')} = y<sub>c</sub>(${f(D.VaR(spR.mu))}) = ${vv(rhocR)}. ` : `La reaseguradora mide el riesgo con ${rn(spR, '−y<sub>c</sub>')} = ${vv(rhocR)} (calculado sobre la distribución de y<sub>c</sub>). `) : ''}Con sus recargos k₁ʳ = ${f(k1r)} y k₂ʳ = ${f(k2r)}:` + eq(`Π<sub>R</sub> = (1 + k₁ʳ)𝔼(y<sub>c</sub>) + k₂ʳ${rn(spR, '−y<sub>c</sub>')} = ${f(1 + k1r)} × ${f(Eyc)} + ${f(k2r)} × ${f(rhocR)} = ${vv(PR)}`) +
-            `${conv ? `Como Π<sub>R</sub> < ${rn(sp, '−y<sub>c</sub>')} (${f(PR)} < ${f(rhoc)}), el reaseguro conviene a la cedente: le cuesta menos que el riesgo del que se libra.` : `Como Π<sub>R</sub> ≥ ${rn(sp, '−y<sub>c</sub>')} (${f(PR)} ≥ ${f(rhoc)}), el reaseguro no conviene: cuesta más que el riesgo que cede.`}`);
-          R.ans('Prima y recargos con reaseguro.', `Al comprar el reaseguro, la cedente deja de soportar el riesgo cedido ${rn(sp, '−y<sub>c</sub>')} y a cambio paga Π<sub>R</sub>, así que la prima de la cartera cambia en Π<sub>R</sub> − ${rn(sp, '−y<sub>c</sub>')}:` +
+            `${conv ? `Como Π<sub>R</sub> < ${rn(sp, '−y<sub>c</sub>')} (${f(PR)} < ${f(rhoc)}): el reaseguro conviene a la cedente.` : `Como Π<sub>R</sub> ≥ ${rn(sp, '−y<sub>c</sub>')} (${f(PR)} ≥ ${f(rhoc)}): el reaseguro no conviene.`}`);
+          R.ans('Prima y recargos con reaseguro.', `La cedente deja de soportar ${rn(sp, '−y<sub>c</sub>')} y paga Π<sub>R</sub>:` +
             eq(`Π = ${Rn} − R₀ + (Π<sub>R</sub> − ${rn(sp, '−y<sub>c</sub>')}) = ${f(rho)}${R0 ? ' − ' + f(R0) : ''} + (${f(PR)} − ${f(rhoc)}) = ${vv(Pt)}`) +
-            (addv ? `(Equivalentemente, Π = ρ(−y<sub>r</sub>) + Π<sub>R</sub> − R₀, porque por comonotonía ρ(−y<sub>r</sub>) = ${Rn} − ${rn(sp, '−y<sub>c</sub>')}.) ` : '') +
-            `La relación entre recargos se desplaza en (Π<sub>R</sub> − ${rn(sp, '−y<sub>c</sub>')})/${Rn} = (${f(PR)} − ${f(rhoc)})/${f(rho)} = ${f(shift)}:` + eq(relTxt(shift)) +
+            `Nueva relación entre recargos:` + eq(relTxt(shift)) +
             `• k₂ = 0 ⇒ k₁,máx = Π/𝔼(y) − 1 = ${f(Pt)}/${f(m)} − 1 = ${vv(e1.k1)}<br>• k₁ = 0 ⇒ k₂,máx = (Π − 𝔼(y))/${Rn} = (${f(Pt)} − ${f(m)})/${f(rho)} = ${vv(e1.k2)}${c ? `; para cada póliza, k₂ = ${f(e1.k2)} × ${f(c)} = ${vv(e1.k2 * c)}` : ''}<br>• k₁ = −1 ⇒ k₂ = Π/${Rn} = ${f(Pt)}/${f(rho)} = ${vv(e1.k2m1)}${c ? `; para cada póliza, k₂ = ${f(e1.k2m1)} × ${f(c)} = ${vv(e1.k2m1 * c)}` : ''}.<br>${conv ? 'Ambos recargos bajan respecto de la situación sin reaseguro.' : 'Ambos recargos suben respecto de la situación sin reaseguro.'}`);
           R.key('k2m1Re', e1.k2m1); if (c) R.key('k2Rep', e1.k2 * c).key('k2m1Rep', e1.k2m1 * c);
           polTable('Con reaseguro', Pt, 're');
           R.sec('Apreciación').ans('¿Reasegurar o no?', conv
-            ? `<b>Conviene reasegurar.</b> La prima de la cartera baja de ${f(P0)} a ${vv(Pt)} (un ${((P0 - Pt) / P0 * 100).toFixed(1).replace('.', ',')} % menos) y los recargos máximos pasan de k₁ = ${f(e0.k1)} y k₂ = ${f(e0.k2)} a k₁ = ${f(e1.k1)} y k₂ = ${f(e1.k2)}, porque la reaseguradora cobra Π<sub>R</sub> = ${f(PR)}, menos que el riesgo que se lleva, ${rn(sp, '−y<sub>c</sub>')} = ${f(rhoc)}.`
-            : `<b>No conviene reasegurar.</b> La prima de la cartera sube de ${f(P0)} a ${vv(Pt)} (un ${((Pt - P0) / P0 * 100).toFixed(1).replace('.', ',')} % más), porque la reaseguradora cobra Π<sub>R</sub> = ${f(PR)}, más que el riesgo que se lleva, ${rn(sp, '−y<sub>c</sub>')} = ${f(rhoc)}.`);
+            ? `<b>Conviene reasegurar.</b> La prima de la cartera baja de ${f(P0)} a ${vv(Pt)} (un ${((P0 - Pt) / P0 * 100).toFixed(1).replace('.', ',')} % menos), porque Π<sub>R</sub> = ${f(PR)} < ${rn(sp, '−y<sub>c</sub>')} = ${f(rhoc)}.`
+            : `<b>No conviene reasegurar.</b> La prima de la cartera sube de ${f(P0)} a ${vv(Pt)} (un ${((Pt - P0) / P0 * 100).toFixed(1).replace('.', ',')} % más), porque Π<sub>R</sub> = ${f(PR)} > ${rn(sp, '−y<sub>c</sub>')} = ${f(rhoc)}.`);
           const plr = C.sf(PR); R.key('plr', plr);
           R.step('Probabilidad de pérdidas para la reaseguradora', eq(`IP(y<sub>c</sub> > Π<sub>R</sub>) = ${vv(plr)}`));
           const iv = P.invTreaty(yc, PR), ys = iv.y, zs = (ys - m) / s;

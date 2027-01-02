@@ -386,14 +386,11 @@ const UI = (function () {
     const ins = [];   // [posición, texto]: la nota se coloca al final de la frase o de la fórmula en que aparece el valor
     const end = i => { const rest = html.slice(i); let depth = 0; for (let k = 0; k < rest.length; k++) { const c = rest[k]; if (c === '(') depth++; else if (c === ')') { if (depth === 0) return i + k + 1; depth--; } else if (depth === 0 && (rest.startsWith('</div>', k) || rest.startsWith('<br>', k) || (c === '.' && /[\s<]/.test(rest[k + 1] || ' ') && !/(ec|p\. ej|etc)$/.test(rest.slice(Math.max(0, k - 5), k))) || (c === ';' && rest[k + 1] === ' '))) return i + k; } return html.length; };
     const once = (re, txt) => { const m = re.exec(html); if (m) ins.push([end(m.index + m[0].length), txt(m)]); };
-    once(new RegExp(`Φ<sup>−1</sup>\\((${N})\\)`), m => `Φ<sup>−1</sup>(${m[1]}) lo miro en la tabla de la N(0,1) o lo calculo en Excel con =DISTR.NORM.ESTAND.INV(${xl(m[1])})`);
-    once(new RegExp(`(?:^|[^>])φ\\((${N})\\)`), m => `la densidad φ(${m[1]}) la calculo con =DISTR.NORM.ESTAND.N(${xl(m[1])};FALSO), o como e<sup>−z²/2</sup>/√(2π)`);
-    once(new RegExp(`(?:^|[^>−1])Φ\\((${N})\\)`), m => `Φ(${m[1]}) lo miro en la tabla de la N(0,1) o lo calculo con =DISTR.NORM.ESTAND.N(${xl(m[1])};VERDADERO)`);
-    once(/F<sub>Gamma\(([^;)]+); ([^)]+)\)<\/sub>\(([−-]?\d[\d.]*(?:,\d+)?)\)/, m => `la función de distribución de la gamma la calculo con =DISTR.GAMMA.N(${xl(m[3])};${xl(m[1])};${xl(m[2])};VERDADERO)`);
-    once(/[Rr]esolviendo numéricamente/, () => 'la ecuación la resuelvo en la hoja de cálculo con «Buscar objetivo»: cambio la incógnita hasta que se cumple la igualdad');
-    once(/discretizo la severidad y aplico la recursión de Panjer/, () => 'en la hoja de cálculo pongo una columna con z = 0, 1, 2… y aplico la recursión fila a fila; al lado acumulo las probabilidades para tener F<sub>y</sub>(z)');
+    once(new RegExp(`Φ<sup>−1</sup>\\((${N})\\)`), () => 'Φ<sup>−1</sup> de la tabla de la N(0,1)');
+    once(new RegExp(`(?:^|[^>−1])Φ\\((${N})\\)`), () => 'Φ de la tabla de la N(0,1)');
+    once(/[Rr]esolviendo numéricamente/, () => 'con Buscar objetivo');
     const byPos = {}; ins.forEach(([p, t]) => (byPos[p] = byPos[p] || []).push(t));
-    Object.keys(byPos).map(Number).sort((x, y) => y - x).forEach(p => { html = html.slice(0, p) + ` <span class="xl">(${byPos[p].join('; ')})</span>` + html.slice(p); });
+    Object.keys(byPos).map(Number).sort((x, y) => y - x).forEach(p => { html = html.slice(0, p) + ` <span class="xl">(${byPos[p].join('; ').replace('Φ<sup>−1</sup> de la tabla de la N(0,1); Φ de la tabla de la N(0,1)', 'Φ<sup>−1</sup> y Φ de la tabla de la N(0,1)')})</span>` + html.slice(p); });
     return html;
   }
   function airy(el) {

@@ -231,7 +231,7 @@ const P = (function () {
     let v; try { v = T.risk(MC01, sp); } catch (e) { v = NaN; }
     return (MCC[k] = v);
   }
-  const numTxt = sp => { const v = mc01(sp); return isFinite(v) ? `(integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo el integrando en cada punto y sumo por trapecios; por simulación de Monte Carlo, con 100.000 normales, se obtiene ≈ ${f(v, 4)}, igual salvo el error de simulación)` : '(integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo el integrando en cada punto y sumo por trapecios)'; };
+  const numTxt = sp => { const v = mc01(sp); return isFinite(v) ? '(integral numérica)' : '(integral numérica)'; };
   function std01Explain(sp) {
     const r = T.rhoStd(sp), L = sp.mu !== undefined ? T.fmtPctLevel(1 - sp.mu) : '';
     switch (sp.type) {
@@ -242,7 +242,7 @@ const P = (function () {
       case 'SDPT': return `SDPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} ${numTxt(sp)}`;
       case 'DPT': return `DPT<sub>${f(sp.a)}</sub>(−ỹ) = ∫₀¹ VaR<sub>1−t</sub>(−ỹ)·a(1 − t)<sup>a−1</sup> dt = ${vv(r)} ${numTxt(sp)}`;
       case 'SPow': return `ρ(−ỹ) = ${Math.abs(sp.a - 2) < 1e-12 ? '2∫₀¹ μ·CVaR<sub>1−μ</sub>(−ỹ) dμ' : `∫₀¹ CVaR<sub>1−t</sub>(−ỹ)·a t<sup>a−1</sup> dt`} = ${vv(r)}${Math.abs(sp.a - 2) < 1e-12 ? ' = 1/√π' : ' ' + numTxt(sp)}`;
-      case 'Expectil': { const z = r, c = (1 - 2 * sp.mu) / sp.mu; return `𝔈<sub>${f(sp.mu)}</sub>(−ỹ) es la solución de z = ((1 − 2μ)/μ)·(φ(z) − z(1 − Φ(z))) = ${f(c)}·(φ(z) − z(1 − Φ(z))). La resuelvo en la hoja de cálculo con «Buscar objetivo» (en una celda z, en otra z − ${f(c)}·(φ(z) − z(1 − Φ(z))) con φ(z) = =DISTR.NORM.ESTAND.N(z;FALSO) y Φ(z) = =DISTR.NORM.ESTAND.N(z;VERDADERO), y cambio z hasta que la diferencia es 0): z = ${vv(z)}`; }
+      case 'Expectil': { const z = r, c = (1 - 2 * sp.mu) / sp.mu; return `𝔈<sub>${f(sp.mu)}</sub>(−ỹ) es la solución de z = ((1 − 2μ)/μ)·(φ(z) − z(1 − Φ(z))) = ${f(c)}·(φ(z) − z(1 − Φ(z))); resolviendo con Buscar objetivo, z = ${vv(z)}`; }
       case 'Entropica': return `ℰ<sub>μ</sub>(−ỹ) = (1/μ)·log 𝔼(e<sup>μỹ</sup>) = μ/2 = ${vv(r)}`;
       case 'SigmaE': return `ρ<sub>σ</sub>(−ỹ) = 𝔼(ỹ) + σ(ỹ) = 1`;
       case 'GDist': return `ρ<sub>g</sub>(−ỹ) = ∫₀¹ VaR<sub>1−t</sub>(−ỹ)·g′(t) dt = ∫₀¹ Φ<sup>−1</sup>(1 − t)·g′(t) dt ⇒ ${vv(r)} ${numTxt(sp)}`;
@@ -254,24 +254,24 @@ const P = (function () {
   /* Explicación general del cálculo de ρ(−y) para una distribución D */
   function genExplain(sp, D, val, kind) {
     const nm = rn(sp);
-    if (sp.type === 'VaR') return `${nm} = percentil ${T.fmtPctLevel(1 - sp.mu)} de y = F<sup>−1</sup>(${f(1 - sp.mu)}) = ${vv(val)} (ec. 31${kind === 'discreta' || kind === 'compuesta' || kind === 'otra' ? `; lo busco en la tabla de la distribución acumulada: es el primer valor x con F(x) ≥ ${f(1 - sp.mu)}` : ''})`;
+    if (sp.type === 'VaR') return `${nm} = percentil ${T.fmtPctLevel(1 - sp.mu)} de y = F<sup>−1</sup>(${f(1 - sp.mu)}) = ${vv(val)} (ec. 31${kind === 'discreta' || kind === 'compuesta' || kind === 'otra' ? `; primer x con F(x) ≥ ${f(1 - sp.mu)}` : ''})`;
     if (sp.type === 'CVaR') {
       if (kind === 'lognormal') { const z = T.PhiInv(1 - sp.mu), sg = D.sg ?? Math.sqrt(Math.log(1 + D.var / (D.mean * D.mean))); return `${nm} = (e<sup>m+s²/2</sup>/μ)·[1 − Φ(Φ<sup>−1</sup>(1 − μ) − s)] (ec. 49). Con e<sup>m+s²/2</sup> = 𝔼(y) = ${f(D.mean)}, μ = ${f(sp.mu)}, Φ<sup>−1</sup>(${f(1 - sp.mu)}) = ${f(z)} y s = ${f(sg)}: (${f(D.mean)}/${f(sp.mu)})·[1 − Φ(${f(z)} − ${f(sg)})] = ${f(D.mean / sp.mu)} × [1 − Φ(${f(z - sg)})] = ${f(D.mean / sp.mu)} × ${f(1 - T.Phi(z - sg))} = ${vv(val)}`; }
       const va = D.VaR(sp.mu);
-      return `${nm} = VaR + 𝔼((y − VaR)<sup>+</sup>)/μ = ${f(va)} + ${f(D.SL(va))}/${f(sp.mu)} = ${vv(val)} (media de y en el ${T.fmtPctLevel(sp.mu)} de peores casos: busco el VaR como el percentil ${T.fmtPctLevel(1 - sp.mu)} en la tabla de la distribución acumulada y sumo (y − VaR)·IP(y) sobre los valores que lo superan)`;
+      return `${nm} = VaR + 𝔼((y − VaR)<sup>+</sup>)/μ = ${f(va)} + ${f(D.SL(va))}/${f(sp.mu)} = ${vv(val)} (media del ${T.fmtPctLevel(sp.mu)} de peores casos)`;
     }
-    if (sp.type === 'Expectil') return `${nm} = z, solución de z = 𝔼(y) + ((1 − 2μ)/μ)·𝔼((y − z)<sup>+</sup>) (ec. 43) ⇒ ${vv(val)} (la resuelvo en la hoja de cálculo con «Buscar objetivo»: cambio z hasta que las dos partes de la igualdad coinciden)`;
+    if (sp.type === 'Expectil') return `${nm} = z, solución de z = 𝔼(y) + ((1 − 2μ)/μ)·𝔼((y − z)<sup>+</sup>) (ec. 43) ⇒ ${vv(val)}`;
     if (sp.type === 'Wang' && kind === 'lognormal') return `${nm} = e<sup>m + as + s²/2</sup> = ${vv(val)}`;
-    if (sp.type === 'Wang') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y) g′(t) dt con g(t) = Φ(Φ<sup>−1</sup>(t) + a) (ec. 35) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
-    if (sp.type === 'DPT') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y)·a(1 − t)<sup>a−1</sup> dt (ec. 35) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
-    if (sp.type === 'SW') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·g′<sub>a</sub>(t) dt, g′<sub>a</sub>(t) = exp(−aΦ<sup>−1</sup>(t) − a²/2) (ec. 40, 36) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
-    if (sp.type === 'SDPT') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·a(1 − t)<sup>a−1</sup> dt (ec. 40) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
-    if (sp.type === 'SPow') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·a t<sup>a−1</sup> dt = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
+    if (sp.type === 'Wang') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y) g′(t) dt con g(t) = Φ(Φ<sup>−1</sup>(t) + a) (ec. 35) = ${vv(val)} (integral numérica)`;
+    if (sp.type === 'DPT') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y)·a(1 − t)<sup>a−1</sup> dt (ec. 35) = ${vv(val)} (integral numérica)`;
+    if (sp.type === 'SW') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·g′<sub>a</sub>(t) dt, g′<sub>a</sub>(t) = exp(−aΦ<sup>−1</sup>(t) − a²/2) (ec. 40, 36) = ${vv(val)} (integral numérica)`;
+    if (sp.type === 'SDPT') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·a(1 − t)<sup>a−1</sup> dt (ec. 40) = ${vv(val)} (integral numérica)`;
+    if (sp.type === 'SPow') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·a t<sup>a−1</sup> dt = ${vv(val)} (integral numérica)`;
     if (sp.type === 'Entropica') return `${nm} = (1/μ)·log 𝔼(e<sup>μy</sup>) = ${vv(val)}${D.heavy ? ' (¡cola pesada! en teoría es +∞)' : ''}`;
     if (sp.type === 'WCVaR') return `${nm} = ${T.wcvarDef(sp)} = ${sp.mus.map((m, i) => `${f(sp.ks[i])} × ${f(D.CVaR(m))}`).join(' + ')} = ${vv(val)} (ec. 34)`;
     if (sp.type === 'SigmaE') return `${nm} = σ(y) + 𝔼(y) = ${f(D.sd)} + ${f(D.mean)} = ${vv(val)}`;
-    if (sp.type === 'GDist') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y)·g′(t) dt (medida de distorsión) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
-    if (sp.type === 'GSpec') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·g′(t) dt (medida espectral) = ${vv(val)} (integral numérica: en la hoja de cálculo pongo una rejilla fina de t, calculo en cada punto el cuantil de y y el peso, y sumo por trapecios)`;
+    if (sp.type === 'GDist') return `${nm} = ∫₀¹ VaR<sub>1−t</sub>(−y)·g′(t) dt (medida de distorsión) = ${vv(val)} (integral numérica)`;
+    if (sp.type === 'GSpec') return `${nm} = ∫₀¹ CVaR<sub>1−t</sub>(−y)·g′(t) dt (medida espectral) = ${vv(val)} (integral numérica)`;
     return `${nm} = ${vv(val)}`;
   }
 
@@ -358,7 +358,7 @@ const P = (function () {
     const sl = T.plSlopes(yc), tr = x => `${x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`;
     const ok = sl.every(x => x.slope >= -1e-12 && x.slope <= 1 + 1e-12);
     const one = sl.length === 1;
-    return `Las pendientes de y<sub>c</sub> son ${sl.map(x => `${f(x.slope)}${one ? '' : ` (${tr(x)})`}`).join(' y ')}, y las del retenido y<sub>r</sub> = y − y<sub>c</sub> son ${sl.map(x => f(1 - x.slope)).join(' y ')}. ${ok ? `Todas están en [0, 1], así que y, y<sub>c</sub> e y<sub>r</sub> son comonótonos (funciones no decrecientes de y) y ${rn(sp)}, que es comonótona aditiva y homogénea, se reparte entre sus partes:` : 'Alguna está fuera de [0, 1]: no son comonótonos y no se puede sumar el riesgo por partes.'}`;
+    return `${ok ? '' : `Las pendientes de y<sub>c</sub> son ${sl.map(x => `${f(x.slope)}${one ? '' : ` (${tr(x)})`}`).join(' y ')}. `}${ok ? `Por comonotonía, ${rn(sp)} (comonótona aditiva y homogénea) se reparte entre las partes:` : 'Alguna está fuera de [0, 1]: no son comonótonos y no se puede sumar el riesgo por partes.'}`;
   }
   /* y* con y_c(y*) = objetivo: se busca el tramo (y_c es lineal a trozos) y se despeja con su pendiente y ordenada */
   function invTreaty(yc, target) {
@@ -390,10 +390,10 @@ const P = (function () {
     const tr = x => !(x.from > 0) && !isFinite(x.to) ? 'para todo y ≥ 0' : `${isFinite(x.from) && x.from > 0 ? f(x.from) + ' ≤ ' : ''}y${isFinite(x.to) ? ' < ' + f(x.to) : ''}`;
     const kinks = [...new Set(yc.layers.map(l => l.U))].sort((a, b) => a - b);
     const bad = sl.filter(x => !(x.slope >= -1e-12 && x.slope <= 1 + 1e-12));
-    let h = `Los requerimientos habituales son que riesgo cedido y retenido sean no negativos y que y, y<sub>c</sub> e y<sub>r</sub> sean comonótonos, es decir, que y<sub>c</sub> e y<sub>r</sub> sean funciones no decrecientes de y (si la siniestralidad aumenta, no disminuye lo que paga ninguna de las dos partes). Como y<sub>r</sub> = y − y<sub>c</sub>, basta comprobar que en cada tramo la pendiente de y<sub>c</sub> está entre 0 y 1 (entonces la de y<sub>r</sub>, que es 1 menos la anterior, también).<br>`;
+    let h = `Se exige 0 ≤ y<sub>c</sub>, y<sub>r</sub> ≤ y y que y, y<sub>c</sub> e y<sub>r</sub> sean comonótonos: basta que en cada tramo la pendiente de y<sub>c</sub> esté entre 0 y 1.<br>`;
     h += `${dada === 'r' ? `A partir de y<sub>r</sub> = ${T.treatyToString(yr)}, el cedido es y<sub>c</sub> = y − y<sub>r</sub> = ${T.treatyToString(yc)}.` : `El cedido es y<sub>c</sub> = ${T.treatyToString(yc)} y el retenido y<sub>r</sub> = y − y<sub>c</sub> = ${T.treatyToString(yr)}.`} ${kinks.length ? `Las funciones (y − U)<sup>+</sup> cambian de pendiente en ${kinks.map(u => 'y = ' + f(u)).join(', ')}, así que hay ${sl.length} tramos` : 'No hay ningún (y − U)<sup>+</sup>: una sola pendiente'}. Derivando en cada tramo:`;
     h += UI.eq(sl.map(x => `${tr(x)}: &nbsp; y<sub>c</sub>′ = ${f(x.slope)}, &nbsp; y<sub>r</sub>′ = 1 − ${f(x.slope)} = ${f(1 - x.slope)} &nbsp; ${x.slope >= -1e-12 && x.slope <= 1 + 1e-12 ? '∈ [0, 1] ✓' : '∉ [0, 1] ✗'}`).join('<br>'));
-    h += ok ? `Todas las pendientes están en [0, 1] y y<sub>c</sub>(0) = ${f(c0)}${Math.abs(c0) < 1e-12 ? '' : ' (revisa la constante)'}, luego 0 ≤ y<sub>c</sub> ≤ y (y también 0 ≤ y<sub>r</sub> ≤ y); además y<sub>c</sub> e y<sub>r</sub> son funciones no decrecientes de y. Por tanto riesgo retenido, riesgo cedido y riesgo global son comonótonos: se cumplen los requerimientos habituales.`
+    h += ok ? `Todas las pendientes están en [0, 1] y y<sub>c</sub>(0) = ${f(c0)}${Math.abs(c0) < 1e-12 ? '' : ' (revisa la constante)'}: y, y<sub>c</sub> e y<sub>r</sub> son comonótonos y se cumplen los requerimientos.`
       : `En ${bad.map(tr).join(' y ')} la pendiente de y<sub>c</sub> sale de [0, 1], así que ${bad.some(x => x.slope < 0) ? 'y<sub>c</sub> decrece' : 'y<sub>r</sub> decrece'} en ese tramo: <b>no son comonótonos</b> y el tratado no cumple los requerimientos habituales (habría riesgo moral).`;
     return { html: h, ok, sl };
   }
@@ -403,7 +403,7 @@ const P = (function () {
     const D = src.D;
     if (src.normal) {
       const z = (U - src.m) / src.s;
-      if (Math.abs(U - src.m) <= 1e-9 * Math.max(1, Math.abs(src.m))) return `La prioridad es justo la media, U = 𝔼(y) = ${f(src.m)}: la reaseguradora paga todo lo que la siniestralidad supere a lo esperado. Entonces (U − m)/s = 0 y la fórmula se simplifica: 𝔼((y − ${f(U)})<sup>+</sup>) = s·φ(0) = s/√(2π) = ${f(src.s)}/√(2π) = ${vv(D.SL(U))}`;
+      if (Math.abs(U - src.m) <= 1e-9 * Math.max(1, Math.abs(src.m))) return `Como U = 𝔼(y), (U − m)/s = 0 y 𝔼((y − ${f(U)})<sup>+</sup>) = s·φ(0) = s/√(2π) = ${f(src.s)}/√(2π) = ${vv(D.SL(U))}`;
       return `𝔼((y − ${f(U)})<sup>+</sup>) = s·φ((U − m)/s) + (m − U)(1 − Φ((U − m)/s)) = ${f(src.s)}·φ(${f(z, 6)}) + (${f(src.m - U)})·${f(T.Phi(-z), 8)} = ${vv(D.SL(U))}`;
     }
     return `𝔼((y − ${f(U)})<sup>+</sup>) = ${vv(D.SL(U))}`;
@@ -417,8 +417,8 @@ const P = (function () {
     if (src.normal && T.translationInvariant(sp) && sp.type !== 'Entropica') {
       const z = (U - src.m) / src.s, Zp = val / src.s;
       const nm = rn(sp, '−(y − ' + f(U) + ')<sup>+</sup>');
-      if (Math.abs(z) < 1e-12) return `Como la prioridad es la media, (y − ${f(U)})<sup>+</sup> = (m + sZ − m)<sup>+</sup> = s·Z<sup>+</sup> con Z ∼ N(0,1), y la medida es homogénea: ${nm} = s·${rn(sp, '−Z<sup>+</sup>')} = ${f(src.s)} × ${f(Zp, 8)} = ${vv(val)} (${rn(sp, '−Z<sup>+</sup>')} lo calculo aplicando la medida a Z<sup>+</sup> = max(Z, 0), cuyos cuantiles son max(Φ<sup>−1</sup>(p), 0): ${sp.type === 'VaR' || sp.type === 'CVaR' ? 'fórmula de la normal truncada en 0' : 'integral numérica en la hoja de cálculo, sobre una rejilla fina de t'})`;
-      return `Con y = m + sZ, (y − ${f(U)})<sup>+</sup> = s·(Z − z)<sup>+</sup> con z = (U − m)/s = ${f(z, 6)}; por homogeneidad, ${nm} = s·${rn(sp, '−(Z − z)<sup>+</sup>')} = ${f(src.s)} × ${f(Zp, 8)} = ${vv(val)} (${rn(sp, '−(Z − z)<sup>+</sup>')} lo calculo aplicando la medida a (Z − z)<sup>+</sup>, cuyos cuantiles son max(Φ<sup>−1</sup>(p) − z, 0)${sp.type === 'VaR' || sp.type === 'CVaR' ? '' : ': integral numérica en la hoja de cálculo, sobre una rejilla fina de t'})`;
+      if (Math.abs(z) < 1e-12) return `Como la prioridad es la media, (y − ${f(U)})<sup>+</sup> = (m + sZ − m)<sup>+</sup> = s·Z<sup>+</sup> con Z ∼ N(0,1), y la medida es homogénea: ${nm} = s·${rn(sp, '−Z<sup>+</sup>')} = ${f(src.s)} × ${f(Zp, 8)} = ${vv(val)}`;
+      return `Con y = m + sZ, (y − ${f(U)})<sup>+</sup> = s·(Z − z)<sup>+</sup> con z = (U − m)/s = ${f(z, 6)}; por homogeneidad, ${nm} = s·${rn(sp, '−(Z − z)<sup>+</sup>')} = ${f(src.s)} × ${f(Zp, 8)} = ${vv(val)}`;
     }
     return `${rn(sp, '−(y − ' + f(U) + ')<sup>+</sup>')} = ${vv(val)}`;
   }
@@ -435,10 +435,10 @@ const P = (function () {
       eq(`𝔼 a posteriori = ${f(z)} × ${f(o.xb)} + ${f(1 - z)} × ${f(o.E)} = ${vv(Eb)} ⇒ ${red >= 0 ? 'reducción' : 'recargo'} = |${f(o.E)} − ${f(Eb)}|/${f(o.E)} = ${vv(Math.abs(red))}`));
     R.uses('buhl', 'redpp');
     const RR = o.noSec ? R : R.sec('Credibilidad de Bühlmann');
-    RR.ans('Bühlmann: planteamiento.', `Bühlmann aproxima la esperanza a posteriori por una media ponderada de la experiencia del asegurado y la media de la cartera: 𝔼 a posteriori ≈ z·x̄ + (1 − z)·𝔼, con z = h/(h + h̃) y h̃ = media de varianzas / varianza de medias (el inverso del índice de mixtura).<br>` +
+    RR.ans('Bühlmann: planteamiento.', `𝔼 a posteriori ≈ z·x̄ + (1 − z)·𝔼, con z = h/(h + h̃) y h̃ = media de varianzas / varianza de medias.<br>` +
       `• Paso 1 (media a priori): 𝔼(${Y}) = ${vv(o.E)}.<br>• Paso 2 (media de varianzas): 𝔼(σ²(${Y}|${Pn})) = ${o.evTxt ? o.evTxt + ' = ' : ''}${vv(o.Ev)}.<br>• Paso 3 (varianza de medias): σ²(𝔼(${Y}|${Pn})) = ${vv(o.Ve)}.<br>• Paso 4: h̃ = ${f(o.Ev)}/${f(o.Ve)} = ${vv(ht)}.<br>• Paso 5: del asegurado hay h = ${f(o.h)} dato${o.h === 1 ? '' : 's'} con media muestral x̄ = ${vv(o.xb)}.`);
-    RR.ans('Peso z de la muestra y 1 − z de la información poblacional.', `En función del número de datos h: z(h) = h/(h + h̃) = h/(h + ${f(ht)}) y 1 − z(h) = ${f(ht)}/(h + ${f(ht)}). Crece con h y tiende a 1: cuantos más datos propios, más pesan. Para este asegurado:` + eq(`z = ${f(o.h)}/(${f(o.h)} + ${f(ht)}) = ${vv(z)} &nbsp;&nbsp;&nbsp; 1 − z = ${vv(1 - z)}`) + `La experiencia del asegurado pesa un <b>${T.fmtPct(z)}</b> y la información de la cartera un <b>${T.fmtPct(1 - z)}</b>. ${z < 0.5 ? 'z es bajo: hay pocos datos o la cartera es bastante homogénea (h̃ grande), así que se confía sobre todo en la media de la cartera.' : 'z es alto: hay bastantes datos o la cartera es heterogénea (h̃ pequeño), así que la experiencia propia pesa mucho.'}`);
-    RR.ans('Prima y porcentaje de reducción o recargo.', eq(`𝔼 a posteriori = z·x̄ + (1 − z)·𝔼 = ${f(z)} × ${f(o.xb)} + ${f(1 - z)} × ${f(o.E)} = ${vv(Eb)}`) + `Bajo el PPVE la prima es proporcional a la esperanza, así que el porcentaje de ${red >= 0 ? 'reducción' : 'recargo'} es` + eq(`${red >= 0 ? `(${f(o.E)} − ${f(Eb)})/${f(o.E)}` : `(${f(Eb)} − ${f(o.E)})/${f(o.E)}`} = ${vv(Math.abs(red))} ≈ ${T.fmtPct(Math.abs(red))}`) + (!isFinite(red) || !isFinite(z) ? '' : Math.abs(red) < 1e-12 ? `<b>Conclusión:</b> la prima no cambia, porque la media observada coincide con la esperada a priori.` : `<b>Conclusión:</b> se debe <b>${red > 0 ? 'reducir' : 'recargar'}</b> la prima un ${(Math.abs(red) * 100).toFixed(2).replace('.', ',')} %, porque la media observada (${f(o.xb)}) es ${red > 0 ? 'inferior' : 'superior'} a la esperada a priori (${f(o.E)})${z >= 0.5 ? `, y como z es alta (${f(z, 2)}) la experiencia propia pesa mucho` : `; como z es baja (${f(z, 2)}), la experiencia propia pesa poco y el ajuste es moderado`}.`));
+    RR.ans('Peso z de la muestra y 1 − z de la información poblacional.', `z(h) = h/(h + ${f(ht)}), creciente en h. Para este asegurado:` + eq(`z = ${f(o.h)}/(${f(o.h)} + ${f(ht)}) = ${vv(z)} &nbsp;&nbsp;&nbsp; 1 − z = ${vv(1 - z)}`) + `La experiencia del asegurado pesa un <b>${T.fmtPct(z)}</b> y la información de la cartera un <b>${T.fmtPct(1 - z)}</b>. ${z < 0.5 ? 'Pesa más la cartera.' : 'Pesa más la experiencia propia.'}`);
+    RR.ans('Prima y porcentaje de reducción o recargo.', eq(`𝔼 a posteriori = z·x̄ + (1 − z)·𝔼 = ${f(z)} × ${f(o.xb)} + ${f(1 - z)} × ${f(o.E)} = ${vv(Eb)}`) + `Bajo el PPVE, el porcentaje de ${red >= 0 ? 'reducción' : 'recargo'} es` + eq(`${red >= 0 ? `(${f(o.E)} − ${f(Eb)})/${f(o.E)}` : `(${f(Eb)} − ${f(o.E)})/${f(o.E)}`} = ${vv(Math.abs(red))} ≈ ${T.fmtPct(Math.abs(red))}`) + (!isFinite(red) || !isFinite(z) ? '' : Math.abs(red) < 1e-12 ? `<b>Conclusión:</b> la prima no cambia, porque la media observada coincide con la esperada a priori.` : `<b>Conclusión:</b> se debe <b>${red > 0 ? 'reducir' : 'recargar'}</b> la prima un ${(Math.abs(red) * 100).toFixed(2).replace('.', ',')} %, porque la media observada (${f(o.xb)}) es ${red > 0 ? 'inferior' : 'superior'} a la esperada a priori (${f(o.E)}).`));
     if (o.target !== null && o.target !== undefined) {
       const X = o.target >= 1 ? o.target / 100 : o.target, hx = ht * X / (1 - X), hn = Math.ceil(hx - 1e-9);
       R.tile(`Años sin siniestros para un descuento del ${T.fmtPct(X)}`, String(hn)); R.key('hTarget', hx).key('hYears', hn);
